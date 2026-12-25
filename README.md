@@ -21,13 +21,13 @@
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere** depuis son icône.
 4. Au premier lancement, appuyez sur **Lecture** pour entendre le morceau de démonstration interne (aucune permission nécessaire). Les autres sources (WAV, capture externe) et l'overlay se règlent dans l'onglet **Réglages**.
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature). Désinstallation : appui long sur l'icône → Désinstaller. Compatibilité : Android 10 (API 29) à Android 15 (API 35) ; processeurs arm64-v8a, armeabi-v7a, x86 et x86_64. Vérification de l'empreinte : `SHA-256 = cb77ecd1ea47a6c55e3a06eccb33f75dade2fbb2b520fde18fc3ac2e32683f2c` (le fichier `.sha256` est joint à la release).
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature). Désinstallation : appui long sur l'icône → Désinstaller. Compatibilité : Android 10 (API 29) à Android 15 (API 35) ; processeurs arm64-v8a, armeabi-v7a, x86 et x86_64. Vérification de l'empreinte : `SHA-256 = 5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968` (le fichier `.sha256` est joint à la release).
 
 ## Statut honnête par fonctionnalité
 
 Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisés exécutés), **IMPLÉMENTÉE MAIS NON VALIDÉE** (code écrit, compile, mais pas testé sur appareil), **PARTIELLE**, **ABSENTE**, **IMPOSSIBLE OU LIMITÉE PAR ANDROID / LE MATÉRIEL**, **NON COMMENCÉE**.
 
-> Résultats réels du 25/12/2026 (version `0.2.0-alpha01`) : **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** (15 classes) ; lint **0 erreur, 11 avertissements** en local (3 informations) ; APK debug 25 475 641 octets ; **APK release signé** 19 084 498 octets (SHA-256 `cb77ecd1…f2c`), signature v2 vérifiée par `apksigner`, `zipalign` OK. Détails et limites dans [docs/FEATURE_AUDIT.md](docs/FEATURE_AUDIT.md) et [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
+> Résultats réels du 25/12/2026 (version `0.2.0-alpha01`) : **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** (15 classes) ; lint **0 erreur, 11 avertissements** en local (3 informations) ; APK debug 25 475 641 octets ; **APK release signé** 19 084 498 octets (SHA-256 `5ac3b146…f968`), signature v2 vérifiée par `apksigner`, `zipalign` OK. Détails et limites dans [docs/FEATURE_AUDIT.md](docs/FEATURE_AUDIT.md) et [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
 
 | Fonctionnalité | Statut | Remarque |
 |---|---|---|
@@ -46,7 +46,7 @@ Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisé
 | MIX (automatisation par règles) | TERMINÉE ET TESTÉE (JVM) | Crossfades, anti-oscillation, pause, verrou, retour manuel, historique |
 | SMART (analyse locale + décisions expliquées) | TERMINÉE ET TESTÉE (JVM) | Règles déterministes, hystérésis, confiance, historique, verrouillage |
 | Profils : créer, modifier, renommer, supprimer (confirmation), favoris, export/import | TERMINÉE ET TESTÉE (JVM) | « Modifier » charge le profil dans Modes ; « Enregistrer l'état actuel » peut remplacer un profil ; export/import d'un profil ou de tous les profils ; JSON versionné validé |
-| Conservation des réglages après redémarrage | TERMINÉE ET TESTÉE (JVM) pour le codec ; IMPLÉMENTÉE MAIS NON VALIDÉE pour le redémarrage réel | Profils, mode actif, intensité, gain, bypass, couches CUSTOM, réglages MIX et SMART enregistrés dans les SharedPreferences privées |
+| Conservation des réglages après redémarrage | TERMINÉE ET TESTÉE (JVM) pour le codec ; IMPLÉMENTÉE MAIS NON VALIDÉE pour le redémarrage réel | Profil, mode actif, intensité, gain, bypass, couches CUSTOM (enregistrées à chaque édition) et réglages MIX/SMART stockés dans les SharedPreferences privées ; redémarrage réel à vérifier sur appareil |
 | Visualiseur audio « 3D » | IMPLÉMENTÉE MAIS NON VALIDÉE | Sphère 2D (Canvas) alimentée par les positions réelles des sources et le spectre FFT du moteur ; pas de rendu stéréoscopique |
 | Suivi de tête (head tracking) | IMPOSSIBLE OU LIMITÉE PAR ANDROID / LE MATÉRIEL | Aucune API Android standard n'expose l'orientation d'un casque à suivi de tête ; nécessite un matériel compatible et un SDK propriétaire. Non simulé, non revendiqué |
 | Interface Compose (8 écrans) | IMPLÉMENTÉE MAIS NON VALIDÉE | Compile ; non ouverte sur appareil |
@@ -58,7 +58,7 @@ Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisé
 | APK Release signé | TERMINÉE (construction et vérification statique) | `./gradlew assembleRelease` avec clé locale ; signature v2, non debuggable, activité de lancement `com.sonicsphere.ui.MainActivity` vérifiés ; non installé sur appareil |
 | Tests instrumentés Android / validation sur appareil | NON COMMENCÉE | Pas d'appareil ni d'émulateur dans l'environnement |
 | CI GitHub Actions (`Android CI`) | TERMINÉE ET TESTÉE | `.github/workflows/android-ci.yml` : tests JVM, lint, APK debug, **APK release**, artefacts ; badge et onglet Actions |
-| Workflow `Android Release` (tag → build signé → release) | PRÉPARÉ, NON EXÉCUTÉ | `.github/workflows/android-release.yml` prêt ; nécessite les 4 secrets de signature GitHub (voir docs/BUILD_AND_INSTALL.md §4 et §7) |
+| Workflow `Android Release` (tag → build signé → release) | PRÉPARÉ, NON EXÉCUTÉ EN MODE SIGNÉ | `.github/workflows/android-release.yml` prêt (checkout du tag, vérification `apksigner`, `gh release upload`) ; déclenché par le tag `v0.2.0-alpha01`, il s'est arrêté proprement avec une notice (4 secrets de signature GitHub absents ; voir docs/BUILD_AND_INSTALL.md §4 et §7) |
 | Dépôt GitHub, tag, release `v0.2.0-alpha01` | TERMINÉE | Dépôt public [fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere), branche `main`, tag annoté `v0.2.0-alpha01`, release avec `SonicSphere.apk` et `.sha256` |
 
 ## Fonctionnalités principales
@@ -130,7 +130,7 @@ Sans clé de signature configurée, `assembleRelease` produit `app-release-unsig
 
 ## Télécharger l'alpha
 
-- **Release actuelle : [v0.2.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest)** — APK Release signé **[`SonicSphere.apk`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** (19 084 498 octets, SHA-256 `cb77ecd1ea47a6c55e3a06eccb33f75dade2fbb2b520fde18fc3ac2e32683f2c`), plus `SonicSphere.apk.sha256`. **Alpha non validée sur appareil.**
+- **Release actuelle : [v0.2.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest)** — APK Release signé **[`SonicSphere.apk`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** (19 084 498 octets, SHA-256 `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968`), plus `SonicSphere.apk.sha256`. **Alpha non validée sur appareil.**
 - **Ancienne pré-release de test : [v0.1.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01)** — APK debug `sonic-sphere-0.1.0-alpha01-debug-test.apk` (25 426 489 octets, SHA-256 `d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3`), conservée dans l'historique.
 - Installation : voir [Installer sur Android](#installer-sur-android) ou `adb install -r SonicSphere.apk`.
 

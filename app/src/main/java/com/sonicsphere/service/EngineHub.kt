@@ -44,6 +44,7 @@ import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.core.profiles.ProfileCodec
 import com.sonicsphere.core.profiles.ProfilePersistence
 import com.sonicsphere.core.profiles.ProfileStore
+import org.json.JSONObject
 import com.sonicsphere.core.smart.ContentClass
 import com.sonicsphere.core.smart.SmartConfig
 import com.sonicsphere.core.smart.SmartDecision
@@ -628,7 +629,7 @@ class EngineHub private constructor(private val appContext: Context) {
         post { masterGainDb = value.coerceIn(-12f, 12f); lastStaticSig = ""; saveSettings(); tick() }
     }
 
-    /** Replaces the custom layers (also switches to CUSTOM mode). */
+    /** Replaces the custom layers (also switches to CUSTOM mode) and persists them. */
     fun setCustomLayers(layers: List<LayerConfig>) {
         post {
             customLayers = layers.mapIndexed { i, l -> l.copy(params = EffectSpecs.sanitize(l.type, l.params), mix = l.mix.coerceIn(0f, 1f), gainDb = l.gainDb.coerceIn(-24f, 12f), order = i) }
@@ -638,16 +639,8 @@ class EngineHub private constructor(private val appContext: Context) {
             activeProfileName = null
             bypass = false
             lastStaticSig = ""
+            saveSettings()
             tick()
-        }
-    }
-
-    fun addCustomLayer(type: EffectType, mix: Float = 0.6f) {
-        post {
-            val updated = Modes.addLayer(customLayers, type, mix)
-            customLayers = updated
-            automation = "NONE"; activeMode = ModeId.CUSTOM; activeProfileId = null; activeProfileName = null; bypass = false
-            lastStaticSig = ""; tick()
         }
     }
 
@@ -821,7 +814,8 @@ class EngineHub private constructor(private val appContext: Context) {
     /** Imports a single exported profile or a full store export. Returns a user-facing message. */
     fun importProfilesJson(json: String): String {
         val trimmed = json.trim()
-        if (trimmed.startsWith("{") && trimmed.contains(ProfileCodec.STORE_FORMAT)) {
+        val isStoreExport = runCatching { JSONObject(trimmed).optString("format") == ProfileCodec.STORE_FORMAT }.getOrDefault(false)
+        if (isStoreExport) {
             val count = profileStore.importMany(trimmed)
             refreshProfiles()
             return if (count > 0) "$count profil(s) importé(s)" else "Aucun profil importable dans ce fichier."

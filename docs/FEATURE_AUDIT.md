@@ -28,8 +28,8 @@ Statuts : **FONCTIONNELLE (JVM)** = code présent, relié au moteur et couvert p
 | Supprimer avec confirmation | FONCTIONNELLE (JVM) | Dialogue de confirmation ; profils intégrés protégés (`delete` renvoie false) | Inchangé |
 | Sauvegarder les paramètres | FONCTIONNELLE (JVM) | `saveAsProfile`, bornes validées, testé | Inchangé |
 | Restaurer un profil | FONCTIONNELLE (JVM) | `applyProfile` (couches, intensité, gain, MIX/SMART du profil) | Corrigé : le nom du profil actif s'affiche ; Modes suit un profil CUSTOM appliqué |
-| Exporter / importer | FONCTIONNELLE (JVM) | Export/import d'un profil (JSON v1, migration v0, validation) | **COMPLÉTÉ** : export de tous les profils personnels + import d'un profil seul ou d'un export complet |
-| Conserver les réglages après fermeture/redémarrage | **PARTIELLE** | Profils persistés, mais les couches CUSTOM, la config MIX et la config SMART étaient perdues au redémarrage | **CORRIGÉ** : persistance JSON des couches CUSTOM, de `MixConfig` et de `SmartConfig` (codec testé) ; redémarrage réel non testable sans appareil |
+| Exporter / importer | FONCTIONNELLE (JVM) | Export/import d'un profil (JSON v1, migration v0, validation) | **COMPLÉTÉ** : export de tous les profils personnels + import d'un profil seul ou d'un export complet ; routage par le champ JSON `format` (corrigé en revue finale) |
+| Conserver les réglages après fermeture/redémarrage | **PARTIELLE** | Profils persistés, mais les couches CUSTOM, la config MIX et la config SMART étaient perdues au redémarrage | **CORRIGÉ** : persistance JSON des couches CUSTOM (enregistrées à chaque édition : `setCustomLayers`, application de profil, copie, Auto EQ), de `MixConfig` et de `SmartConfig` (codec testé) ; redémarrage réel non testable sans appareil |
 | **MIX** | FONCTIONNELLE (JVM) | `MixEngine` : scènes, tempo, imprévisibilité, transitions progressives (linéaire, puissance constante, S), anti-oscillation (durée minimale, verrouillage, pause, retour manuel) ; `MixEngineTest` | Inchangé ; config désormais persistée |
 | **SMART** | FONCTIONNELLE (JVM) | `SignalAnalyzer` + `SmartEngine` : mesures, règles pondérées, explication (« reason »), confiance, hystérésis, anti-oscillation (durée de maintien, bonus après 3 bascules), verrouillage ; `SmartScreen` affiche décision et mesures ; `SmartEngineTest` | Inchangé ; config persistée ; mesures 10 bandes ajoutées pour Auto EQ |
 | **Auto EQ** | **ABSENTE** | Aucun algorithme ni interface | **AJOUTÉE** : `AutoEq` (correction bornée ±3,5 dB par rapport à la tendance lissée du spectre) + mesure 10 bandes dans `SignalAnalyzer` + bouton « Lancer Auto EQ » dans SMART qui écrit une couche Graphic EQ en mode CUSTOM ; tests `AutoEqTest` ; UI non validée sur appareil |
@@ -48,17 +48,18 @@ Statuts : **FONCTIONNELLE (JVM)** = code présent, relié au moteur et couvert p
 - **Auto EQ** : `core/dsp/AutoEq.kt`, `core/smart/SmartEngine.kt` (`AnalysisMetrics.bandShareDb`, mesure des 10 bandes d'octave), `service/EngineHub.kt` (`runAutoEq`, `finishAutoEq`, analyse du signal avant DSP), `ui/SmartScreen.kt` (carte Auto EQ + rapport).
 - **Profils casques** : `core/profiles/ProfileStore.kt` (`headphoneProfiles()`), `ui/ProfilesScreen.kt` (filtre et badge « Casque »).
 - **Profils** : `ui/ProfilesScreen.kt` (« Modifier », remplacement d'un profil, export complet, import complet), `service/EngineHub.kt` (`exportAllProfiles`, `importProfilesJson`), `ui/ModesScreen.kt` (suivi d'un profil CUSTOM appliqué).
-- **Persistance** : `core/profiles/Profiles.kt` (`encodeLayers/decodeLayers`, `encodeMix/decodeMixStored`, `encodeSmart/decodeSmartStored`), `service/EngineHub.kt` (`loadSettings`/`saveSettings` : couches CUSTOM, config MIX, config SMART).
+- **Persistance** : `core/profiles/Profiles.kt` (`encodeLayers/decodeLayers`, `encodeMix/decodeMixStored`, `encodeSmart/decodeSmartStored`), `service/EngineHub.kt` (`loadSettings`/`saveSettings` : couches CUSTOM, config MIX, config SMART ; `setCustomLayers`, `applyProfile`, `saveCurrentProfile` et `finishAutoEq` appellent `saveSettings`).
 - **Distribution** : `app/build.gradle.kts` (version `0.2.0-alpha01` / versionCode 2, configuration de signature de release depuis `keystore.properties` ignoré ou variables d'environnement), `.github/workflows/android-ci.yml` (APK release + artefact), `.github/workflows/android-release.yml` (release signée sur tag), README, notes de version.
+- **Revue finale (auditeur, une passe)** : `setCustomLayers` enregistre immédiatement les couches CUSTOM (`saveSettings`) ; `importProfilesJson` reconnaît un export complet par le champ JSON `format` ; `android-release.yml` construit le tag demandé en `workflow_dispatch` (`ref: inputs.tag || github.ref`) ; code mort `addCustomLayer` supprimé. **APK release reconstruit** après ces correctifs (même version, même clé) : 19 084 498 octets, SHA-256 `5ac3b146…f968`, 148 tests et lint re-exécutés. Remarques de structure laissées en dette technique : taille d'`EngineHub`, liste des préréglages de l'Accueil dupliquée depuis `Modes.all`.
 
 ## 3. Validation (Phase 5)
 
 | Vérification | Résultat |
 |---|---|
-| `./gradlew testDebugUnitTest` | **148 tests, 148 réussis, 0 échec, 0 ignoré** (15 classes, 6,2 s) |
+| `./gradlew testDebugUnitTest` | **148 tests, 148 réussis, 0 échec, 0 ignoré** (15 classes, 6,2 s) ; ré-exécutés après la revue finale |
 | `./gradlew lintDebug` | **0 erreur**, 11 avertissements, 3 informations (rapport HTML/XML) |
 | `./gradlew assembleDebug` | OK — `app-debug.apk`, 25 475 641 octets |
-| `./gradlew assembleRelease` (avec clé locale) | OK — `app-release.apk` signé, 19 084 498 octets |
+| `./gradlew assembleRelease` (avec clé locale) | OK — `app-release.apk` signé, 19 084 498 octets (reconstruit après la revue finale) |
 | `assembleRelease` sans clé | Préparé (repli non signé) ; vérifié par la CI sans secrets |
 | Nom / taille | `SonicSphere.apk` (asset de release) / 19 084 498 octets |
 | Package / version | `com.sonicsphere`, versionName `0.2.0-alpha01`, versionCode 2 |
@@ -68,10 +69,10 @@ Statuts : **FONCTIONNELLE (JVM)** = code présent, relié au moteur et couvert p
 | Signature | Schéma APK v2 vérifié (`apksigner verify`), RSA 4096, `CN=Sonic Sphere, OU=Android Release, O=Sonic Sphere, C=FR`, empreinte certificat SHA-256 `0d06d943ca9a2075a5752382d4e36594ead65d6f583974f380d643f30d4a0df7` |
 | `zipalign` | OK (alignement 4 octets) |
 | Drapeau `debuggable` | Absent du manifeste de release (non debuggable) |
-| SHA-256 APK | `cb77ecd1ea47a6c55e3a06eccb33f75dade2fbb2b520fde18fc3ac2e32683f2c` |
+| SHA-256 APK | `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968` |
 | Installation et lancement réels | **NON EFFECTUÉS** — aucun appareil ni émulateur Android disponible ; test physique restant à faire |
-| CI `Android CI` | Tests, lint, APK debug, APK release et artefacts exécutés sur GitHub (voir onglet Actions du dépôt) |
-| Release GitHub | `v0.2.0-alpha01` avec `SonicSphere.apk` et `SonicSphere.apk.sha256` ; lien stable `/releases/latest/download/SonicSphere.apk` vérifié |
+| CI `Android CI` | Tests, lint, APK debug, APK release et artefacts exécutés sur GitHub (onglet Actions ; dernier run vert sur le commit de tête de `main`) |
+| Release GitHub | `v0.2.0-alpha01` avec `SonicSphere.apk` et `SonicSphere.apk.sha256` (assets remplacés par l'APK reconstruit, digest GitHub `sha256:5ac3b146…f968`) ; lien stable `/releases/latest/download/SonicSphere.apk` vérifié après remplacement (302 → 200, hash identique) |
 | Téléchargement depuis le README | Lien en tête du README → URL stable → APK téléchargé et SHA-256 comparé |
 
 ## 4. Limites restantes
@@ -84,5 +85,5 @@ Statuts : **FONCTIONNELLE (JVM)** = code présent, relié au moteur et couvert p
 - **Signature** : la clé de release est locale et non versionnée. Pour publier des mises à jour automatiques, ajouter les 4 secrets GitHub (`RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) ; le workflow `Android Release` n'a donc pas pu être exécuté dans cet environnement. Sans la même clé, une mise à jour exige une désinstallation préalable.
 - **APK release non minifié** (R8 désactivé) : 19,1 Mo.
 - **Capture externe** : bêta, écho/latence possibles, applications non capturables, pas de traitement système global.
-- **Avertissements** : lint 11 avertissements (non bloquants) ; Node.js 20 déprécié pour certaines actions CI.
+- **Avertissements** : lint 11 avertissements en local (non bloquants ; le runner CI peut en ajouter un, `OldTargetApi`) ; Node.js 20 déprécié pour certaines actions CI.
 - **Dolby** : aucune affiliation ni certification ; « Immersive 360 (Atmos-inspired) » ne décode pas Dolby Atmos.

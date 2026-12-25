@@ -10,7 +10,7 @@ Cette feuille de route est priorisée par risque décroissant. Elle distingue ce
 
 ## P1 — Valider sur appareil réel (obligatoire avant toute release)
 
-1. Installer l'APK release signé (`SonicSphere.apk`, SHA-256 `cb77ecd1…f2c`) sur au moins un téléphone Android 13–15 (ARM64) et un émulateur API 29/35 ; vérifier l'icône, le nom « Sonic Sphere », le lancement depuis l'icône, l'absence de crash au démarrage et l'accès à l'écran principal ; vérifier la signature (`apksigner verify --print-certs`).
+1. Installer l'APK release signé (`SonicSphere.apk`, SHA-256 `5ac3b146…f968`) sur au moins un téléphone Android 13–15 (ARM64) et un émulateur API 29/35 ; vérifier l'icône, le nom « Sonic Sphere », le lancement depuis l'icône, l'absence de crash au démarrage et l'accès à l'écran principal ; vérifier la signature (`apksigner verify --print-certs`).
 2. Checklist manuelle :
    - lancement depuis le lien de téléchargement du README (un clic → fichier APK), installation, mise à jour par réinstallation ;
    - lecture du synthé de démo, de la sinusoïde et d'un WAV (48 kHz et 44,1 kHz) ; absence de clic au démarrage/arrêt ;

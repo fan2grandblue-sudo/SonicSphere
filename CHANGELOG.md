@@ -5,7 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.2.0-alpha01] - 2026-12-25
 
-**Alpha non validée sur appareil.** APK **Release signé** (schéma v2, non debuggable) : `SonicSphere.apk`, 19 084 498 octets, SHA-256 `cb77ecd1ea47a6c55e3a06eccb33f75dade2fbb2b520fde18fc3ac2e32683f2c`. **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local) ; `assembleDebug` et `assembleRelease` OK. Aucun test sur téléphone ou émulateur Android : le test physique d'installation et de lancement reste à faire. Détails : `docs/FEATURE_AUDIT.md`, `docs/releases/v0.2.0-alpha01.md`.
+**Alpha non validée sur appareil.** APK **Release signé** (schéma v2, non debuggable) : `SonicSphere.apk`, 19 084 498 octets, SHA-256 `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968`. **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local) ; `assembleDebug` et `assembleRelease` OK. Aucun test sur téléphone ou émulateur Android : le test physique d'installation et de lancement reste à faire. Détails : `docs/FEATURE_AUDIT.md`, `docs/releases/v0.2.0-alpha01.md`.
 
 ### Ajouté
 
@@ -14,12 +14,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - **Auto EQ** : `core/dsp/AutoEq.kt` (correction bornée ±3,5 dB par rapport à la tendance lissée du spectre, moyenne neutre), mesure de 10 bandes d'octave dans `SignalAnalyzer` (`AnalysisMetrics.bandShareDb`), bouton « Lancer Auto EQ » dans SMART et rapport dans `HubState.autoEqReport` (applique une couche Graphic EQ en mode CUSTOM) ; test `AutoEqTest`.
 - **Profils casques** : 5 profils intégrés génériques (`hp_neutral`, `hp_inear`, `hp_overear`, `hp_anc`, `hp_earbuds`), filtre et badge « Casque » dans Profils ; non supprimables, duplicables.
 - **Gestion des profils** : bouton « Modifier » (charge le profil dans l'éditeur de couches Modes), remplacement d'un profil personnel lors de « Enregistrer l'état actuel », export de tous les profils personnels, import d'un profil seul ou d'un export complet (`importProfilesJson`, `exportAllProfiles`).
-- **Persistance étendue** : couches CUSTOM, configuration MIX et configuration SMART encodées en JSON versionné (`ProfileCodec.encodeLayers/encodeMix/encodeSmart`) et restaurées au démarrage.
+- **Persistance étendue** : couches CUSTOM (enregistrées à chaque édition), configuration MIX et configuration SMART encodées en JSON versionné (`ProfileCodec.encodeLayers/encodeMix/encodeSmart`) et restaurées au démarrage.
 - **Distribution** : configuration de signature de release dans `app/build.gradle.kts` (variables `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` ou `keystore.properties` ignoré ; repli non signé), version `0.2.0-alpha01` (versionCode 2), workflow `Android CI` étendu à `assembleRelease` et à l'artefact d'APK release, nouveau workflow `Android Release` (tag `v*` → build signé → release GitHub avec `SonicSphere.apk`), README avec téléchargement en tête (lien stable `/releases/latest/download/SonicSphere.apk`, badge de version, installation), `docs/FEATURE_AUDIT.md`, notes de release.
 
 ### Corrigé
 
-- Persistance : les couches CUSTOM, la configuration MIX et la configuration SMART étaient perdues au redémarrage ; elles sont maintenant enregistrées et restaurées.
+- Persistance : les couches CUSTOM, la configuration MIX et la configuration SMART étaient perdues au redémarrage ; elles sont maintenant enregistrées et restaurées. Les couches CUSTOM modifiées dans l'onglet Modes (« Appliquer le profil personnalisé », « Copier en CUSTOM ») sont désormais enregistrées immédiatement (`setCustomLayers` → `saveSettings`), comme l'était déjà l'application d'un profil.
+- Import de profils : un export complet est reconnu par le champ JSON `format` (et non plus par une recherche de texte) ; un profil unique dont le nom ou la description contient `sonicsphere.profile-store` n'est plus mal routé.
+- Workflow `Android Release` : un déclenchement manuel (`workflow_dispatch`) construit désormais le tag demandé (`ref: inputs.tag || github.ref`) au lieu de la branche du dispatch.
+- Code mort retiré : `EngineHub.addCustomLayer` (aucun appelant).
 - Profils : le nom du profil actif s'affiche après « Enregistrer l'état actuel » (`activeProfileId`/`activeProfileName` mis à jour) ; l'onglet Modes sélectionne CUSTOM quand un profil CUSTOM est appliqué depuis Profils.
 - Le catalogue compte désormais 29 modes et 22 types de couches ; tests et documentation mis à jour.
 
