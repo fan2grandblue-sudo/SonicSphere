@@ -11,8 +11,8 @@ import kotlin.math.PI
 enum class ModeId {
     ORIGINAL, SPATIAL_3D, MOTION_4D, ORBIT_8D, MULTILAYER_16D, IMMERSIVE_360,
     BINAURAL, AMBISONICS,
-    EQUALIZER, BASS, TREBLE, VOCAL, DIALOGUE, COMPRESSOR, LIMITER, LOUDNESS, CROSSFEED, WIDENING,
-    REVERB, CONCERT, CINEMA, AMBIENT, FOCUS, NIGHT, HEADPHONE_ADAPT, ADAPTIVE, CUSTOM
+    EQUALIZER, BASS, ADAPTIVE_BASS, TREBLE, VOCAL, DIALOGUE, COMPRESSOR, LIMITER, LOUDNESS, CROSSFEED, WIDENING,
+    REVERB, CONCERT, CINEMA, GAMING, AMBIENT, FOCUS, NIGHT, HEADPHONE_ADAPT, ADAPTIVE, CUSTOM
 }
 
 enum class ModeCategory(val label: String) {
@@ -42,7 +42,7 @@ data class ModeSpec(
 )
 
 /**
- * The Sonic Sphere mode catalogue (27 static modes).
+ * The Sonic Sphere mode catalogue (29 static modes).
  *
  * 3D, 4D, 8D and 16D are creative profile names. They do not describe physical
  * dimensions or a standardised format.
@@ -178,6 +178,17 @@ object Modes {
             ),
         ),
         ModeSpec(
+            id = ModeId.ADAPTIVE_BASS, name = "Adaptive Bass", category = ModeCategory.TONE,
+            tagline = "Basses ajustées au contenu, sans excès.",
+            description = "Renfort des basses qui s'adapte en continu : il augmente quand le contenu manque de graves et s'efface quand les basses sont déjà dominantes.",
+            howItWorks = "La part d'énergie sous 120 Hz est mesurée en continu et comparée à la part visée (35 % par défaut). Si les basses sont faibles, un shelf basse à 90 Hz monte progressivement (jusqu'à +6 dB, attaque 0,4 s) ; si elles sont déjà fortes, le renfort revient vers 0 dB (relâchement 0,8 s). Le limiteur global reste actif.",
+            limits = "Ne crée pas de sous-basses absentes : sur un signal sans composante basse, le shelf n'a rien à amplifier. Le réglage est intentionnellement lent (0,4–0,8 s) : il lisse les morceaux, il ne suit pas les transitoires.",
+            layers = listOf(
+                layer("adaptive_bass", EffectType.ADAPTIVE_BASS, 1f, 0f, "maxBoost" to 6f, "target" to 0.35f),
+                LIMITER_DEFAULT.copy(id = "limiter_adaptive_bass"),
+            ),
+        ),
+        ModeSpec(
             id = ModeId.TREBLE, name = "Treble / Detail", category = ModeCategory.TONE,
             tagline = "Aigus et présence plus lisibles.",
             description = "Souligne les aigus et la zone de présence sans inventer d'information absente.",
@@ -294,6 +305,19 @@ object Modes {
                 layer("dialogue_cinema", EffectType.DIALOGUE, 0.5f, 0f, "intelligibility" to 0.6f, "warmth" to 0.2f),
                 layer("comp_cinema", EffectType.COMPRESSOR, 0.5f, 0f, "threshold" to -24f, "ratio" to 3f, "attack" to 18f, "release" to 220f, "knee" to 8f, "makeup" to 2f),
                 layer("reverb_cinema", EffectType.REVERB, 0.16f, 0f, "room" to 0.72f, "damping" to 0.5f, "width" to 1f, "preDelay" to 22f),
+            ),
+        ),
+        ModeSpec(
+            id = ModeId.GAMING, name = "Gaming", category = ModeCategory.SPACE,
+            tagline = "Repères directionnels et détails de jeu.",
+            description = "Orientation des sons dans l'espace, lisibilité des pas et des détails, sans réverbération qui brouille les repères.",
+            howItWorks = "Rendu binaural (ITD + ombre de tête, effet 90 %) pour placer les sons autour de la tête, présence à 3,5 kHz (couche Treble à 50 %) pour les pas et les rechargements, compresseur doux 2,5:1 à seuil −24 dB (attaque 8 ms) pour remonter les sons discrets, crossfeed discret pour garder la direction. Aucune réverbération.",
+            limits = "HRTF-lite générique sans jeu de mesures : la localisation avant/arrière reste imparfaite et dépend de la morphologie. L'application traite le mix stéréo du jeu, pas les objets 3D d'un moteur de jeu. Les sons surround ne sont pas décodés comme des canaux séparés.",
+            layers = listOf(
+                layer("game_binaural", EffectType.BINAURAL, 0.75f, 0f, "hrtf" to 0.9f, "width" to 0.45f, "distance" to 0.12f, "elevation" to 0f, "focus" to 0f),
+                layer("game_detail", EffectType.TREBLE_DETAIL, 0.5f, 0f, "air" to 2f, "presence" to 4f),
+                layer("game_comp", EffectType.COMPRESSOR, 0.45f, 0f, "threshold" to -24f, "ratio" to 2.5f, "attack" to 8f, "release" to 140f, "knee" to 8f, "makeup" to 1.5f),
+                layer("game_cross", EffectType.CROSSFEED, 0.2f, 0f, "level" to 0.2f),
             ),
         ),
         ModeSpec(

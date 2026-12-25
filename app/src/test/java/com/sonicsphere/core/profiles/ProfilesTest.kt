@@ -337,8 +337,8 @@ class ProfilesTest {
     fun freshStoreContainsBuiltInsDemosAndModeProfiles() {
         val store = ProfileStore(null, nowMs = { 1_000L }, random = Random(1))
         val all = store.all()
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size, all.size)
-        assertEquals(31, all.size) // 27 modes + 4 demo presets
+        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, all.size)
+        assertEquals(38, all.size) // 29 modes + 4 demo presets + 5 profils casques
         assertTrue(all.all { it.builtIn })
         assertEquals(all.size, all.map { it.id }.distinct().size)
 
@@ -526,7 +526,7 @@ class ProfilesTest {
         assertFalse(deux.builtIn)
         assertEquals(store.all().first { it.name == "Un" }.layers, un.layers)
         assertEquals(store.all().first { it.name == "Deux" }.layers, deux.layers)
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + 2, fresh.all().size)
+        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 2, fresh.all().size)
 
         // Importing again keeps every profile but renames duplicates.
         assertEquals(2, fresh.importMany(bundle))
@@ -558,18 +558,69 @@ class ProfilesTest {
         assertEquals(0.5f, loaded.masterGainDb, 0f)
         assertEquals(created.layers, loaded.layers)
         assertFalse(loaded.builtIn)
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + 1, store2.all().size)
+        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 1, store2.all().size)
         assertNotNull(store2.byId("mode_orbit_8d"))
 
         // Deleting the user profile updates the persisted payload.
         assertTrue(store2.delete(created.id))
         val store3 = ProfileStore(mem, nowMs = { 7_000L }, random = Random(12))
         assertNull(store3.byId(created.id))
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size, store3.all().size)
+        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store3.all().size)
 
         // Corrupted storage is ignored gracefully (built-ins still load).
         val broken = MemoryPersistence().also { it.json = "not-a-store" }
         val store4 = ProfileStore(broken, nowMs = { 8_000L }, random = Random(13))
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size, store4.all().size)
+        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store4.all().size)
+    }
+
+    @Test
+    fun headphoneProfilesAreBuiltInCategoryTunings() {
+        val store = ProfileStore(null, nowMs = { 1_000L }, random = Random(21))
+        val hp = store.all().filter { it.id.startsWith("hp_") }
+        assertEquals(5, hp.size)
+        assertEquals(ProfileStore.headphoneProfiles().map { it.id }, hp.map { it.id })
+        assertEquals(hp.size, hp.map { it.id }.toSet().size)
+        val specs = com.sonicsphere.core.engine.EffectSpecs
+        for (p in hp) {
+            assertTrue("${p.id} must be built-in", p.builtIn)
+            assertEquals(ModeId.CUSTOM, p.modeId)
+            assertTrue("${p.id} layers", p.layers.isNotEmpty())
+            assertTrue("${p.id} must contain a tonal layer", p.layers.any { it.type.isTonal })
+            assertTrue("${p.id} description warns generic", p.description.contains("générique", ignoreCase = true))
+            for (l in p.layers) {
+                assertTrue("${p.id}/${l.id} mix", l.mix in 0f..1f)
+                for ((k, v) in l.params) {
+                    val s = specs.spec(l.type, k)
+                    assertNotNull("${p.id}/${l.id}: unknown param $k", s)
+                    assertTrue("${p.id}/${l.id}/$k out of spec", v in s!!.min..s.max)
+                }
+            }
+            // Built-in category profiles cannot be deleted, but can be duplicated into a user profile.
+            assertFalse(store.delete(p.id))
+            val copy = store.duplicate(p.id, "Ma copie ${p.id}")
+            assertNotNull(copy)
+            assertFalse(copy!!.builtIn)
+            assertEquals(p.layers, copy.layers)
+        }
+    }
+
+    @Test
+    fun storedLayersMixAndSmartRoundTrip() {
+        val layers = listOf(
+            LayerConfig("eq", EffectType.CUSTOM_EQ, mix = 0.8f, gainDb = -2f, params = (0 until 10).associate { "band$it" to (it - 4.5f) }),
+            LayerConfig("ab", EffectType.ADAPTIVE_BASS, mix = 1f, params = mapOf("maxBoost" to 7f, "target" to 0.4f)),
+        )
+        assertEquals(layers, ProfileCodec.decodeLayers(ProfileCodec.encodeLayers(layers)))
+        assertNull(ProfileCodec.decodeLayers("not json"))
+        assertNull(ProfileCodec.decodeLayers("{\"format\":\"other\",\"formatVersion\":1}"))
+        assertNull(ProfileCodec.decodeLayers(ProfileCodec.encodeLayers(layers).replace("\"formatVersion\":1", "\"formatVersion\":99")))
+
+        val mix = MixConfig().copy(minDwellMs = 9000L, transitionMs = 3200L, tempo = MixTempo.DYNAMIC, loop = false)
+        assertEquals(mix, ProfileCodec.decodeMixStored(ProfileCodec.encodeMix(mix)))
+        assertNull(ProfileCodec.decodeMixStored("{}"))
+
+        val smart = SmartConfig(sensitivity = 0.8f, enabledProfiles = setOf(ModeId.CINEMA, ModeId.GAMING), holdMs = 2000L, locked = false)
+        assertEquals(smart, ProfileCodec.decodeSmartStored(ProfileCodec.encodeSmart(smart)))
+        assertNull(ProfileCodec.decodeSmartStored("garbage"))
     }
 }

@@ -1,5 +1,7 @@
 # Passation de session — Sonic Sphere
 
+> **Mise à jour 25/12/2026 — version `0.2.0-alpha01`** : les sections 1 à 10 décrivent l'état historique de `0.1.0-alpha01` (conservé). L'état courant (audit fonctionnel, ajouts, APK Release signé, publication) est décrit dans la **section 11**, qui prévaut en cas de divergence.
+
 **Date :** 25 décembre 2026
 **Version :** `0.1.0-alpha01` (inchangée : la revue n'ajoute aucune fonctionnalité, uniquement des corrections et des simplifications)
 **Dépôt GitHub :** [fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) — public, branche par défaut `main`
@@ -275,3 +277,59 @@ Cette version inclut la revue de stabilisation de la couche Android (`fix(androi
 
 Détails : README, `docs/SESSION_HANDOFF.md`, `docs/ANDROID_AUDIO_COMPATIBILITY.md`.
 ```
+
+## 11. Mise à jour 0.2.0-alpha01 — audit fonctionnel, APK Release signé et publication (25/12/2026)
+
+> Cette section décrit l'état le plus récent. Les sections 1 à 10 décrivent l'état historique de `0.1.0-alpha01` (conservé). En cas de divergence, cette section prévaut. Détail complet de l'audit : `docs/FEATURE_AUDIT.md`.
+
+### 11.1 Objet
+
+Audit fonctionnel complet (spatialisation, préréglages, profils, MIX, SMART, Auto EQ, profils casques, basses adaptatives, suivi de tête, visualiseur, A/B, widget, overlay), correction des oublis réalisables, production d'un **APK Release signé** installable et publication d'une nouvelle version alpha avec un lien de téléchargement stable.
+
+### 11.2 Ajouts et corrections
+
+- **Préréglages intégrés** : nouveau mode `GAMING` (BINAURAL 75 %, TREBLE_DETAIL 50 %, COMPRESSOR 45 %, CROSSFEED 20 %, sans réverbération) ; section « Préréglages intégrés » sur l'Accueil (Concert, Cinéma, Gaming, Focus) ; test `ModeCatalogTest.fourBuiltInPresetsCarryRealDspLayers`.
+- **Basses adaptatives** : `AdaptiveBass` dans `core/dsp/Dynamics.kt` (shelf 90 Hz, part d'énergie < 120 Hz vs cible 0,35, +9 dB max, attaque 0,4 s / relâchement 0,8 s, reset), `EffectType.ADAPTIVE_BASS` (`maxBoost` 0–9 défaut 6, `target` 0,15–0,6 défaut 0,35), intégration `EngineCore` (étage tonal, `maxBoostDb = maxBoost × mix`), mode `ADAPTIVE_BASS` + LIMITER.
+- **Auto EQ** : `core/dsp/AutoEq.kt` (`compute`, `hasCorrection`, `describe`, `MAX_CORRECTION_DB = 3,5`, correction par rapport à la tendance lissée du spectre, moyenne neutre), mesure 10 bandes d'octave dans `SignalAnalyzer` (`AnalysisMetrics.bandShareDb`), `EngineHub.runAutoEq/finishAutoEq` (exige la lecture, 1,6 s max, écrit une couche CUSTOM_EQ en mode CUSTOM et stoppe MIX/SMART), carte Auto EQ dans `SmartScreen`.
+- **Profils casques** : 5 profils intégrés génériques (`hp_neutral`, `hp_inear`, `hp_overear`, `hp_anc`, `hp_earbuds`), filtre et badge « Casque ». Android ne donne pas le modèle : profils par catégorie, non mesurés.
+- **Gestion des profils** : « Modifier » (applique le profil et ouvre l'éditeur Modes), remplacement d'un profil personnel lors de l'enregistrement, `exportAllProfiles()` / `importProfilesJson()` (profil seul ou export complet, format validé), `activeProfileId/Name` mis à jour, `ModesScreen` suit un profil CUSTOM appliqué.
+- **Persistance** : `ProfileCodec.encodeLayers/decodeLayers`, `encodeMix/decodeMixStored`, `encodeSmart/decodeSmartStored` ; `EngineHub.loadSettings/saveSettings` conservent désormais `custom_layers`, `mix_config`, `smart_config`.
+- **Version et signature** : `versionName 0.2.0-alpha01`, `versionCode 2` ; `app/build.gradle.kts` lit `keystore.properties` (ignoré) ou les variables `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` ; repli APK non signé si absentes.
+- **Documentation** : `README.md` réécrit (téléchargement en tête, lien stable, badge, installation), `CHANGELOG.md`, `docs/FEATURE_AUDIT.md` (nouveau), `docs/releases/v0.2.0-alpha01.md` (nouveau), `docs/DSP_ENGINE.md` (22 blocs, 29 modes), `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/SMART_MODE.md`, `docs/MIX_MODE.md`, `docs/ROADMAP.md`, `docs/BUILD_AND_INSTALL.md` (§4 signature, §7 CI), ce document.
+- **Workflows** : `.github/workflows/android-ci.yml` (étapes signature conditionnelle + `assembleRelease` + artefact release), `.github/workflows/android-release.yml` (nouveau : tag `v*` ou `workflow_dispatch` → tests, lint, APK release signé, vérification `apksigner`, création/mise à jour de la release avec `SonicSphere.apk` et `.sha256` ; s'arrête avec une notice si les secrets sont absents).
+
+### 11.3 Validation réelle (sorties de commandes)
+
+- `./gradlew testDebugUnitTest` : **148 tests, 148 réussis, 0 échec, 0 ignoré** (15 classes, ~6,2 s). Nouveaux : `AdaptiveBassTest`, `AutoEqTest`, `AdaptiveBassEngineTest`. Mis à jour : `ProfilesTest` (38 profils intégrés = 29 modes + 4 démos + 5 casques ; profils casques ; aller-retour couches/MIX/SMART), `ModeCatalogTest` (29 modes, 22 effets, préréglages réels), `ModeDistinctnessTest` (29), `EngineCoreTest` (29). Un seul seuil de test a été ajusté pendant l'écriture d'`AutoEqTest` (creux à 125 Hz : atténuation voisine > 0,6 dB et dominance des voisins) — le code DSP n'a pas été modifié pour faire passer le test.
+- `./gradlew lintDebug` : **0 erreur**, 11 avertissements (`UnusedAttribute` ×4, `GradleDependency` ×4, `AutoboxingStateCreation` ×3) et 3 informations (`SmallSp` ×2, `DataExtractionRules` ×1). Avertissements non bloquants.
+- `./gradlew assembleDebug` : OK — `app/build/outputs/apk/debug/app-debug.apk`, 25 475 641 octets.
+- `./gradlew assembleRelease` (avec `keystore.properties` local) : OK — `app/build/outputs/apk/release/app-release.apk`, **19 084 498 octets**, **SHA-256 `cb77ecd1ea47a6c55e3a06eccb33f75dade2fbb2b520fde18fc3ac2e32683f2c`**.
+- `aapt dump badging` (APK release) : `package: name='com.sonicsphere' versionCode='2' versionName='0.2.0-alpha01'` ; `sdkVersion:'29'` ; `targetSdkVersion:'35'` ; `application-label:'Sonic Sphere'` ; `launchable-activity: name='com.sonicsphere.ui.MainActivity'` ; `application-icon-160/240/320/480/65535:'res/drawable/ic_launcher.xml'` ; aucun `application-debuggable` ; permissions : `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `POST_NOTIFICATIONS`, `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` (aucune permission réseau).
+- `apksigner verify --verbose --print-certs` : `Verifies`, `v2 scheme (APK Signature Scheme v2): true`, DN `CN=Sonic Sphere, OU=Android Release, O=Sonic Sphere, C=FR`, empreinte certificat SHA-256 `0d06d943ca9a2075a5752382d4e36594ead65d6f583974f380d643f30d4a0df7` (RSA 4096).
+- `zipalign -c 4` : OK.
+- **Aucun test d'installation ni de lancement sur téléphone ou émulateur** : aucun appareil ni KVM disponible. Le test physique reste à faire (checklist `docs/ROADMAP.md` P1).
+
+### 11.4 Signature de release
+
+- Keystore PKCS12 généré localement : `signing/sonicsphere-release.jks` (alias `sonicsphere`), `keystore.properties` à la racine (chmod 600). **Les deux sont ignorés par Git et absents du dépôt** ; aucune valeur de mot de passe n'est versionnée ni affichée. **Sauvegarde manuelle requise.**
+- Signature automatisée : ajouter dans GitHub → Settings → Secrets and variables → Actions : `RELEASE_KEYSTORE_BASE64` (`base64 -w0 signing/sonicsphere-release.jks`), `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` (`sonicsphere`), `RELEASE_KEY_PASSWORD`. Le workflow `Android Release` est prêt mais **n'a pas pu être exécuté** (secrets non configurables depuis cet environnement).
+- Sans les secrets, la CI construit un APK release non signé (`SonicSphere-unsigned-release.apk`) uniquement pour vérifier la compilation.
+
+### 11.5 Publication
+
+- Branche de travail : `freebuff/c0736b1944906f2be4bffc88`. `main` distante avant publication : `5a7026e5fc239b090dad3a0f72ce9f4876e32bcf` (inchangée).
+- Commit 0.2.0 (code, docs, workflows) : poussé sur `main` via l'app GitHub (workflows) + bundle Git et workflow temporaire (le jeton Git n'est jamais disponible dans le terminal) ; les workflows temporaires ont ensuite été retirés de `main`. Le commit de tête de `main` contient exactement l'arbre livré (`git log -1`).
+- CI `Android CI` (0.2.0) : run vert sur le commit de tête de `main` (onglet Actions, workflow `Android CI`) — tests, lint, APK debug, APK release (non signé, secrets absents) et artefacts.
+- Tag annoté `v0.2.0-alpha01` → `COMMIT_0_2_0` ; release GitHub non pré-release (pour que `/releases/latest/download/` fonctionne) intitulée « v0.2.0-alpha01 — Alpha non validée sur appareil (APK Release signé) », avec `SonicSphere.apk` (19 084 498 octets) et `SonicSphere.apk.sha256`.
+- Lien stable : https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk — vérifié après publication (redirection → 200, SHA-256 identique).
+- L'ancienne pré-release `v0.1.0-alpha01` et son APK debug de test sont conservés.
+
+### 11.6 Limites et points restants
+
+- **Test physique** : installation, lancement, audio réel, service, overlay, widgets, capture externe, persistance après fermeture forcée → non vérifiés (pas d'appareil).
+- **Suivi de tête** : absent, limité par Android (aucune API standard) et le matériel (casque + SDK propriétaire) ; non simulé.
+- **Auto EQ** : équilibrage spectral du signal joué, pas une calibration de casque mesurée.
+- **Profils casques** : génériques par catégorie.
+- **Secrets de signature GitHub** à ajouter manuellement ; sauvegarde du keystore à faire.
+- **R8 désactivé** : APK 19,1 Mo.
+- **Choix de publication** : `v0.2.0-alpha01` est une release non pré-release pour que l'URL stable `/releases/latest/download/SonicSphere.apk` fonctionne ; elle reste étiquetée alpha non validée partout.

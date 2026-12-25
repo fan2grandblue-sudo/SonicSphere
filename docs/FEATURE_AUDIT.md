@@ -1,0 +1,88 @@
+# Audit fonctionnel — Sonic Sphere 0.2.0-alpha01 (25/12/2026)
+
+Objectif : vérifier chaque fonctionnalité demandée contre le code réel, corriger les oublis réalisables sans casser l'architecture existante, produire un APK Release installable et le publier sur GitHub.
+
+Méthode : lecture du code (`core/`, `service/`, `overlay/`, `widget/`, `ui/`), exécution des tests JVM, `lintDebug`, `assembleDebug`, `assembleRelease`, inspection statique de l'APK (`aapt`, `apksigner`, `zipalign`, `sha256sum`). **Aucun appareil ni émulateur Android n'était disponible** : toute fonction Android n'est donc pas validée à l'exécution.
+
+Statuts : **FONCTIONNELLE (JVM)** = code présent, relié au moteur et couvert par des tests automatisés exécutés ; **PARTIELLE** ; **VISUELLE SEULEMENT** ; **ABSENTE** ; **LIMITÉE PAR ANDROID / LE MATÉRIEL** ; **NON VALIDÉE SUR APPAREIL** (s'applique à toute l'interface et aux composants Android).
+
+## 1. Audit des fonctionnalités demandées
+
+| Fonctionnalité | Avant cet audit | Preuve / constat | Après cet audit |
+|---|---|---|---|
+| 3D (SPATIAL_3D) | FONCTIONNELLE (JVM) | `SpatialUnit` (pan + ITD + ombre de tête + crossfeed) ; `ModeDistinctnessTest` | Inchangée, non validée sur appareil |
+| 4D (ORBIT_4D) | FONCTIONNELLE (JVM) | Trajectoire orbitale lente ; variance de balance L/R mesurée > 3D | Inchangée |
+| 8D (ORBIT_8D) | FONCTIONNELLE (JVM) | Orbite 0,18 Hz, réverbération, synchro rythmique facultative | Inchangée |
+| 16D (LAYER_16D) | FONCTIONNELLE (JVM) | 4 couches spatiales indépendantes ; distinctivité 8D/16D mesurée | Inchangé |
+| Immersive inspiré Atmos | FONCTIONNELLE (JVM) | `ImmersiveUnit` 3 bandes + réflexions ; disclaimer non certifié Dolby testé | Inchangé, **aucune revendication Dolby** |
+| Intensité de chaque effet | FONCTIONNELLE (JVM) | `mix` 0–100 % par couche, gain −12…+12 dB, intensité globale 0–150 %, testée (`paramsFor`, `EngineCoreTest`) | Inchangée |
+| Transitions progressives entre effets | FONCTIONNELLE (JVM) | Lissage des paramètres (`SmoothParam`, `smoothingCoeff`), crossfades de scènes MIX (`MixEngineTest`), fondu de bypass ~4 ms (`EngineCoreTest`) | Inchangée |
+| Combiner plusieurs effets | FONCTIONNELLE (JVM) | Mode CUSTOM + scènes MIX : jusqu'à 4 couches spatiales parallèles + chaînes tonale/espace/stéréo/dynamique ; `ConflictDetector` signale les cumuls | Inchangée |
+| **Préréglage Concert** | FONCTIONNELLE (JVM) | Mode `CONCERT` : SPATIAL_3D, REVERB, STEREO_WIDENING, VOCAL_CLARITY ; profil intégré | Accès direct ajouté sur l'Accueil + test dédié |
+| **Préréglage Cinéma** | FONCTIONNELLE (JVM) | Mode `CINEMA` : SPATIAL_3D, IMMERSIVE, DIALOGUE, COMPRESSOR, REVERB | Accès direct ajouté + test dédié |
+| **Préréglage Gaming** | **ABSENTE** | Aucun mode ni profil « Gaming » | **AJOUTÉE** : mode `GAMING` (BINAURAL 75 %, TREBLE_DETAIL 50 %, COMPRESSOR 45 %, CROSSFEED 20 %, sans réverbération), profil intégré, accès Accueil, test dédié |
+| **Préréglage Focus** | FONCTIONNELLE (JVM) | Mode `FOCUS` : VOCAL_CLARITY, COMPRESSOR, CROSSFEED, aucune modulation | Accès direct ajouté + test dédié |
+| Créer un profil personnalisé | FONCTIONNELLE (JVM) | Profils : « Enregistrer l'état actuel » ; Modes : « Enregistrer en profil » | Inchangé |
+| Modifier un profil | **PARTIELLE** | Seule la création d'un nouveau profil était proposée ; aucun moyen de mettre à jour un profil existant depuis l'interface | **AMÉLIORÉE** : bouton « Modifier » sur les profils personnels (charge le profil dans l'éditeur Modes) + option « Mettre à jour/Remplacer » dans « Enregistrer l'état actuel » |
+| Renommer un profil | FONCTIONNELLE (JVM) | `ProfileStore.rename` + dialogue ; testé | Inchangé |
+| Supprimer avec confirmation | FONCTIONNELLE (JVM) | Dialogue de confirmation ; profils intégrés protégés (`delete` renvoie false) | Inchangé |
+| Sauvegarder les paramètres | FONCTIONNELLE (JVM) | `saveAsProfile`, bornes validées, testé | Inchangé |
+| Restaurer un profil | FONCTIONNELLE (JVM) | `applyProfile` (couches, intensité, gain, MIX/SMART du profil) | Corrigé : le nom du profil actif s'affiche ; Modes suit un profil CUSTOM appliqué |
+| Exporter / importer | FONCTIONNELLE (JVM) | Export/import d'un profil (JSON v1, migration v0, validation) | **COMPLÉTÉ** : export de tous les profils personnels + import d'un profil seul ou d'un export complet |
+| Conserver les réglages après fermeture/redémarrage | **PARTIELLE** | Profils persistés, mais les couches CUSTOM, la config MIX et la config SMART étaient perdues au redémarrage | **CORRIGÉ** : persistance JSON des couches CUSTOM, de `MixConfig` et de `SmartConfig` (codec testé) ; redémarrage réel non testable sans appareil |
+| **MIX** | FONCTIONNELLE (JVM) | `MixEngine` : scènes, tempo, imprévisibilité, transitions progressives (linéaire, puissance constante, S), anti-oscillation (durée minimale, verrouillage, pause, retour manuel) ; `MixEngineTest` | Inchangé ; config désormais persistée |
+| **SMART** | FONCTIONNELLE (JVM) | `SignalAnalyzer` + `SmartEngine` : mesures, règles pondérées, explication (« reason »), confiance, hystérésis, anti-oscillation (durée de maintien, bonus après 3 bascules), verrouillage ; `SmartScreen` affiche décision et mesures ; `SmartEngineTest` | Inchangé ; config persistée ; mesures 10 bandes ajoutées pour Auto EQ |
+| **Auto EQ** | **ABSENTE** | Aucun algorithme ni interface | **AJOUTÉE** : `AutoEq` (correction bornée ±3,5 dB par rapport à la tendance lissée du spectre) + mesure 10 bandes dans `SignalAnalyzer` + bouton « Lancer Auto EQ » dans SMART qui écrit une couche Graphic EQ en mode CUSTOM ; tests `AutoEqTest` ; UI non validée sur appareil |
+| **Profils de casques** | **ABSENTS** | Seul le mode générique `HEADPHONE_ADAPT` (selon le type de sortie) existait | **AJOUTÉS** : 5 profils intégrés génériques (`hp_neutral`, `hp_inear`, `hp_overear`, `hp_anc`, `hp_earbuds`), filtre « Casques » ; Android ne donne pas le modèle : profils de catégorie, pas courbes mesurées |
+| **Basses adaptatives** | **ABSENTES** | Renfort de basses fixe (`BASS_ENHANCE`) et Adaptive Audio (gain large bande) uniquement | **AJOUTÉES** : processeur `AdaptiveBass` (shelf 90 Hz piloté par la part d'énergie < 120 Hz, +9 dB max, 0,4 s / 0,8 s), couche `ADAPTIVE_BASS`, mode « Adaptive Bass » ; tests processeur + moteur |
+| Suivi de tête (head tracking) | **LIMITÉ PAR ANDROID / LE MATÉRIEL** | Aucune API Android standard n'expose l'orientation d'un casque à suivi de tête (matériel + SDK propriétaire requis) ; aucun capteur du téléphone ne mesure la tête de l'auditeur | Non simulé, documenté honnêtement (README, limites) |
+| Visualiseur audio 3D | PARTIELLE, non validée sur appareil | `VisualizerScreen` : Canvas 2D avec sphère, positions réelles des sources (`LayerVis`), spectre FFT du moteur | Inchangé |
+| Comparaison A/B original / traité | FONCTIONNELLE (JVM) | Bypass vrai (`EngineCoreTest`) avec fondu court ; bouton Accueil/Diagnostic, notification, overlay, widgets | Inchangé |
+| Widget Android | Implémenté, non validé sur appareil | 2 widgets `RemoteViews` (compact 2×1, étendu 4×2), actions | Inchangé |
+| Commandes flottantes | Implémenté, non validé sur appareil | `OverlayService` (bulle + panneau, permission `SYSTEM_ALERT_WINDOW`) | Inchangé |
+
+## 2. Corrections et ajouts (Phase 2)
+
+- **Préréglages** : ajout du mode `GAMING` (`core/modes/Modes.kt`) ; les quatre préréglages Concert, Cinéma, Gaming, Focus sont accessibles en un toucher sur l'Accueil (`ui/HomeScreen.kt`) et couverts par `ModeCatalogTest.fourBuiltInPresetsCarryRealDspLayers` et les tests de distinctivité.
+- **Basses adaptatives** : `core/dsp/Dynamics.kt` (`AdaptiveBass`), `core/engine/Model.kt` (`ADAPTIVE_BASS` + paramètres `maxBoost`, `target`), `core/engine/EngineCore.kt` (compilation + étage tonal), `core/modes/Modes.kt` (mode `ADAPTIVE_BASS`), `core/engine/Conflicts.kt` (type singleton).
+- **Auto EQ** : `core/dsp/AutoEq.kt`, `core/smart/SmartEngine.kt` (`AnalysisMetrics.bandShareDb`, mesure des 10 bandes d'octave), `service/EngineHub.kt` (`runAutoEq`, `finishAutoEq`, analyse du signal avant DSP), `ui/SmartScreen.kt` (carte Auto EQ + rapport).
+- **Profils casques** : `core/profiles/ProfileStore.kt` (`headphoneProfiles()`), `ui/ProfilesScreen.kt` (filtre et badge « Casque »).
+- **Profils** : `ui/ProfilesScreen.kt` (« Modifier », remplacement d'un profil, export complet, import complet), `service/EngineHub.kt` (`exportAllProfiles`, `importProfilesJson`), `ui/ModesScreen.kt` (suivi d'un profil CUSTOM appliqué).
+- **Persistance** : `core/profiles/Profiles.kt` (`encodeLayers/decodeLayers`, `encodeMix/decodeMixStored`, `encodeSmart/decodeSmartStored`), `service/EngineHub.kt` (`loadSettings`/`saveSettings` : couches CUSTOM, config MIX, config SMART).
+- **Distribution** : `app/build.gradle.kts` (version `0.2.0-alpha01` / versionCode 2, configuration de signature de release depuis `keystore.properties` ignoré ou variables d'environnement), `.github/workflows/android-ci.yml` (APK release + artefact), `.github/workflows/android-release.yml` (release signée sur tag), README, notes de version.
+
+## 3. Validation (Phase 5)
+
+| Vérification | Résultat |
+|---|---|
+| `./gradlew testDebugUnitTest` | **148 tests, 148 réussis, 0 échec, 0 ignoré** (15 classes, 6,2 s) |
+| `./gradlew lintDebug` | **0 erreur**, 11 avertissements, 3 informations (rapport HTML/XML) |
+| `./gradlew assembleDebug` | OK — `app-debug.apk`, 25 475 641 octets |
+| `./gradlew assembleRelease` (avec clé locale) | OK — `app-release.apk` signé, 19 084 498 octets |
+| `assembleRelease` sans clé | Préparé (repli non signé) ; vérifié par la CI sans secrets |
+| Nom / taille | `SonicSphere.apk` (asset de release) / 19 084 498 octets |
+| Package / version | `com.sonicsphere`, versionName `0.2.0-alpha01`, versionCode 2 |
+| Activité de lancement | `com.sonicsphere.ui.MainActivity` (`MAIN` + `LAUNCHER`), label « Sonic Sphere », icône `@drawable/ic_launcher` |
+| Compatibilité | minSdk 29 (Android 10), targetSdk 35 (Android 15), compileSdk 35 |
+| Permissions | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `POST_NOTIFICATIONS`, `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` — aucune permission réseau |
+| Signature | Schéma APK v2 vérifié (`apksigner verify`), RSA 4096, `CN=Sonic Sphere, OU=Android Release, O=Sonic Sphere, C=FR`, empreinte certificat SHA-256 `0d06d943ca9a2075a5752382d4e36594ead65d6f583974f380d643f30d4a0df7` |
+| `zipalign` | OK (alignement 4 octets) |
+| Drapeau `debuggable` | Absent du manifeste de release (non debuggable) |
+| SHA-256 APK | `cb77ecd1ea47a6c55e3a06eccb33f75dade2fbb2b520fde18fc3ac2e32683f2c` |
+| Installation et lancement réels | **NON EFFECTUÉS** — aucun appareil ni émulateur Android disponible ; test physique restant à faire |
+| CI `Android CI` | Tests, lint, APK debug, APK release et artefacts exécutés sur GitHub (voir onglet Actions du dépôt) |
+| Release GitHub | `v0.2.0-alpha01` avec `SonicSphere.apk` et `SonicSphere.apk.sha256` ; lien stable `/releases/latest/download/SonicSphere.apk` vérifié |
+| Téléchargement depuis le README | Lien en tête du README → URL stable → APK téléchargé et SHA-256 comparé |
+
+## 4. Limites restantes
+
+- **Aucun test sur téléphone ou émulateur** : démarrage, audio réel, service, overlay, widgets, captation, interface ne sont pas validés à l'exécution ; le test physique d'installation et de lancement reste à faire.
+- **Suivi de tête** : impossible avec les API Android standard ; nécessite un matériel et un SDK propriétaire.
+- **HRTF** : modèle générique « HRTF-lite », pas de jeu de mesures SOFA.
+- **Auto EQ** : équilibre le spectre du signal joué (correction bornée ±3,5 dB) ; ce n'est pas une calibration de casque mesurée et il ne crée pas de fréquences absentes.
+- **Profils casques** : génériques par catégorie ; Android ne communique pas le modèle exact du casque.
+- **Signature** : la clé de release est locale et non versionnée. Pour publier des mises à jour automatiques, ajouter les 4 secrets GitHub (`RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`) ; le workflow `Android Release` n'a donc pas pu être exécuté dans cet environnement. Sans la même clé, une mise à jour exige une désinstallation préalable.
+- **APK release non minifié** (R8 désactivé) : 19,1 Mo.
+- **Capture externe** : bêta, écho/latence possibles, applications non capturables, pas de traitement système global.
+- **Avertissements** : lint 11 avertissements (non bloquants) ; Node.js 20 déprécié pour certaines actions CI.
+- **Dolby** : aucune affiliation ni certification ; « Immersive 360 (Atmos-inspired) » ne décode pas Dolby Atmos.

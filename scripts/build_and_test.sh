@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Enchaîne tests unitaires JVM, lint et APK de debug.
+# Enchaîne tests unitaires JVM, lint, APK de debug et APK de release
+# (signé si les variables RELEASE_KEYSTORE_* ou keystore.properties sont fournies,
+#  sinon non signé : voir docs/BUILD_AND_INSTALL.md § Signature).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -20,20 +22,30 @@ TEST_STATUS=$?
 LINT_STATUS=$?
 ./gradlew assembleDebug --console=plain
 BUILD_STATUS=$?
+./gradlew assembleRelease --console=plain
+RELEASE_STATUS=$?
 set -e
 
 echo "------------------------------------------------------------"
 echo "testDebugUnitTest : exit $TEST_STATUS"
 echo "lintDebug         : exit $LINT_STATUS"
 echo "assembleDebug     : exit $BUILD_STATUS"
+echo "assembleRelease   : exit $RELEASE_STATUS"
 
 APK="app/build/outputs/apk/debug/app-debug.apk"
 if [[ -f "$APK" ]]; then
-  echo "APK : $APK ($(du -h "$APK" | cut -f1))"
+  echo "APK debug : $APK ($(du -h "$APK" | cut -f1))"
   sha256sum "$APK" || true
 else
-  echo "APK : non généré"
+  echo "APK debug : non généré"
 fi
 
-if [[ $TEST_STATUS -ne 0 || $BUILD_STATUS -ne 0 ]]; then exit 1; fi
+for REL in app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+  if [[ -f "$REL" ]]; then
+    echo "APK release : $REL ($(du -h "$REL" | cut -f1))"
+    sha256sum "$REL" || true
+  fi
+done
+
+if [[ $TEST_STATUS -ne 0 || $BUILD_STATUS -ne 0 || $RELEASE_STATUS -ne 0 ]]; then exit 1; fi
 exit 0

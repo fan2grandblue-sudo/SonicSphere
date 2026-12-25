@@ -147,7 +147,7 @@ fun SonicAppRoot() {
                 AppScreen.MODES -> ModesScreen(hub, state, notify = notify)
                 AppScreen.MIX -> MixScreen(hub, state, notify = notify)
                 AppScreen.SMART -> SmartScreen(hub, state, notify = notify)
-                AppScreen.PROFILES -> ProfilesScreen(hub, state, profiles, notify = notify)
+                AppScreen.PROFILES -> ProfilesScreen(hub, state, profiles, notify = notify, onNavigate = { dest -> screenName = dest.name })
                 AppScreen.VISUALIZER -> VisualizerScreen(hub, state)
                 AppScreen.SETTINGS -> SettingsScreen(hub, state, notify = notify)
                 AppScreen.DIAGNOSTICS -> DiagnosticsScreen(hub, state)

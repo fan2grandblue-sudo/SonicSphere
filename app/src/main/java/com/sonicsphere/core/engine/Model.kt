@@ -59,6 +59,10 @@ enum class EffectType(
         "Bass Enhancement", EffectCategory.TONE, 1,
         "Shelf basse borné (+9 dB max à 90 Hz) et harmoniques de basses générées pour les petits haut-parleurs."
     ),
+    ADAPTIVE_BASS(
+        "Adaptive Bass", EffectCategory.TONE, 1,
+        "Renfort de basses dynamique : shelf basse qui monte quand le contenu manque de graves et s'efface quand les basses sont déjà dominantes."
+    ),
     TREBLE_DETAIL(
         "Treble / Detail", EffectCategory.TONE, 1,
         "Aigus et présence : shelf aigu et cloche de présence. N'invente pas d'aigus absents."
@@ -233,6 +237,10 @@ object EffectSpecs {
         EffectType.BASS_ENHANCE to listOf(
             ParamSpec("boost", "Renfort basses", 0f, 9f, 5f, "dB"),
             ParamSpec("harmonics", "Harmoniques", 0f, 1f, 0.35f),
+        ),
+        EffectType.ADAPTIVE_BASS to listOf(
+            ParamSpec("maxBoost", "Renfort max", 0f, 9f, 6f, "dB"),
+            ParamSpec("target", "Part de basses visée", 0.15f, 0.6f, 0.35f),
         ),
         EffectType.TREBLE_DETAIL to listOf(
             ParamSpec("air", "Aigus", 0f, 8f, 3.5f, "dB"),

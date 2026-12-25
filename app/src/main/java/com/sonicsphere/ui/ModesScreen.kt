@@ -75,10 +75,15 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
     var addExpanded by remember { mutableStateOf(false) }
 
     // Follow the engine when a mode is selected elsewhere (profiles, SMART, MIX...).
-    LaunchedEffect(state.activeMode, state.automation) {
-        if (state.automation == "NONE" && state.activeMode != ModeId.CUSTOM && selectedId != state.activeMode) {
-            selectedId = state.activeMode
-            draft = Modes.spec(state.activeMode).layers
+    LaunchedEffect(state.activeMode, state.automation, state.activeProfileId) {
+        if (state.automation == "NONE") {
+            if (state.activeMode != ModeId.CUSTOM && selectedId != state.activeMode) {
+                selectedId = state.activeMode
+                draft = Modes.spec(state.activeMode).layers
+            } else if (state.activeMode == ModeId.CUSTOM && state.activeProfileId != null && selectedId != ModeId.CUSTOM) {
+                selectedId = ModeId.CUSTOM
+                draft = state.customLayers
+            }
         }
     }
     // When CUSTOM layers change in the engine (apply, profile...), reload the draft.

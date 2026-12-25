@@ -128,7 +128,7 @@ FFT radix-2 à tables préallouées (1024 pour le spectre d'affichage, 4096 pour
 
 `EngineParams` (immuable) : `layers`, `bypass`, `masterGainDb`, `masterIntensity` (0…1,5 ; multiplie chaque `mix`, borné à 1 par couche), `limiterCeiling`, `limiterReleaseMs`, `sourceLabel`.
 
-## 4. Les 21 blocs (`EffectType`)
+## 4. Les 22 blocs (`EffectType`)
 
 | Type | Catégorie | Coût rel. | Rôle |
 |---|---|---|---|
@@ -141,6 +141,7 @@ FFT radix-2 à tables préallouées (1024 pour le spectre d'affichage, 4096 pour
 | `AMBISONICS` | Spatial | 3 | FOA W/X/Y, rotation, décodage binaural ou stéréo |
 | `CUSTOM_EQ` | Tonalité | 1 | EQ graphique 10 bandes |
 | `BASS_ENHANCE` | Tonalité | 1 | shelf 90 Hz + harmoniques |
+| `ADAPTIVE_BASS` | Tonalité | 1 | shelf 90 Hz dynamique : renfort quand la part d'énergie < 120 Hz est sous la cible (35 % par défaut), 0 dB quand les basses dominent ; +9 dB max, 0,4 s / 0,8 s |
 | `TREBLE_DETAIL` | Tonalité | 1 | présence 3,5 kHz + aigus 8,5 kHz |
 | `VOCAL_CLARITY` | Tonalité | 1 | présence 2,8 kHz, chaleur 250 Hz, anti-agressivité 6,5 kHz |
 | `DIALOGUE` | Tonalité | 1 | intelligibilité 2 k/4 k, basses −3 dB, aigus +2 dB |
@@ -156,7 +157,7 @@ FFT radix-2 à tables préallouées (1024 pour le spectre d'affichage, 4096 pour
 
 Les coûts sont **relatifs et indicatifs** (1 à 4) ; aucun temps CPU absolu n'a été mesuré sur appareil.
 
-## 5. Les 27 modes statiques
+## 5. Les 29 modes statiques
 
 Chaque mode est un préréglage de couches réelles (`core/modes/Modes.kt`). Aucun mode n'est une variation cosmétique : les tests mesurent des descripteurs distincts (balance L/R, variance de balance, ratio side/mid, dynamique, etc.).
 
@@ -172,23 +173,25 @@ Chaque mode est un préréglage de couches réelles (`core/modes/Modes.kt`). Auc
 | 8 | Ambisonics FOA | Spatial | AMBISONICS 100 % (rotation 0,05 Hz) + REVERB 12 % |
 | 9 | Graphic EQ | Tonalité | CUSTOM_EQ (courbe douce) |
 | 10 | Bass Enhancement | Tonalité | BASS_ENHANCE + LIMITER |
-| 11 | Treble / Detail | Tonalité | TREBLE_DETAIL |
-| 12 | Vocal Clarity | Tonalité | VOCAL_CLARITY |
-| 13 | Dialogue / Podcast | Tonalité | DIALOGUE + COMPRESSOR 55 % + SPATIAL_3D 22 % |
-| 14 | Compressor | Dynamique | COMPRESSOR |
-| 15 | Limiter / Peak Guard | Dynamique | LIMITER (plafond 0,89) |
-| 16 | Loudness Balance | Dynamique | LOUDNESS_BALANCE |
-| 17 | Crossfeed | Stéréo | CROSSFEED |
-| 18 | Stereo Widening | Stéréo | STEREO_WIDENING (1,6×, graves mono 150 Hz) |
-| 19 | Reverb / Room | Espace | REVERB 35 % |
-| 20 | Concert / Live | Espace | SPATIAL_3D 55 % + REVERB 22 % + WIDENING 35 % + VOCAL 25 % |
-| 21 | Cinema | Espace | SPATIAL_3D 60 % + IMMERSIVE 35 % + DIALOGUE 50 % + COMPRESSOR 50 % + REVERB 16 % |
-| 22 | Ambient / Atmosphere | Espace | ORBIT_4D 0,035 Hz 70 % + REVERB 30 % + IMMERSIVE 25 % |
-| 23 | Focus | Espace | VOCAL 45 % + COMPRESSOR 35 % + CROSSFEED 40 % (aucun mouvement) |
-| 24 | Night / Low-level | Espace | NIGHT_MODE + LOUDNESS 60 % + LIMITER 0,85 + CROSSFEED 25 % |
-| 25 | Headphone Adapt | Adaptatif | BINAURAL + CROSSFEED + WIDENING + COMPRESSOR ; variante haut-parleur via `adaptForRoute` |
-| 26 | Adaptive Audio | Adaptatif | ADAPTIVE + SPATIAL_3D 35 % |
-| 27 | Custom | Adaptatif | couches libres de l'utilisateur |
+| 11 | Adaptive Bass | Tonalité | ADAPTIVE_BASS (`maxBoost` 6 dB, `target` 0,35) + LIMITER |
+| 12 | Treble / Detail | Tonalité | TREBLE_DETAIL |
+| 13 | Vocal Clarity | Tonalité | VOCAL_CLARITY |
+| 14 | Dialogue / Podcast | Tonalité | DIALOGUE + COMPRESSOR 55 % + SPATIAL_3D 22 % |
+| 15 | Compressor | Dynamique | COMPRESSOR |
+| 16 | Limiter / Peak Guard | Dynamique | LIMITER (plafond 0,89) |
+| 17 | Loudness Balance | Dynamique | LOUDNESS_BALANCE |
+| 18 | Crossfeed | Stéréo | CROSSFEED |
+| 19 | Stereo Widening | Stéréo | STEREO_WIDENING (1,6×, graves mono 150 Hz) |
+| 20 | Reverb / Room | Espace | REVERB 35 % |
+| 21 | Concert / Live | Espace | SPATIAL_3D 55 % + REVERB 22 % + WIDENING 35 % + VOCAL 25 % |
+| 22 | Cinema | Espace | SPATIAL_3D 60 % + IMMERSIVE 35 % + DIALOGUE 50 % + COMPRESSOR 50 % + REVERB 16 % |
+| 23 | Gaming | Espace | BINAURAL 75 % (hrtf 0,9 ; distance 0,12) + TREBLE_DETAIL 50 % (air 2, présence 4) + COMPRESSOR 45 % (2,5:1, seuil −24 dB, 8 ms) + CROSSFEED 20 % ; aucune réverbération |
+| 24 | Ambient / Atmosphere | Espace | ORBIT_4D 0,035 Hz 70 % + REVERB 30 % + IMMERSIVE 25 % |
+| 25 | Focus | Espace | VOCAL 45 % + COMPRESSOR 35 % + CROSSFEED 40 % (aucun mouvement) |
+| 26 | Night / Low-level | Espace | NIGHT_MODE + LOUDNESS 60 % + LIMITER 0,85 + CROSSFEED 25 % |
+| 27 | Headphone Adapt | Adaptatif | BINAURAL + CROSSFEED + WIDENING + COMPRESSOR ; variante haut-parleur via `adaptForRoute` |
+| 28 | Adaptive Audio | Adaptatif | ADAPTIVE + SPATIAL_3D 35 % |
+| 29 | Custom | Adaptatif | couches libres de l'utilisateur |
 
 Les descriptions complètes (objectif, fonctionnement, limites) sont dans `Modes.all` et affichées dans l'écran Modes.
 

@@ -52,6 +52,9 @@ sealed class ImportResult {
 object ProfileCodec {
     const val FORMAT = "sonicsphere.profile"
     const val STORE_FORMAT = "sonicsphere.profile-store"
+    const val LAYERS_FORMAT = "sonicsphere.layers"
+    const val MIX_FORMAT = "sonicsphere.mix"
+    const val SMART_FORMAT = "sonicsphere.smart"
     const val CURRENT_VERSION = 1
     const val MAX_PAYLOAD_CHARS = 200_000
     const val MAX_LAYERS = 24
@@ -334,6 +337,63 @@ object ProfileCodec {
             adaptiveIntensity = o.optBoolean("adaptiveIntensity", true),
             historyLimit = o.optInt("historyLimit", defaults.historyLimit).coerceIn(0, 200),
         )
+    }
+
+    /** Encodes a layer list only (used to persist the CUSTOM draft across restarts). */
+    fun encodeLayers(layers: List<LayerConfig>): String {
+        val root = JSONObject()
+        root.put("format", LAYERS_FORMAT)
+        root.put("formatVersion", CURRENT_VERSION)
+        root.put("layers", layersToJson(layers))
+        return root.toString()
+    }
+
+    /** Decodes a layer list produced by [encodeLayers]; null when invalid or oversized. */
+    fun decodeLayers(text: String): List<LayerConfig>? {
+        if (text.length > MAX_PAYLOAD_CHARS) return null
+        val root = try { JSONObject(text) } catch (_: Exception) { return null }
+        if (root.optString("format") != LAYERS_FORMAT) return null
+        if (root.optInt("formatVersion", 0) !in 1..CURRENT_VERSION) return null
+        val warnings = ArrayList<String>()
+        return decodeLayers(root.optJSONArray("layers"), "layers", maxCount = MAX_LAYERS, warnings = warnings)
+    }
+
+    /** Encodes the MIX configuration for local persistence. */
+    fun encodeMix(m: MixConfig): String {
+        val root = JSONObject()
+        root.put("format", MIX_FORMAT)
+        root.put("formatVersion", CURRENT_VERSION)
+        root.put("mix", mixToJson(m))
+        return root.toString()
+    }
+
+    /** Decodes a stored MIX configuration; null when invalid. */
+    fun decodeMixStored(text: String): MixConfig? {
+        if (text.length > MAX_PAYLOAD_CHARS) return null
+        val root = try { JSONObject(text) } catch (_: Exception) { return null }
+        if (root.optString("format") != MIX_FORMAT) return null
+        if (root.optInt("formatVersion", 0) !in 1..CURRENT_VERSION) return null
+        val o = root.optJSONObject("mix") ?: return null
+        return decodeMix(o, ArrayList())
+    }
+
+    /** Encodes the SMART configuration for local persistence. */
+    fun encodeSmart(s: SmartConfig): String {
+        val root = JSONObject()
+        root.put("format", SMART_FORMAT)
+        root.put("formatVersion", CURRENT_VERSION)
+        root.put("smart", smartToJson(s))
+        return root.toString()
+    }
+
+    /** Decodes a stored SMART configuration; null when invalid. */
+    fun decodeSmartStored(text: String): SmartConfig? {
+        if (text.length > MAX_PAYLOAD_CHARS) return null
+        val root = try { JSONObject(text) } catch (_: Exception) { return null }
+        if (root.optString("format") != SMART_FORMAT) return null
+        if (root.optInt("formatVersion", 0) !in 1..CURRENT_VERSION) return null
+        val o = root.optJSONObject("smart") ?: return null
+        return decodeSmart(o, ArrayList())
     }
 
     /** Decodes a full store export produced by [encodeMany]. */

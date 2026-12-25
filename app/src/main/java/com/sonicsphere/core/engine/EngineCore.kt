@@ -1,5 +1,6 @@
 package com.sonicsphere.core.engine
 
+import com.sonicsphere.core.dsp.AdaptiveBass
 import com.sonicsphere.core.dsp.AdaptiveDynamics
 import com.sonicsphere.core.dsp.BassEnhancer
 import com.sonicsphere.core.dsp.Biquad
@@ -86,6 +87,7 @@ internal data class CompPlan(val mix: Float, val gain: Float, val threshold: Flo
 internal data class NightPlan(val mix: Float, val gain: Float, val amount: Float)
 internal data class LoudPlan(val mix: Float, val gain: Float, val target: Float, val maxBoost: Float)
 internal data class AdaptPlan(val amount: Float, val maxBoost: Float)
+internal data class AdaptBassPlan(val mix: Float, val maxBoost: Float, val targetShare: Float)
 
 internal class CompiledPlan(
     val bypass: Boolean,
@@ -110,6 +112,7 @@ internal class CompiledPlan(
     val night: NightPlan?,
     val loudness: LoudPlan?,
     val adaptive: AdaptPlan?,
+    val adaptiveBass: AdaptBassPlan?,
     val activeTypes: List<EffectType>,
 ) {
     companion object {
@@ -118,7 +121,7 @@ internal class CompiledPlan(
             eqActive = false, eqGains = FloatArray(10), bassActive = false, bassBoostDb = 0f, bassHarmonics = 0f,
             toneActive = false, toneGains = FloatArray(8), spatial = emptyList(), immersive = null, ambisonics = null,
             reverb = null, haas = null, widener = null, crossfeed = null, compressor = null, night = null,
-            loudness = null, adaptive = null, activeTypes = emptyList(),
+            loudness = null, adaptive = null, adaptiveBass = null, activeTypes = emptyList(),
         )
     }
 }
@@ -148,6 +151,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     // --- Processing units (all preallocated) ---
     private val eq = EqBank(sampleRate)
     private val bass = BassEnhancer(sampleRate)
+    private val adaptiveBass = AdaptiveBass()
     private val toneFreqs = floatArrayOf(180f, 250f, 2000f, 2800f, 3500f, 4000f, 6500f, 8500f)
     private val toneTypes = arrayOf(
         FilterType.LOWSHELF, FilterType.PEAK, FilterType.PEAK, FilterType.PEAK,
@@ -251,6 +255,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         eq.reset()
         for (i in 0 until 8) { toneL[i].reset(); toneR[i].reset() }
         bass.reset()
+        adaptiveBass.reset()
         for (u in spatialUnits) u.reset()
         immersive.reset(); ambisonics.reset()
         reverb.reset(); haas.reset(); widener.reset(); crossfeed.reset()
@@ -313,6 +318,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         var nightPlan: NightPlan? = null
         var loudPlan: LoudPlan? = null
         var adaptPlan: AdaptPlan? = null
+        var adaptBassPlan: AdaptBassPlan? = null
         var limiterCeiling = DspMath.clamp(p.limiterCeiling, 0.5f, 0.98f)
         var limiterRelease = DspMath.clamp(p.limiterReleaseMs, 30f, 400f)
         val types = LinkedHashSet<EffectType>()
@@ -428,6 +434,10 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                     val cand = AdaptPlan(m * l.param("amount", 0.6f), l.param("maxBoost", 5f))
                     if (adaptPlan == null || cand.amount > adaptPlan.amount) adaptPlan = cand
                 }
+                EffectType.ADAPTIVE_BASS -> {
+                    val cand = AdaptBassPlan(m, l.param("maxBoost", 6f), l.param("target", 0.35f))
+                    if (adaptBassPlan == null || cand.mix > adaptBassPlan.mix) adaptBassPlan = cand
+                }
                 EffectType.LIMITER -> {
                     val ceil = DspMath.lerp(0.97f, l.param("ceiling", 0.89f), m)
                     if (ceil < limiterCeiling) limiterCeiling = ceil
@@ -453,6 +463,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             spatial = spatial, immersive = immersivePlan, ambisonics = ambisonicsPlan,
             reverb = reverbPlan, haas = haasPlan, widener = widenerPlan, crossfeed = crossfeedPlan,
             compressor = compPlan, night = nightPlan, loudness = loudPlan, adaptive = adaptPlan,
+            adaptiveBass = adaptBassPlan,
             activeTypes = types.toList(),
         )
     }
@@ -524,6 +535,12 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // 1. Tonal stage ------------------------------------------------------
         System.arraycopy(dryL, 0, workL, 0, n)
         System.arraycopy(dryR, 0, workR, 0, n)
+        if (pl.adaptiveBass != null) {
+            val ab = pl.adaptiveBass
+            adaptiveBass.maxBoostDb = ab.maxBoost * ab.mix
+            adaptiveBass.targetShare = ab.targetShare
+            adaptiveBass.process(workL, workR, n, sampleRate)
+        }
         if (pl.bassActive) {
             bass.boostDb = pl.bassBoostDb
             bass.harmonics = pl.bassHarmonics

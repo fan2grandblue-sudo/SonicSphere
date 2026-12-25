@@ -49,6 +49,9 @@ class AnalysisMetrics {
     @Volatile var weakSignal: Boolean = false
     @Volatile var updatedAtMs: Long = 0
 
+    /** Energy share of ten octave bands (31 Hz .. 16 kHz) in dB relative to total power; -90 when silent. */
+    val bandShareDb: FloatArray = FloatArray(10) { -90f }
+
     fun copyFrom(o: AnalysisMetrics) {
         valid = o.valid; rmsDb = o.rmsDb; peak = o.peak; crestDb = o.crestDb
         dynamicSpreadDb = o.dynamicSpreadDb; spectralCentroidHz = o.spectralCentroidHz
@@ -57,6 +60,7 @@ class AnalysisMetrics {
         voiceBandRatio = o.voiceBandRatio; voiceScore = o.voiceScore; syllableRateHz = o.syllableRateHz
         tempoBpm = o.tempoBpm; tempoConfidence = o.tempoConfidence; transient = o.transient
         silenceMs = o.silenceMs; clipping = o.clipping; weakSignal = o.weakSignal; updatedAtMs = o.updatedAtMs
+        System.arraycopy(o.bandShareDb, 0, bandShareDb, 0, bandShareDb.size)
     }
 }
 
@@ -84,6 +88,8 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
     private val prevMag = FloatArray(FFT_SIZE / 2 + 1)
     private val curMag = FloatArray(FFT_SIZE / 2 + 1)
     private var prevMagValid = false
+    private val bandPower = FloatArray(10)
+    private val bandIndex = IntArray(FFT_SIZE / 2 + 1)
 
     private val envFollower = OnePole()
     private var hopEnvSum = 0f
@@ -117,6 +123,17 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
 
     init {
         envFollower.setCutoff(sampleRate, 28f)
+        // Octave-band edges matching the 10-band graphic EQ (31 Hz .. 16 kHz).
+        val edges = floatArrayOf(22f, 44f, 88f, 177f, 354f, 707f, 1414f, 2828f, 5657f, 11314f, 20000f)
+        val binHz = sampleRate.toFloat() / FFT_SIZE
+        for (b in 0..FFT_SIZE / 2) {
+            val f = b * binHz
+            var idx = 9
+            for (i in 0 until 10) {
+                if (f < edges[i + 1]) { idx = i; break }
+            }
+            bandIndex[b] = if (f < edges[0]) -1 else idx
+        }
     }
 
     fun reset() {
@@ -189,6 +206,7 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
 
         val half = FFT_SIZE / 2
         val binHz = sampleRate.toFloat() / FFT_SIZE
+        for (i in 0 until 10) bandPower[i] = 0f
         var totalPower = 0f
         var weightedFreq = 0f
         var lowP = 0f; var midP = 0f; var highP = 0f; var voiceP = 0f
@@ -200,6 +218,8 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
             val f = b * binHz
             totalPower += p
             weightedFreq += f * p
+            val bi = bandIndex[b]
+            if (bi >= 0) bandPower[bi] += p
             when {
                 f < 250f -> lowP += p
                 f < 4000f -> midP += p
@@ -345,6 +365,11 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         dst.clipping = clipping
         dst.weakSignal = weak
         dst.updatedAtMs = sampleClockMs
+        if (rmsDb < -60f) {
+            for (i in 0 until 10) dst.bandShareDb[i] = -90f
+        } else {
+            for (i in 0 until 10) dst.bandShareDb[i] = 10f * log10(max(bandPower[i] / safeTotal, 1e-6f))
+        }
         publishedIsA = !publishedIsA
         published = dst
 

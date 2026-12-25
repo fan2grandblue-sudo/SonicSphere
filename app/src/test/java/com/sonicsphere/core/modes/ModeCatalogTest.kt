@@ -16,10 +16,10 @@ class ModeCatalogTest {
 
     @Test
     fun catalogueCoversAllModesWithCompleteDocumentation() {
-        assertEquals("27 static modes", 27, Modes.all.size)
+        assertEquals("29 static modes", 29, Modes.all.size)
         assertEquals(ModeId.entries.size, Modes.all.size)
         assertEquals(ModeId.entries.toSet(), Modes.all.map { it.id }.toSet())
-        assertEquals(21, EffectType.entries.size)
+        assertEquals(22, EffectType.entries.size)
         for (spec in Modes.all) {
             assertTrue("${spec.id} name", spec.name.isNotBlank())
             assertTrue("${spec.id} tagline", spec.tagline.isNotBlank())
@@ -67,6 +67,44 @@ class ModeCatalogTest {
             }
             assertEquals("resolved() fills all defaults", specs.size, EffectSpecs.resolved(type, emptyMap()).size)
         }
+    }
+
+    @Test
+    fun fourBuiltInPresetsCarryRealDspLayers() {
+        // Concert, Cinéma, Gaming, Focus: each preset is a real DSP graph, not a relabelled UI entry.
+        val presets = listOf(ModeId.CONCERT, ModeId.CINEMA, ModeId.GAMING, ModeId.FOCUS)
+        for (id in presets) {
+            val spec = Modes.spec(id)
+            assertFalse("${id} must not be bypass", spec.bypass)
+            assertTrue("${id} needs real layers", spec.layers.size >= 3)
+            assertTrue("${id} layers must be enabled", spec.layers.all { it.enabled })
+            assertTrue("${id} layers must have audible mix", spec.layers.all { it.mix > 0.1f })
+            val params = Modes.paramsFor(id)
+            assertEquals("${id} params must carry the layers", spec.layers, params.layers)
+            assertFalse(params.bypass)
+        }
+        val concert = Modes.spec(ModeId.CONCERT)
+        assertTrue("Concert uses a room reverb", concert.layers.any { it.type == EffectType.REVERB })
+        assertTrue("Concert widens the stage", concert.layers.any { it.type == EffectType.STEREO_WIDENING || it.type == EffectType.SPATIAL_3D })
+
+        val cinema = Modes.spec(ModeId.CINEMA)
+        assertTrue("Cinema clarifies dialogue", cinema.layers.any { it.type == EffectType.DIALOGUE })
+        assertTrue("Cinema controls dynamics", cinema.layers.any { it.type == EffectType.COMPRESSOR })
+        assertTrue("Cinema uses immersive layering", cinema.layers.any { it.type == EffectType.IMMERSIVE || it.type == EffectType.SPATIAL_3D })
+
+        val gaming = Modes.spec(ModeId.GAMING)
+        assertTrue("Gaming uses binaural cues", gaming.layers.any { it.type == EffectType.BINAURAL })
+        assertTrue("Gaming lifts detail", gaming.layers.any { it.type == EffectType.TREBLE_DETAIL })
+        assertTrue("Gaming lifts quiet cues", gaming.layers.any { it.type == EffectType.COMPRESSOR })
+        assertFalse("Gaming avoids reverb that blurs direction", gaming.layers.any { it.type == EffectType.REVERB || it.type == EffectType.HAAS_SPACE })
+
+        val focus = Modes.spec(ModeId.FOCUS)
+        assertTrue("Focus clarifies voice", focus.layers.any { it.type == EffectType.VOCAL_CLARITY })
+        assertTrue("Focus is comfortable on headphones", focus.layers.any { it.type == EffectType.CROSSFEED })
+        assertFalse(
+            "Focus has no moving layer",
+            focus.layers.any { it.type == EffectType.ORBIT_4D || it.type == EffectType.ORBIT_8D || it.type == EffectType.LAYER_16D },
+        )
     }
 
     @Test

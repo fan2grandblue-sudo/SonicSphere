@@ -3,6 +3,35 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.2.0-alpha01] - 2026-12-25
+
+**Alpha non validée sur appareil.** APK **Release signé** (schéma v2, non debuggable) : `SonicSphere.apk`, 19 084 498 octets, SHA-256 `cb77ecd1ea47a6c55e3a06eccb33f75dade2fbb2b520fde18fc3ac2e32683f2c`. **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local) ; `assembleDebug` et `assembleRelease` OK. Aucun test sur téléphone ou émulateur Android : le test physique d'installation et de lancement reste à faire. Détails : `docs/FEATURE_AUDIT.md`, `docs/releases/v0.2.0-alpha01.md`.
+
+### Ajouté
+
+- **Préréglages intégrés** : section « Préréglages intégrés » sur l'Accueil (Concert, Cinéma, Gaming, Focus) ; nouveau mode **Gaming** (`GAMING` : BINAURAL 75 %, TREBLE_DETAIL 50 %, COMPRESSOR 45 %, CROSSFEED 20 %, sans réverbération) ; test dédié `fourBuiltInPresetsCarryRealDspLayers`.
+- **Basses adaptatives** : processeur `AdaptiveBass` (shelf 90 Hz piloté par la part d'énergie sous 120 Hz, +9 dB max, attaque 0,4 s, relâchement 0,8 s, seuil de silence), couche `ADAPTIVE_BASS` (`maxBoost`, `target`), mode **Adaptive Bass** ; tests `AdaptiveBassTest`, `AdaptiveBassEngineTest`.
+- **Auto EQ** : `core/dsp/AutoEq.kt` (correction bornée ±3,5 dB par rapport à la tendance lissée du spectre, moyenne neutre), mesure de 10 bandes d'octave dans `SignalAnalyzer` (`AnalysisMetrics.bandShareDb`), bouton « Lancer Auto EQ » dans SMART et rapport dans `HubState.autoEqReport` (applique une couche Graphic EQ en mode CUSTOM) ; test `AutoEqTest`.
+- **Profils casques** : 5 profils intégrés génériques (`hp_neutral`, `hp_inear`, `hp_overear`, `hp_anc`, `hp_earbuds`), filtre et badge « Casque » dans Profils ; non supprimables, duplicables.
+- **Gestion des profils** : bouton « Modifier » (charge le profil dans l'éditeur de couches Modes), remplacement d'un profil personnel lors de « Enregistrer l'état actuel », export de tous les profils personnels, import d'un profil seul ou d'un export complet (`importProfilesJson`, `exportAllProfiles`).
+- **Persistance étendue** : couches CUSTOM, configuration MIX et configuration SMART encodées en JSON versionné (`ProfileCodec.encodeLayers/encodeMix/encodeSmart`) et restaurées au démarrage.
+- **Distribution** : configuration de signature de release dans `app/build.gradle.kts` (variables `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` ou `keystore.properties` ignoré ; repli non signé), version `0.2.0-alpha01` (versionCode 2), workflow `Android CI` étendu à `assembleRelease` et à l'artefact d'APK release, nouveau workflow `Android Release` (tag `v*` → build signé → release GitHub avec `SonicSphere.apk`), README avec téléchargement en tête (lien stable `/releases/latest/download/SonicSphere.apk`, badge de version, installation), `docs/FEATURE_AUDIT.md`, notes de release.
+
+### Corrigé
+
+- Persistance : les couches CUSTOM, la configuration MIX et la configuration SMART étaient perdues au redémarrage ; elles sont maintenant enregistrées et restaurées.
+- Profils : le nom du profil actif s'affiche après « Enregistrer l'état actuel » (`activeProfileId`/`activeProfileName` mis à jour) ; l'onglet Modes sélectionne CUSTOM quand un profil CUSTOM est appliqué depuis Profils.
+- Le catalogue compte désormais 29 modes et 22 types de couches ; tests et documentation mis à jour.
+
+### Connu / non validé
+
+- Aucun lancement sur appareil ou émulateur Android : interface, audio réel, service, overlay, widgets, capture externe non validés à l'exécution ; test physique d'installation et de lancement restant à faire.
+- Suivi de tête absent (limité par Android et le matériel : aucune API standard, matériel + SDK propriétaire requis), non simulé.
+- Auto EQ : équilibre le spectre joué, pas une calibration de casque mesurée. Profils casques : génériques par catégorie, Android ne donne pas le modèle.
+- Signature : clé de release locale non versionnée ; workflow `Android Release` non exécuté (secrets de signature GitHub non configurés).
+- APK release non minifié (R8 désactivé) : 19,1 Mo.
+- Capture externe toujours en bêta ; pas de traitement audio système global ; aucune affiliation ni certification Dolby.
+
 ## [0.1.0-alpha01] - 2026-12-25
 
 **Alpha non validée sur appareil.** Compile et testée en JVM : **135 tests unitaires, 135 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local, 12 sur le runner CI) ; APK debug généré (voir `docs/SESSION_HANDOFF.md` pour les résultats d'exécution réels et le chemin de l'APK) ; aucun test sur téléphone ou émulateur Android n'a été réalisé. Numéro conservé : la revue de stabilisation n'ajoute aucune fonctionnalité (corrections et simplifications seulement). **Publiée le 25/12/2026** : dépôt GitHub public, CI verte et pré-release de test (voir la section Publication ci-dessous).

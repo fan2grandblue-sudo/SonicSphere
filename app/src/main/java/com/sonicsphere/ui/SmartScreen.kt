@@ -202,6 +202,33 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                 )
             }
 
+            // ------------------------------------------------------------ Auto EQ
+            SectionCard(title = "Auto EQ — équilibrage automatique", subtitle = "Mesure du spectre (10 bandes) puis correction bornée dans le mode CUSTOM", accent = SonicColors.Cyan) {
+                Text(
+                    "Auto EQ mesure le signal traité (avant DSP) pendant 1,6 s, compare chaque bande (31 Hz à 16 kHz) à la tendance moyenne du spectre et applique une correction de −3,5 à +3,5 dB dans une couche Graphic EQ. Le résultat est appliqué en mode CUSTOM (MIX/SMART s'arrêtent s'ils étaient actifs) et enregistré dans vos réglages. Ce n'est pas une calibration de casque mesurée : il équilibre le spectre de ce qui joue, sans créer de fréquences absentes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SonicColors.TextSecondary,
+                )
+                Button(
+                    onClick = {
+                        hub.runAutoEq()
+                        notify("Auto EQ : analyse du signal en cours…")
+                    },
+                    enabled = state.playing && !state.autoEqPending,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (state.autoEqPending) "Analyse en cours…" else "Lancer Auto EQ") }
+                if (!state.playing) {
+                    Text(
+                        "La lecture doit être active pour mesurer un signal (source de démo, WAV, sinus ou capture externe).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SonicColors.Warning,
+                    )
+                }
+                if (state.autoEqReport.isNotBlank()) {
+                    InfoBanner(state.autoEqReport, color = SonicColors.Cyan)
+                }
+            }
+
             // ------------------------------------------------------------ Metrics
             if (decision != null) {
                 val m = decision.metrics

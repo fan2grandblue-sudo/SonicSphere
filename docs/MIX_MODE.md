@@ -15,7 +15,7 @@ Code : `app/src/main/java/com/sonicsphere/core/mix/MixEngine.kt`.
 | Réglage | Champ | Défaut | Plage |
 |---|---|---|---|
 | Scènes | `scenes` | 4 scènes | 1…12 |
-| Types autorisés | `allowedTypes` | tous les 21 | sous-ensemble |
+| Types autorisés | `allowedTypes` | tous les 22 | sous-ensemble |
 | Types interdits | `forbiddenTypes` | vide | sous-ensemble |
 | Durée minimale dans une scène | `minDwellMs` | 10 000 ms | 1 000…120 000 |
 | Durée de transition | `transitionMs` | 2 500 ms | 250…15 000 |

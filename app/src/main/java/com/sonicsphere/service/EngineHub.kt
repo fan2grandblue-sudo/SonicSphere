@@ -24,6 +24,7 @@ import com.sonicsphere.audio.SignalSource
 import com.sonicsphere.audio.TestToneSource
 import com.sonicsphere.audio.WavLoader
 import com.sonicsphere.audio.WavSource
+import com.sonicsphere.core.dsp.AutoEq
 import com.sonicsphere.core.engine.Conflict
 import com.sonicsphere.core.engine.ConflictDetector
 import com.sonicsphere.core.engine.EffectSpecs
@@ -40,6 +41,7 @@ import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
 import com.sonicsphere.core.profiles.ImportResult
 import com.sonicsphere.core.profiles.Profile
+import com.sonicsphere.core.profiles.ProfileCodec
 import com.sonicsphere.core.profiles.ProfilePersistence
 import com.sonicsphere.core.profiles.ProfileStore
 import com.sonicsphere.core.smart.ContentClass
@@ -119,6 +121,8 @@ data class HubState(
     val activeProfileName: String? = null,
     val mixConfig: MixConfig = MixConfig(),
     val smartConfig: SmartConfig = SmartConfig(),
+    val autoEqReport: String = "",
+    val autoEqPending: Boolean = false,
     val message: String = "",
 )
 
@@ -164,6 +168,8 @@ class EngineHub private constructor(private val appContext: Context) {
         private const val MAX_WAV_BYTES = 48 * 1024 * 1024
         /** Maximum decoded stereo frames kept in memory (~125 s at 48 kHz; two float arrays = 48 MB). */
         private const val MAX_WAV_FRAMES = 6_000_000
+        /** Duration of the spectral measurement used by Auto EQ. */
+        private const val AUTO_EQ_ANALYSIS_MS = 1600L
 
         @Volatile private var instance: EngineHub? = null
 
@@ -224,6 +230,9 @@ class EngineHub private constructor(private val appContext: Context) {
     private var outputOverride: OutputRoute? = null
     private var preferLowLatency: Boolean = true
     private var message: String = ""
+    @Volatile private var autoEqPending: Boolean = false
+    private var autoEqDeadlineMs: Long = 0L
+    private var autoEqReport: String = ""
 
     private var lastStaticSig: String = ""
     private var lastMixFrame: com.sonicsphere.core.mix.MixFrame? = null
@@ -296,6 +305,12 @@ class EngineHub private constructor(private val appContext: Context) {
         val modeName = prefs.getString("active_mode", ModeId.SPATIAL_3D.name) ?: ModeId.SPATIAL_3D.name
         activeMode = runCatching { ModeId.valueOf(modeName) }.getOrDefault(ModeId.SPATIAL_3D)
         bypass = prefs.getBoolean("bypass", false)
+        // Persisted CUSTOM layers and automation settings must survive an app restart.
+        prefs.getString("custom_layers", null)?.let { stored ->
+            ProfileCodec.decodeLayers(stored)?.let { if (it.isNotEmpty()) customLayers = it }
+        }
+        prefs.getString("mix_config", null)?.let { stored -> ProfileCodec.decodeMixStored(stored)?.let { mixConfig = it } }
+        prefs.getString("smart_config", null)?.let { stored -> ProfileCodec.decodeSmartStored(stored)?.let { smartConfig = it } }
         sourceKindVolatile = sourceKind
     }
 
@@ -310,6 +325,9 @@ class EngineHub private constructor(private val appContext: Context) {
             .putString("output_override", outputOverride?.name)
             .putString("active_mode", activeMode.name)
             .putBoolean("bypass", bypass)
+            .putString("custom_layers", ProfileCodec.encodeLayers(customLayers))
+            .putString("mix_config", ProfileCodec.encodeMix(mixConfig))
+            .putString("smart_config", ProfileCodec.encodeSmart(smartConfig))
             .apply()
     }
 
@@ -383,6 +401,18 @@ class EngineHub private constructor(private val appContext: Context) {
         val route = effectiveRoute()
         var displayName = Modes.spec(activeMode).name
         var stateBypass = bypass
+
+        // Auto EQ: finish the measurement window started by runAutoEq().
+        if (autoEqPending) {
+            if (!playing) {
+                autoEqPending = false
+                autoEqReport = "Auto EQ annulé : la lecture est arrêtée."
+                message = autoEqReport
+            } else if (now >= autoEqDeadlineMs) {
+                autoEqPending = false
+                finishAutoEq()
+            }
+        }
 
         when (automation) {
             "MIX" -> {
@@ -519,6 +549,8 @@ class EngineHub private constructor(private val appContext: Context) {
             activeProfileName = activeProfileName,
             mixConfig = mixConfig,
             smartConfig = smartConfig,
+            autoEqReport = autoEqReport,
+            autoEqPending = autoEqPending,
             message = message,
         )
     }
@@ -650,6 +682,7 @@ class EngineHub private constructor(private val appContext: Context) {
         post {
             mixConfig = cfg
             mix.updateConfig(cfg)
+            saveSettings()
             tick()
         }
     }
@@ -684,6 +717,7 @@ class EngineHub private constructor(private val appContext: Context) {
             smartConfig = cfg
             smart.updateConfig(cfg)
             lastSmartSig = ""
+            saveSettings()
             tick()
         }
     }
@@ -743,6 +777,11 @@ class EngineHub private constructor(private val appContext: Context) {
             mix = existing?.mix, smart = existing?.smart, tags = existing?.tags ?: emptyList(),
         )
         refreshProfiles()
+        activeProfileId = saved.id
+        activeProfileName = saved.name
+        lastStaticSig = ""
+        saveSettings()
+        tick()
         return saved
     }
 
@@ -775,6 +814,91 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     fun exportProfile(id: String): String? = profileStore.exportProfile(id)
+
+    /** Exported JSON containing every user profile (built-in modes and demos are excluded). */
+    fun exportAllProfiles(): String = profileStore.exportAll()
+
+    /** Imports a single exported profile or a full store export. Returns a user-facing message. */
+    fun importProfilesJson(json: String): String {
+        val trimmed = json.trim()
+        if (trimmed.startsWith("{") && trimmed.contains(ProfileCodec.STORE_FORMAT)) {
+            val count = profileStore.importMany(trimmed)
+            refreshProfiles()
+            return if (count > 0) "$count profil(s) importé(s)" else "Aucun profil importable dans ce fichier."
+        }
+        return when (val res = profileStore.importProfile(trimmed)) {
+            is ImportResult.Success -> {
+                refreshProfiles()
+                val warn = if (res.warnings.isNotEmpty()) " (${res.warnings.size} avertissement(s))" else ""
+                "Profil importé : ${res.profile.name}$warn"
+            }
+            is ImportResult.Failure -> "Import impossible : ${res.reason}"
+        }
+    }
+
+    // ------------------------------------------------------------------ Auto EQ
+
+    /**
+     * Starts a short spectral measurement of the pre-DSP signal. At the end of
+     * the window the computed corrections are written into a Graphic EQ layer
+     * and the engine switches to CUSTOM so the result is really applied.
+     */
+    fun runAutoEq() {
+        post {
+            if (!playing) {
+                message = "Démarrez la lecture pour lancer Auto EQ."
+                tick()
+                return@post
+            }
+            if (autoEqPending) {
+                message = "Auto EQ : analyse déjà en cours…"
+                tick()
+                return@post
+            }
+            // SMART already feeds the analyzer continuously; otherwise start a fresh measurement window.
+            if (automation != "SMART") smart.analyzer.reset()
+            autoEqPending = true
+            autoEqDeadlineMs = nowMs() + AUTO_EQ_ANALYSIS_MS
+            autoEqReport = ""
+            message = "Auto EQ : analyse du signal en cours…"
+            tick()
+        }
+    }
+
+    /** Control thread only: computes the corrections and applies them to the CUSTOM graph. */
+    private fun finishAutoEq() {
+        val m = smart.analyzer.current()
+        if (!m.valid) {
+            autoEqReport = "Auto EQ : pas assez de signal analysé — aucune correction appliquée."
+            message = autoEqReport
+            return
+        }
+        val gains = AutoEq.compute(m.bandShareDb, m.valid)
+        if (!AutoEq.hasCorrection(gains)) {
+            autoEqReport = "Auto EQ : ${AutoEq.describe(gains)}"
+            message = autoEqReport
+            return
+        }
+        val params = (0 until AutoEq.BANDS).associate { "band$it" to gains[it] }
+        val idx = customLayers.indexOfFirst { it.type == EffectType.CUSTOM_EQ }
+        val updated = if (idx >= 0) {
+            customLayers.toMutableList().also { it[idx] = it[idx].copy(enabled = true, mix = 1f, params = params) }
+        } else {
+            customLayers + LayerConfig(id = "custom_eq_auto", type = EffectType.CUSTOM_EQ, enabled = true, mix = 1f, params = params, order = customLayers.size)
+        }
+        automation = "NONE"
+        mix.stop()
+        smartDecision = null
+        customLayers = updated
+        activeMode = ModeId.CUSTOM
+        activeProfileId = null
+        activeProfileName = null
+        bypass = false
+        lastStaticSig = ""
+        saveSettings()
+        autoEqReport = "Auto EQ appliqué (mode CUSTOM) : ${AutoEq.describe(gains)}"
+        message = autoEqReport
+    }
 
     // ------------------------------------------------------------------ sources
     private fun buildInternalSource() {
@@ -1194,8 +1318,8 @@ class EngineHub private constructor(private val appContext: Context) {
                     }
                 }
 
-                // 2. SMART analysis of the pre-DSP signal -----------------------
-                if (automation == "SMART") {
+                // 2. Signal analysis of the pre-DSP signal (SMART and Auto EQ) --
+                if (automation == "SMART" || autoEqPending) {
                     try { smart.analyze(inL, inR, BLOCK_FRAMES) } catch (_: Throwable) {}
                 }
 

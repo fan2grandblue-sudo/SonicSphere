@@ -272,6 +272,106 @@ class AdaptiveDynamics {
     }
 }
 
+/**
+ * Adaptive bass: a low-shelf whose boost follows the measured share of low
+ * frequency energy in the program (below ~120 Hz compared with the full-band
+ * level). When the signal carries little bass the shelf opens progressively
+ * (up to [maxBoostDb]); when bass is already dominant the boost fades back to
+ * 0 dB. Slow ballistics (hundreds of milliseconds) keep the gain steady from
+ * one beat to the next. Real-time safe: no allocation, no locking.
+ */
+class AdaptiveBass {
+    @Volatile var maxBoostDb: Float = 6f
+    @Volatile var targetShare: Float = 0.35f
+    @Volatile var attackMs: Float = 400f
+    @Volatile var releaseMs: Float = 800f
+
+    /** Applied shelf gain in dB (positive value = boost). Readable by tests. */
+    var currentBoostDb: Float = 0f
+        private set
+
+    private var lowPow = 0f
+    private var fullPow = 0f
+    private var boostDb = 0f
+    private val lowL = OnePole()
+    private val lowR = OnePole()
+    private val shelfL = Biquad()
+    private val shelfR = Biquad()
+    private var envCoeff = 0.0005f
+    private var attackCoeff = 0.00005f
+    private var releaseCoeff = 0.00003f
+    private var lastFs = -1
+    private var lastAttackMs = Float.NaN
+    private var lastReleaseMs = Float.NaN
+    private var lastBoostSet = Float.NaN
+
+    fun reset() {
+        lowPow = 0f; fullPow = 0f; boostDb = 0f
+        currentBoostDb = 0f
+        lowL.reset(); lowR.reset(); shelfL.reset(); shelfR.reset()
+        lastFs = -1; lastAttackMs = Float.NaN; lastReleaseMs = Float.NaN; lastBoostSet = Float.NaN
+    }
+
+    /** Processes stereo buffers in place. */
+    fun process(l: FloatArray, r: FloatArray, frames: Int, fs: Int) {
+        val atk = attackMs
+        val rel = releaseMs
+        if (lastFs != fs || lastAttackMs != atk || lastReleaseMs != rel) {
+            lastFs = fs
+            lastAttackMs = atk
+            lastReleaseMs = rel
+            lowL.setCutoff(fs, 120f)
+            lowR.setCutoff(fs, 120f)
+            envCoeff = DspMath.smoothingCoeff(fs, 40f)
+            attackCoeff = DspMath.smoothingCoeff(fs, atk)
+            releaseCoeff = DspMath.smoothingCoeff(fs, rel)
+        }
+        val maxBoost = DspMath.clamp(maxBoostDb, 0f, 9f)
+        val target = DspMath.clamp(targetShare, 0.05f, 0.9f)
+        var lp = lowPow
+        var fp = fullPow
+        var boost = boostDb
+        for (n in 0 until frames) {
+            val mono = 0.5f * (l[n] + r[n])
+            val low = 0.5f * (lowL.process(l[n]) + lowR.process(r[n]))
+            lp += (low * low - lp) * envCoeff
+            fp += (mono * mono - fp) * envCoeff
+            lp = DspMath.flush(lp)
+            fp = DspMath.flush(fp)
+            // Gate: below ~-60 dBFS RMS the envelopes are noise, keep the gain steady.
+            val desired = if (fp > 1e-6f) {
+                val share = lp / max(fp, 1e-12f)
+                maxBoost * ((target - share) / target).coerceIn(0f, 1f)
+            } else boost
+            val coeff = if (desired > boost) attackCoeff else releaseCoeff
+            boost += (desired - boost) * coeff
+            boost = DspMath.flush(boost)
+        }
+        lowPow = lp
+        fullPow = fp
+        boostDb = DspMath.clamp(boost, 0f, 9f)
+        currentBoostDb = boostDb
+        if (boostDb < 0.01f) {
+            if (lastBoostSet != 0f) {
+                shelfL.setIdentity(); shelfR.setIdentity()
+                lastBoostSet = 0f
+            }
+            return
+        }
+        if (lastBoostSet.isNaN() || abs(boostDb - lastBoostSet) >= 0.05f) {
+            shelfL.set(FilterType.LOWSHELF, fs, 90f, 0.7071f, boostDb)
+            shelfR.set(FilterType.LOWSHELF, fs, 90f, 0.7071f, boostDb)
+            lastBoostSet = boostDb
+        }
+        val sl = shelfL
+        val sr = shelfR
+        for (n in 0 until frames) {
+            l[n] = sl.process(l[n])
+            r[n] = sr.process(r[n])
+        }
+    }
+}
+
 /** Soft saturation helpers used for harmonic bass generation. */
 object Saturation {
     fun tanhApprox(x: Float): Float {

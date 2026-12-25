@@ -58,7 +58,7 @@ private fun buildTestSignal(): Pair<FloatArray, FloatArray> {
 }
 
 /**
- * Measures that the 27 catalogue modes are not cosmetic variations: each mode
+ * Measures that the 29 catalogue modes are not cosmetic variations: each mode
  * is rendered offline through a fresh [EngineCore] and compared with measurable
  * descriptors (L/R balance motion, side/mid width, band energy, distance from
  * the bypass reference).
@@ -295,7 +295,7 @@ class ModeDistinctnessTest {
 
     @Test
     fun everyEffectTypeIsCoveredByTheCatalogue() {
-        assertEquals("catalogue size", 27, Modes.all.size)
+        assertEquals("catalogue size", 29, Modes.all.size)
         val covered = Modes.all.flatMap { it.layers }.map { it.type }.toSet()
         val missing = EffectType.entries.filter { it !in covered }
         println("[distinct] EffectTypes used by the catalogue: ${covered.size}/${EffectType.entries.size}; missing=$missing")

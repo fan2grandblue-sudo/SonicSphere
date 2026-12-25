@@ -232,7 +232,7 @@ class EngineCoreTest {
         val inL = FloatArray(n) { (0.35 * sin(2.0 * PI * 440 * it / SR) + 0.2 * sin(2.0 * PI * 110 * it / SR) + 0.06 * (rnd.nextFloat() * 2f - 1f)).toFloat() }
         val inR = FloatArray(n) { (0.35 * sin(2.0 * PI * 440 * it / SR + 0.4) + 0.2 * sin(2.0 * PI * 110 * it / SR) + 0.06 * (rnd.nextFloat() * 2f - 1f)).toFloat() }
 
-        assertEquals("the catalogue must contain 27 static modes", 27, Modes.all.size)
+        assertEquals("the catalogue must contain 29 static modes", 29, Modes.all.size)
         for (spec in Modes.all) {
             val params = Modes.paramsFor(spec.id)
             val engine = EngineCore(SR)

@@ -28,6 +28,7 @@ Code : `app/src/main/java/com/sonicsphere/core/smart/SmartEngine.kt` (`SignalAna
 | `silenceMs` | durée continue sous −55 dBFS RMS |
 | `clipping` | > max(2, hop/500) échantillons ≥ 0,985 dans le hop |
 | `weakSignal` | RMS entre −55 et −40 dBFS sans clipping |
+| `bandShareDb` | part d'énergie de 10 bandes d'octave (31 Hz à 16 kHz, mêmes bandes que l'EQ graphique), en dB par rapport à la puissance totale ; −90 en silence — utilisé par Auto EQ |
 
 ### Ce que l'analyseur ne fait pas
 

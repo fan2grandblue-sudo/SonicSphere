@@ -21,7 +21,7 @@ data class Conflict(
 object ConflictDetector {
 
     private val singletonTypes = setOf(
-        EffectType.IMMERSIVE, EffectType.AMBISONICS, EffectType.BASS_ENHANCE,
+        EffectType.IMMERSIVE, EffectType.AMBISONICS, EffectType.BASS_ENHANCE, EffectType.ADAPTIVE_BASS,
         EffectType.REVERB, EffectType.HAAS_SPACE, EffectType.STEREO_WIDENING,
         EffectType.CROSSFEED, EffectType.COMPRESSOR, EffectType.NIGHT_MODE,
         EffectType.LOUDNESS_BALANCE, EffectType.ADAPTIVE, EffectType.LIMITER,

@@ -66,13 +66,13 @@ Le cahier des charges proposait une dizaine de modules Gradle et évoquait C++/N
 
 ### `core.engine`
 
-- `Model.kt` : `EffectType` (21 types), `EffectCategory`, `LayerConfig`, `ParamSpec`, `EffectSpecs` (bornes, valeurs par défaut, assainissement), `EngineParams`, `AutomationMode`, `OutputRoute`.
+- `Model.kt` : `EffectType` (22 types), `EffectCategory`, `LayerConfig`, `ParamSpec`, `EffectSpecs` (bornes, valeurs par défaut, assainissement), `EngineParams`, `AutomationMode`, `OutputRoute`.
 - `EngineCore.kt` : comporte **toutes** les unités préallouées. `setParams()` compile un `CompiledPlan` immuable (thread de contrôle, allocations autorisées) ; `render()` applique le plan au début du bloc suivant et traite l'audio sans allocation.
 - `Conflicts.kt` : `ConflictDetector.analyze(layers)` et `applyFix(layers, conflict)`.
 
 ### `core.modes`
 
-`ModeId` (27 modes), `ModeSpec`, `Modes.all` (catalogue complet), `Modes.paramsFor(mode, intensité, customLayers, route)`, `Modes.adaptForRoute()` pour `HEADPHONE_ADAPT`.
+`ModeId` (29 modes), `ModeSpec`, `Modes.all` (catalogue complet), `Modes.paramsFor(mode, intensité, customLayers, route)`, `Modes.adaptForRoute()` pour `HEADPHONE_ADAPT`.
 
 ### `core.mix` et `core.smart`
 

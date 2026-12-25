@@ -42,23 +42,23 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sonicsphere.core.modes.Modes
-import com.sonicsphere.core.profiles.ImportResult
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.service.EngineHub
 import com.sonicsphere.service.HubState
 import kotlin.math.roundToInt
 
 @Composable
-fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, notify: (String) -> Unit) {
+fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, notify: (String) -> Unit, onNavigate: (AppScreen) -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val filters = remember { listOf("Tous", "Favoris", "Mes profils", "Modes", "Démos") }
+    val filters = remember { listOf("Tous", "Favoris", "Mes profils", "Modes", "Casques", "Démos") }
     var filter by remember { mutableStateOf("Tous") }
     var query by remember { mutableStateOf("") }
 
     var showSave by remember { mutableStateOf(false) }
     var saveName by remember { mutableStateOf("") }
     var saveDesc by remember { mutableStateOf("") }
+    var saveReplaceIndex by remember { mutableStateOf(0) }
     var renameTarget by remember { mutableStateOf<Profile?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<Profile?>(null) }
@@ -73,6 +73,7 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
                 "Favoris" -> p.favorite
                 "Mes profils" -> !p.builtIn
                 "Modes" -> p.id.startsWith("mode_")
+                "Casques" -> p.id.startsWith("hp_")
                 "Démos" -> p.id.startsWith("demo_")
                 else -> true
             }
@@ -81,6 +82,8 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
             passFilter && passQuery
         }
     }
+
+    val userProfiles = remember(profiles) { profiles.filter { !it.builtIn } }
 
     GradientBackground(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -91,7 +94,7 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
             item(key = "header") {
                 SectionCard(
                     title = "Profils locaux",
-                    subtitle = "${profiles.size} profils · ${profiles.count { !it.builtIn }} personnalisé(s) · ${profiles.count { it.favorite }} favori(s)",
+                    subtitle = "${profiles.size} profils · ${userProfiles.size} personnalisé(s) · ${profiles.count { it.favorite }} favori(s)",
                     accent = SonicColors.Pink,
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -99,6 +102,7 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
                             onClick = {
                                 saveName = ""
                                 saveDesc = ""
+                                saveReplaceIndex = 0
                                 showSave = true
                             },
                             modifier = Modifier.weight(1f),
@@ -111,6 +115,26 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
                             },
                             modifier = Modifier.weight(1f),
                         ) { Text("Importer un profil") }
+                    }
+                    if (userProfiles.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                val json = hub.exportAllProfiles()
+                                clipboard.setText(AnnotatedString(json))
+                                notify("Export complet copié dans le presse-papiers (${userProfiles.size} profil(s) personnel(s))")
+                                try {
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/json"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Sonic Sphere — export des profils")
+                                        putExtra(Intent.EXTRA_TEXT, json)
+                                    }
+                                    context.startActivity(Intent.createChooser(send, "Partager les profils Sonic Sphere"))
+                                } catch (_: Throwable) {
+                                    // Partage indisponible : le JSON reste dans le presse-papiers.
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Exporter tous mes profils (JSON)") }
                     }
                     ChipRow(
                         options = filters,
@@ -126,7 +150,7 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "Touchez un profil pour l'appliquer. Étoile = favori (affiché dans l'overlay et les widgets). L'export produit un JSON versionné, validé à l'import.",
+                        "Touchez un profil pour l'appliquer. Étoile = favori (affiché dans l'overlay et les widgets). « Modifier » charge un profil personnel dans l'éditeur de couches (Modes), puis « Enregistrer l'état actuel » permet de le remplacer. L'export produit un JSON versionné, validé à l'import.",
                         style = MaterialTheme.typography.bodySmall,
                         color = SonicColors.TextSecondary,
                     )
@@ -144,6 +168,11 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
                     active = active,
                     fallbackModeName = Modes.spec(state.activeMode).name,
                     onApply = { hub.applyProfile(profile) },
+                    onEdit = if (profile.builtIn) null else ({
+                        hub.applyProfile(profile)
+                        notify("Profil « ${profile.name} » chargé : ajustez les couches dans Modes ou l'EQ, puis enregistrez pour le mettre à jour")
+                        onNavigate(AppScreen.MODES)
+                    }),
                     onFavorite = {
                         hub.toggleFavorite(profile.id)
                     },
@@ -194,6 +223,29 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
                         style = MaterialTheme.typography.bodySmall,
                         color = SonicColors.TextSecondary,
                     )
+                    val targets = listOf("Nouveau profil") + userProfiles.map { it.name }
+                    ChipRow(
+                        options = targets,
+                        selectedIndex = saveReplaceIndex.coerceIn(0, userProfiles.size),
+                        onSelect = { idx ->
+                            saveReplaceIndex = idx
+                            if (idx > 0) {
+                                val targetProfile = userProfiles[idx - 1]
+                                saveName = targetProfile.name
+                                saveDesc = targetProfile.description
+                            } else {
+                                saveName = ""
+                                saveDesc = ""
+                            }
+                        },
+                        accent = SonicColors.Pink,
+                    )
+                    Text(
+                        if (saveReplaceIndex == 0) "Un nouveau profil personnel est créé à partir de l'état courant."
+                        else "Le profil « ${userProfiles[saveReplaceIndex - 1].name} » est remplacé par l'état courant (même identifiant et même favori).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (saveReplaceIndex == 0) SonicColors.TextSecondary else SonicColors.Warning,
+                    )
                     OutlinedTextField(
                         value = saveName,
                         onValueChange = { saveName = it.take(60) },
@@ -211,12 +263,13 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val clean = saveName.trim().ifEmpty { "Mon profil" }
+                    val targetProfile = userProfiles.getOrNull(saveReplaceIndex - 1)
+                    val clean = saveName.trim().ifEmpty { targetProfile?.name ?: "Mon profil" }
                     val desc = saveDesc.trim()
-                    hub.post { hub.saveCurrentProfile(clean, desc, null) }
+                    hub.post { hub.saveCurrentProfile(clean, desc, targetProfile?.id) }
                     showSave = false
-                    notify("Profil « $clean » enregistré à partir de l'état courant")
-                }) { Text("Enregistrer") }
+                    notify(if (targetProfile != null) "Profil « $clean » mis à jour" else "Profil « $clean » enregistré à partir de l'état courant")
+                }) { Text(if (saveReplaceIndex > 0) "Mettre à jour" else "Enregistrer") }
             },
             dismissButton = { TextButton(onClick = { showSave = false }) { Text("Annuler") } },
         )
@@ -279,7 +332,7 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Collez un JSON exporté par Sonic Sphere (format « sonicsphere.profile », v0 ou v1). Les valeurs hors bornes sont ramenées dans leur plage, les types inconnus sont refusés. Aucun code n'est exécuté.",
+                        "Collez un JSON exporté par Sonic Sphere : un profil seul (format « sonicsphere.profile ») ou un export complet (format « sonicsphere.profile-store »). Les valeurs hors bornes sont ramenées dans leur plage, les types inconnus sont refusés. Aucun code n'est exécuté.",
                         style = MaterialTheme.typography.bodySmall,
                         color = SonicColors.TextSecondary,
                     )
@@ -296,17 +349,14 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
             },
             confirmButton = {
                 TextButton(onClick = {
-                    when (val res = hub.importProfileJson(importText)) {
-                        is ImportResult.Success -> {
-                            showImport = false
-                            importText = ""
-                            importError = null
-                            val warn = if (res.warnings.isNotEmpty()) " (${res.warnings.size} avertissement(s))" else ""
-                            notify("Profil importé : ${res.profile.name}$warn")
-                        }
-                        is ImportResult.Failure -> {
-                            importError = res.reason
-                        }
+                    val res = hub.importProfilesJson(importText)
+                    if (res.startsWith("Profil importé") || res.endsWith("importé(s)")) {
+                        showImport = false
+                        importText = ""
+                        importError = null
+                        notify(res)
+                    } else {
+                        importError = res
                     }
                 }) { Text("Importer") }
             },
@@ -321,6 +371,7 @@ private fun ProfileCard(
     active: Boolean,
     fallbackModeName: String,
     onApply: () -> Unit,
+    onEdit: (() -> Unit)?,
     onFavorite: () -> Unit,
     onDuplicate: () -> Unit,
     onRename: () -> Unit,
@@ -341,6 +392,7 @@ private fun ProfileCard(
                         if (active) PillBadge("Actif", SonicColors.Success)
                         when {
                             profile.id.startsWith("mode_") -> PillBadge("Mode intégré", SonicColors.Blue)
+                            profile.id.startsWith("hp_") -> PillBadge("Casque", SonicColors.Cyan)
                             profile.id.startsWith("demo_") -> PillBadge("Démo", SonicColors.Violet)
                             else -> PillBadge("Personnel", SonicColors.Cyan)
                         }
@@ -372,6 +424,9 @@ private fun ProfileCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onApply) { Text("Appliquer", fontSize = 12.sp, color = SonicColors.Blue) }
+                if (onEdit != null) {
+                    TextButton(onClick = onEdit) { Text("Modifier", fontSize = 12.sp, color = SonicColors.Cyan) }
+                }
                 TextButton(onClick = onDuplicate) { Text("Dupliquer", fontSize = 12.sp) }
                 if (!profile.builtIn) {
                     TextButton(onClick = onRename) { Text("Renommer", fontSize = 12.sp) }

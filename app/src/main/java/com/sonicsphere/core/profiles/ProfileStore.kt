@@ -213,6 +213,7 @@ class ProfileStore(
         }
         items.addAll(builtInProfiles())
         items.addAll(demoProfiles())
+        items.addAll(headphoneProfiles())
         mergeBuiltIns()
     }
 
@@ -237,6 +238,73 @@ class ProfileStore(
                 layers = spec.layers,
                 builtIn = true,
                 tags = listOf("mode", spec.category.label),
+            )
+        }
+
+        /**
+         * Generic headphone-category profiles (ids hp_*). Android never reports
+         * the exact headset model, so these are broad category tunings, not
+         * measured correction curves for a specific model.
+         */
+        fun headphoneProfiles(): List<Profile> {
+            fun eq(vararg g: Float): Map<String, Float> = g.mapIndexed { i, v -> "band$i" to v }.toMap()
+            fun l(id: String, type: EffectType, mix: Float, vararg params: Pair<String, Float>) =
+                LayerConfig(id = id, type = type, enabled = true, mix = mix, params = params.toMap())
+            val generic = "Profil générique de catégorie (Android ne donne pas le modèle du casque), pas une courbe mesurée."
+            return listOf(
+                Profile(
+                    id = "hp_neutral", name = "Casque — Référence neutre",
+                    description = "Base équilibrée pour casque : crossfeed modéré et léger lift de présence. Point de départ avant d'essayer les autres profils casque. $generic",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        LayerConfig(id = "hp_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(0f, 0f, 0f, 0f, 0f, 0.5f, 0.5f, 1f, 0.5f, 0f)),
+                        l("hp_cross", EffectType.CROSSFEED, 0.35f, "level" to 0.35f),
+                    ),
+                    tags = listOf("casque", "neutre"), builtIn = true,
+                ),
+                Profile(
+                    id = "hp_inear", name = "Intra-auriculaires — basses maîtrisées",
+                    description = "Écouteurs intra-auriculaires : léger retrait des basses et des aigus extrêmes, crossfeed discret (l'isolation réduit déjà le mélange entre oreilles). $generic",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        LayerConfig(id = "hp_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(-2.5f, -2f, -0.5f, 0f, 0f, 0f, 0.5f, 1f, 0.5f, -0.5f)),
+                        l("hp_cross", EffectType.CROSSFEED, 0.25f, "level" to 0.25f),
+                    ),
+                    tags = listOf("casque", "intra"), builtIn = true,
+                ),
+                Profile(
+                    id = "hp_overear", name = "Casque circum-auriculaire — scène large",
+                    description = "Casque fermé ou circum-auriculaire : présence et ouverture, crossfeed modéré et léger élargissement avec protection mono. $generic",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        LayerConfig(id = "hp_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(0.5f, 0.5f, 0f, 0f, 0f, 0.5f, 0.5f, 1f, 1f, 0.5f)),
+                        l("hp_wide", EffectType.STEREO_WIDENING, 0.25f, "width" to 1.25f, "bassMono" to 140f, "protectMono" to 1f),
+                        l("hp_cross", EffectType.CROSSFEED, 0.35f, "level" to 0.35f),
+                    ),
+                    tags = listOf("casque", "circum"), builtIn = true,
+                ),
+                Profile(
+                    id = "hp_anc", name = "Casque Bluetooth ANC — compensation douce",
+                    description = "La réduction de bruit active atténue souvent les extrêmes : léger renfort des basses, des aigus et de la présence, crossfeed modéré. $generic",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        l("hp_bass", EffectType.BASS_ENHANCE, 0.6f, "boost" to 3f, "harmonics" to 0.25f),
+                        l("hp_treble", EffectType.TREBLE_DETAIL, 0.5f, "air" to 2.5f, "presence" to 1f),
+                        l("hp_cross", EffectType.CROSSFEED, 0.3f, "level" to 0.3f),
+                    ),
+                    tags = listOf("casque", "bluetooth", "anc"), builtIn = true,
+                ),
+                Profile(
+                    id = "hp_earbuds", name = "Écouteurs d'oreillette — graves renforcés",
+                    description = "Écouteurs ouverts ou semi-ouverts : les graves se perdent facilement ; renfort des basses avec harmoniques pour les petits transducteurs. $generic",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        l("hp_bass", EffectType.BASS_ENHANCE, 0.85f, "boost" to 5f, "harmonics" to 0.4f),
+                        LayerConfig(id = "hp_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(1.5f, 1f, 0f, 0f, 0f, 0f, 0.5f, 0.5f, 0f, 0f)),
+                        l("hp_cross", EffectType.CROSSFEED, 0.15f, "level" to 0.15f),
+                    ),
+                    tags = listOf("casque", "oreillette"), builtIn = true,
+                ),
             )
         }
 

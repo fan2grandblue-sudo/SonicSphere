@@ -27,8 +27,12 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+/signing/
 .env
 .env.*
+
+# Local APK staging
+/dist/
 
 # Logs and local output
 *.log

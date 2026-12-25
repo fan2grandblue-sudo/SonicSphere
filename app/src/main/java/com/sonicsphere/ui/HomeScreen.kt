@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonicsphere.core.engine.Conflict
+import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.service.EngineHub
 import com.sonicsphere.service.HubState
 import kotlin.math.roundToInt
@@ -114,6 +115,35 @@ fun HomeScreen(
                         color = SonicColors.TextSecondary,
                     )
                 }
+            }
+
+            // ------------------------------------------------------------ Presets
+            val presets = listOf(
+                ModeId.CONCERT to "Concert",
+                ModeId.CINEMA to "Cinéma",
+                ModeId.GAMING to "Gaming",
+                ModeId.FOCUS to "Focus",
+            )
+            SectionCard(
+                title = "Préréglages intégrés",
+                subtitle = "Concert · Cinéma · Gaming · Focus — chaque préréglage applique un traitement DSP réel",
+                accent = SonicColors.Violet,
+            ) {
+                ChipRow(
+                    options = presets.map { it.second },
+                    selectedIndex = presets.indexOfFirst { it.first == state.activeMode && state.automation == "NONE" && state.activeProfileId == null },
+                    onSelect = { index ->
+                        val (id, label) = presets[index]
+                        hub.selectMode(id)
+                        notify("Préréglage « $label » appliqué")
+                    },
+                    accent = SonicColors.Violet,
+                )
+                Text(
+                    "Concert : scène large et réverbération de salle. Cinéma : dialogue clair, champ large et dynamique contrôlée. Gaming : repères directionnels (binaural), présence des détails et compression douce, sans réverbération. Focus : voix claires, compression douce et crossfeed, sans mouvement. Couches détaillées et limites dans l'onglet Modes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SonicColors.TextSecondary,
+                )
             }
 
             // ------------------------------------------------------------ Bypass

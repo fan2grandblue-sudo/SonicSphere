@@ -15,10 +15,10 @@ Le projet sépare deux niveaux :
 export JAVA_HOME=/chemin/vers/jdk-17
 ./gradlew testDebugUnitTest        # tests unitaires JVM
 ./gradlew testDebugUnitTest --tests "com.sonicsphere.core.*"   # ciblé
-./gradlew lintDebug assembleDebug  # lint + APK debug
+./gradlew lintDebug assembleDebug assembleRelease  # lint + APK debug + APK release
 ```
 
-Le rapport HTML est généré dans `app/build/reports/tests/testDebugUnitTest/index.html`. `scripts/build_and_test.sh` enchaîne les trois commandes.
+Le rapport HTML est généré dans `app/build/reports/tests/testDebugUnitTest/index.html`. `scripts/build_and_test.sh` enchaîne tests, lint, APK debug et APK release.
 
 ## 3. Ce que couvrent les tests JVM
 
@@ -33,6 +33,8 @@ Le rapport HTML est généré dans `app/build/reports/tests/testDebugUnitTest/in
 - **Crossfeed** : fuite du canal gauche vers le droit (et inversement), niveau nul → identité.
 - **Bass Enhancer** : gain dans les graves, apparition d'harmoniques au-dessus de la coupure, sortie finie.
 - **Haas** : retard borné, pas de réinjection.
+- **AdaptiveBass** (`AdaptiveBassTest`) : renfort progressif (pas un saut) sur programme pauvre en basses, shelf réellement appliqué (énergie basse > ×1,3), aucun renfort sur programme déjà riche en basses, silence neutre, `reset()` remet le gain à zéro, `maxBoost` borné à 9 dB.
+- **AutoEq** (`AutoEqTest`) : spectre plat → aucune correction ; bosse à 1 kHz → atténuation dominante ; creux à 125 Hz → relèvement dominant ; corrections bornées à ±3,5 dB et de moyenne neutre ; silence, entrée invalide, NaN et taille insuffisante → zéros ; mesure des 10 bandes d'octave par `SignalAnalyzer` (sinus 1 kHz, programme à 80 Hz, silence).
 
 ### 3.2 Spatial (`core/spatial`)
 
@@ -45,7 +47,7 @@ Le rapport HTML est généré dans `app/build/reports/tests/testDebugUnitTest/in
 
 - **Bypass** : sortie identique à l'entrée (à 1e-6 près) après le fondu de 4 ms ; le retour depuis/vers un mode traité se fait sans NaN ni dépassement.
 - **Sécurité** : toutes les couches actives avec une entrée proche de la pleine échelle (0,99) → aucune sortie > 0,98 (plafond), aucun NaN/Infini ; entrée NaN/Infini → sortie finie ; blocs de tailles variées (64, 256, 1000, 2048).
-- **Modes distincts** : pour chacun des 27 modes, rendu d'un signal de test stéréo (bruit rose + sinusoïdes + impulsions) et calcul de descripteurs : écart de niveau L/R, variance de la balance L/R dans le temps, ratio side/mid, RMS, réduction dynamique. Vérifications ciblées :
+- **Modes distincts** : pour chacun des 29 modes, rendu d'un signal de test stéréo (bruit rose + sinusoïdes + impulsions) et calcul de descripteurs : écart de niveau L/R, variance de la balance L/R dans le temps, ratio side/mid, RMS, réduction dynamique. Vérifications ciblées :
   - 4D et 8D ont une variance de balance L/R nettement supérieure à 3D (mouvement réel) ;
   - 8D (0,18 Hz) bouge plus vite que 4D (0,11 Hz) sur une fenêtre donnée ;
   - 16D (4 couches) diffère de 3D et de 8D ;
@@ -53,16 +55,17 @@ Le rapport HTML est généré dans `app/build/reports/tests/testDebugUnitTest/in
   - Binaural et 3D diffèrent ;
   - Ambisonics diffère de Binaural (rotation) ;
   - Bass augmente l'énergie basse ; Treble augmente l'énergie haute ; Vocal/Dialogue modifient la bande 2–4 kHz ; Compressor/Limiter/Loudness/Night modifient la dynamique ; Crossfeed augmente la corrélation ; Widening augmente le côté.
+- **Basses adaptatives dans le moteur** (`AdaptiveBassEngineTest`) : la couche `ADAPTIVE_BASS` augmente l'énergie basse d'un programme pauvre en basses (ratio > 1,35) et laisse unchanged un programme déjà riche en basses (ratio < 1,12).
 - **Performance** : rendu de plusieurs secondes de signal en 8D et 16D ; mesure du temps de traitement par trame et vérification d'une marge temps réel confortable sur JVM (le chiffre exact est dans `SESSION_HANDOFF.md`).
 - **Télémétrie et visualiseur** (`TelemetryAndSourcesTest`) : niveaux d'entrée/sortie, RMS, blocs comptés, corrélation L/R (canal unique → 0, canaux identiques → ~+1), spectre normalisé dans [0, 1] qui réagit à un ton de 1 kHz, sources spatiales exposées (0 en bypass, 4 en 16D) et déplacement des sources dans le temps ; aussi couvert par `SignalSourcesTest` (source → moteur en 8D).
 
 ### 3.4 Modes, conflits, MIX, SMART, profils
 
-- **Catalogue** (`ModeCatalogTest`) : 27 modes uniques, 21 types d'effets, tous les modes ont un nom, une description, un fonctionnement et des limites non vides ; paramètres des couches connus et dans les bornes ; aucun profil intégré ne déclenche de conflit d'avertissement ou de risque ; `Immersive 360` porte la mention « non certifié Dolby » ; `HEADPHONE_ADAPT` adapté au haut-parleur (pas de couche binaurale, crossfeed quasi nul, basses ajoutées) et inchangé sur les autres routes ; `paramsFor` propage l'intensité, le bypass et le plafond du limiteur ; `addLayer` génère des identifiants uniques.
+- **Catalogue** (`ModeCatalogTest`) : 29 modes uniques, 22 types d'effets ; les quatre préréglages Concert, Cinéma, Gaming et Focus appliquent de vraies couches DSP (binaural + détail + compression sans réverbération pour Gaming, etc.) ; tous les modes ont un nom, une description, un fonctionnement et des limites non vides ; paramètres des couches connus et dans les bornes ; aucun profil intégré ne déclenche de conflit d'avertissement ou de risque ; `Immersive 360` porte la mention « non certifié Dolby » ; `HEADPHONE_ADAPT` adapté au haut-parleur (pas de couche binaurale, crossfeed quasi nul, basses ajoutées) et inchangé sur les autres routes ; `paramsFor` propage l'intensité, le bypass et le plafond du limiteur ; `addLayer` génère des identifiants uniques.
 - **Conflits** : chaque règle déclenchée par un cas construit ; `applyFix` corrige sans muter l'entrée ; aucune correction silencieuse.
 - **MIX** : séjour minimal respecté, transition de durée correcte, fondu continu (pas de saut brutal entre deux images à 50 ms d'intervalle), jamais deux fois la même scène, pas de retour immédiat, pause gelée, verrou, retour manuel, tempos qui changent les durées, déterminisme avec graine fixe, types interdits retirés, transitions autorisées respectées.
 - **SMART** : analyseur sur signaux synthétiques (silence, sinus, bruit, clics à 120 BPM, « parole » synthétique = bruit modulé en amplitude à 4 Hz avec formants, signal écrêté) ; tempo estimé proche de 120 BPM ; silence détecté ; clipping détecté ; voix → profil vocal/dialogue ; règle de saturation → intensité réduite ; hystérésis (pas de changement avant `holdMs`), `minDwellMs`, verrouillage, profils désactivés respectés, explication non vide, confiance dans [0, 1], historique, anti-oscillation.
-- **Profils** : aller-retour encode/décode, rejet JSON invalide, format inconnu, version future, mode inconnu, nom vide, liste de couches trop longue (tronquée avec avertissement), type inconnu ignoré, paramètres inconnus supprimés, valeurs hors bornes ramenées dans les plages, migration v0, magasin (profils intégrés, favoris, duplication, renommage, suppression interdite des profils intégrés, import avec collision d'identifiant/nom, export/import de tous les profils), persistance via une implémentation mémoire de `ProfilePersistence`.
+- **Profils** : profils casques intégrés (5 profils `hp_*` génériques, non supprimables, duplicables, paramètres dans les bornes) ; aller-retour des couches CUSTOM, de la config MIX et de la config SMART (`encodeLayers/decodeLayers`, `encodeMix/decodeMixStored`, `encodeSmart/decodeSmartStored`) ; aller-retour encode/décode, rejet JSON invalide, format inconnu, version future, mode inconnu, nom vide, liste de couches trop longue (tronquée avec avertissement), type inconnu ignoré, paramètres inconnus supprimés, valeurs hors bornes ramenées dans les plages, migration v0, magasin (profils intégrés, favoris, duplication, renommage, suppression interdite des profils intégrés, import avec collision d'identifiant/nom, export/import de tous les profils), persistance via une implémentation mémoire de `ProfilePersistence`.
 - **Sources audio** (`SignalSourcesTest`, JVM, sans dépendance Android) : synthé de démo déterministe, stéréo, fini et borné (reset inclus) ; sinusoïde de test 440 Hz (RMS et passages par zéro) ; parseur WAV (PCM 16 et 24 bits, PCM 32 bits, flottant 32 bits, mono dupliqué en stéréo, WAV tronqué chargé partiellement, données invalides rejetées sans exception) ; rééchantillonnage (durée conservée, sortie bornée) ; `WavSource` (boucle, arrêt en douceur, reset) ; intégration source → `EngineCore` en 8D et dans les six modes spatiaux centraux.
 
 ## 4. Ce qui n'est pas couvert (et ne doit pas être présenté comme validé)
