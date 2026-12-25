@@ -1,0 +1,174 @@
+name: Android Release
+
+# Publie une release GitHub avec un APK Release signé (SonicSphere.apk + SHA-256).
+# Déclenchement : push d'un tag v* (ex. v0.2.0-alpha01) ou manuel (onglet Actions).
+# Prérequis : 4 secrets de dépôt (Settings > Secrets and variables > Actions) :
+#   RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
+# Sans ces secrets, le workflow s'arrête avec une notice : aucune release non signée n'est publiée.
+# Voir docs/BUILD_AND_INSTALL.md §4 (signature) et §7 (CI).
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de release existant (ex. v0.2.0-alpha01)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: APK Release signé et publication GitHub
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+    steps:
+      - name: Vérifier la présence des secrets de signature
+        id: secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "${RELEASE_KEYSTORE_BASE64:-}" ] || missing="$missing RELEASE_KEYSTORE_BASE64"
+          [ -n "${RELEASE_KEYSTORE_PASSWORD:-}" ] || missing="$missing RELEASE_KEYSTORE_PASSWORD"
+          [ -n "${RELEASE_KEY_ALIAS:-}" ] || missing="$missing RELEASE_KEY_ALIAS"
+          [ -n "${RELEASE_KEY_PASSWORD:-}" ] || missing="$missing RELEASE_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Release ignorée::Secrets de signature absents (${missing# }). Aucune release non signée n'est publiée. Voir docs/BUILD_AND_INSTALL.md §4."
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.secrets.outputs.available == 'true'
+        uses: actions/checkout@v4
+
+      - name: JDK 17 (Temurin)
+        if: steps.secrets.outputs.available == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Plateforme Android 35 et build-tools 35.0.0 (sdkmanager du runner)
+        if: steps.secrets.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] && [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" --version
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" < /dev/null
+
+      - name: Gradle (cache)
+        if: steps.secrets.outputs.available == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Décoder le keystore de signature
+        if: steps.secrets.outputs.available == 'true'
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/sonicsphere-release.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          {
+            echo "RELEASE_KEYSTORE_FILE=$KEYSTORE"
+            echo "RELEASE_KEYSTORE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Tests unitaires JVM
+        if: steps.secrets.outputs.available == 'true'
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Lint Android
+        if: steps.secrets.outputs.available == 'true'
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: APK Release signé
+        if: steps.secrets.outputs.available == 'true'
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Vérifier l'APK signé et préparer SonicSphere.apk + SHA-256
+        if: steps.secrets.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee apksigner-report.txt
+          "$BT/zipalign" -c 4 "$APK"
+          "$BT/aapt" dump badging "$APK" > badging.txt
+          grep -q "package: name='com.sonicsphere'" badging.txt
+          if grep -q "application-debuggable" badging.txt; then
+            echo "::error::L'APK release contient le drapeau debuggable : refusé."
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$APK" dist/SonicSphere.apk
+          (cd dist && sha256sum SonicSphere.apk | tee SonicSphere.apk.sha256)
+          ls -l dist
+
+      - name: Publier la release GitHub (SonicSphere.apk + SonicSphere.apk.sha256)
+        if: steps.secrets.outputs.available == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" > /dev/null 2>&1; then
+            echo "::error::Le tag $RELEASE_TAG n'existe pas sur le dépôt. Créez-le d'abord ou déclenchez le workflow par push de tag."
+            exit 1
+          fi
+          if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            NOTES_FILE="docs/releases/$RELEASE_TAG.md"
+            if [ -f "$NOTES_FILE" ]; then
+              gh release create "$RELEASE_TAG" --title "Sonic Sphere $RELEASE_TAG — Alpha (APK Release signé)" --notes-file "$NOTES_FILE" --latest
+            else
+              gh release create "$RELEASE_TAG" --title "Sonic Sphere $RELEASE_TAG — Alpha (APK Release signé)" --generate-notes --latest
+            fi
+          fi
+          gh release upload "$RELEASE_TAG" dist/SonicSphere.apk dist/SonicSphere.apk.sha256 --clobber
+          gh release view "$RELEASE_TAG" --json tagName,isPrerelease,isDraft,url,assets
+
+      - name: Vérifier le lien de téléchargement stable
+        if: steps.secrets.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          URL="https://github.com/${{ github.repository }}/releases/latest/download/SonicSphere.apk"
+          code="$(curl -sIL -o /dev/null -w '%{http_code}' "$URL")"
+          echo "HTTP $code pour $URL"
+          test "$code" = "200"
+          curl -sL "$URL" -o /tmp/SonicSphere.apk
+          EXPECTED="$(cut -d' ' -f1 dist/SonicSphere.apk.sha256)"
+          ACTUAL="$(sha256sum /tmp/SonicSphere.apk | cut -d' ' -f1)"
+          echo "SHA-256 attendu : $EXPECTED"
+          echo "SHA-256 téléchargé : $ACTUAL"
+          test "$EXPECTED" = "$ACTUAL"
