@@ -2,24 +2,33 @@
 
 **Date :** 25 décembre 2026
 **Version :** `0.1.0-alpha01` (inchangée : la revue n'ajoute aucune fonctionnalité, uniquement des corrections et des simplifications)
-**Branche de travail :** `freebuff/c0736b1944906f2be4bffc88`
-**Commits de référence :**
+**Dépôt GitHub :** [fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) — public, branche par défaut `main`
+**Branche de travail locale :** `freebuff/c0736b1944906f2be4bffc88`
+**État :** **publié** — `main` distante = `main` locale (commit de documentation ci-dessous), tag annoté `v0.1.0-alpha01`, pré-release de test avec l'APK debug, CI `Android CI` verte.
+
+**Commits :**
 - `5f7a3e4f71ce9f4bcc2ba376232438239170a00c` — `fix(android): stabilize audio service, capture and UI synchronization` (revue de code, 24 fichiers)
 - `af954ae9dbf3068bf922682e0854df61658c8256` — `docs: documente les modes, la feuille de route et la publication GitHub` (README, CHANGELOG, scripts)
-- Commit suivant, qui ajoute ce seul fichier — `docs: passation pour la publication GitHub` ; c'est le HEAD à publier (`git log -1 -- docs/SESSION_HANDOFF.md`).
+- `a1a77430dc92584630ba101cb85620ae1afd9c6a` — `docs: passation pour la publication GitHub`
+- `bccc8df6b7b685de8a38ced8a1e9f22cbe037b16` — `ci: installe le SDK Android avec le sdkmanager du runner` (correction CI ; commit tagué `v0.1.0-alpha01`)
+- Commit de documentation qui ajoute ce fichier — `docs: publie les liens GitHub, la CI et la release 0.1.0-alpha01` — HEAD de `main` (`git log -1 -- docs/SESSION_HANDOFF.md`).
 
-**Branche `main` locale :** alignée sur HEAD (fast-forward), prête à être poussée.
-**Dépôt distant :** **aucun** (`git remote -v` vide). Aucun push, aucune CI exécutée, aucun tag, aucune release. Voir §6.
+**Ressources publiées :**
+- CI vérifiée : [`Android CI` run 51848391495](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495) (push sur `main`, commit `bccc8df`, conclusion `success`)
+- Tag annoté : `v0.1.0-alpha01` (objet `c74c137d1a75b1317c61fa8bc9caf729ccecf33b`) → `bccc8df6b7b685de8a38ced8a1e9f22cbe037b16`
+- Pré-release : [v0.1.0-alpha01 — Alpha non validée sur appareil](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01) (`prerelease = true`, `draft = false`)
+- APK de test : [`sonic-sphere-0.1.0-alpha01-debug-test.apk`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.1.0-alpha01/sonic-sphere-0.1.0-alpha01-debug-test.apk) — 25 426 489 octets — SHA-256 `d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3`
 
 ## 1. État du dépôt
 
-- Dépôt Git local initialisé dans `/workspace/chats/c0736b1944906f2be4bffc88` ; arbre de travail **propre** après le commit de passation.
-- **103 fichiers versionnés** (liste en §7 ; aucun fichier ajouté ni retiré depuis `1af2510`).
-- Aucun secret versionné : `local.properties` (chemin du SDK), `build/`, `.gradle/`, `*.apk`, `*.jks`, `.env*` sont exclus par `.gitignore`. Audit de publication du 25/12/2026 : aucun fichier sensible suivi (`*.jks`, `*.keystore`, `*.env`, `local.properties`, `*.pem`, `*.key`, identifiants SSH), aucun motif de jeton ou de clé privée dans les fichiers suivis (`ghp_`, `github_pat_`, `AKIA`, `-----BEGIN … PRIVATE KEY-----`, affectations en dur de `GITHUB_TOKEN`/`GH_TOKEN`).
+- Dépôt Git local dans `/workspace/chats/c0736b1944906f2be4bffc88` ; arbre de travail **propre** après le commit de documentation.
+- **103 fichiers versionnés** (aucun fichier ajouté ni retiré depuis `1af2510`).
+- Remote `origin` : `https://github.com/fan2grandblue-sudo/SonicSphere.git` (URL sans jeton) ; `main` locale = `origin/main` = HEAD.
+- Branches distantes : `main` uniquement (branches temporaires `bootstrap`, `release-main`, `attach` supprimées). Tags distants : `v0.1.0-alpha01` uniquement, identique en local.
+- Aucun secret versionné : `local.properties` (chemin du SDK), `build/`, `.gradle/`, `*.apk`, `*.jks`, `.env*` sont exclus par `.gitignore`. Audit de publication du 25/12/2026 : aucun fichier sensible suivi (`*.jks`, `*.keystore`, `*.env`, `local.properties`, `*.pem`, `*.key`, identifiants SSH), aucun motif de jeton ou de clé privée dans les fichiers suivis ni dans l'historique.
 - Commits antérieurs : `75db0e9 Initial cloud project`, `4ab8178 Import cloud project files`, `1af2510` (alpha 0.1.0-alpha01, 102 fichiers), `21da440` (passation).
-- Identité Git locale du dépôt : `Freebuff <noreply@freebuff.com>`.
-- Pas de tag, pas de release : à créer après publication et vérification réelle de la CI (§9, §10).
-- `.git` est un fichier de worktree (`gitdir: /workspace/repo.git/worktrees/c0736b1944906f2be4bffc88`) ; pas de remote configuré.
+- Identité Git des commits : `Freebuff <noreply@freebuff.com>` (les deux premiers commits : `cloud@freebuff.local`).
+- `.git` est un fichier de worktree (`gitdir: /workspace/repo.git/worktrees/c0736b1944906f2be4bffc88`).
 
 ## 2. Environnement d'exécution
 
@@ -31,15 +40,15 @@
 | Android SDK | `$HOME/tools/android-sdk` : `platform-tools`, `platforms;android-35`, `build-tools;35.0.0` |
 | NDK | non installé, non utilisé (choix : Kotlin pur, zéro dépendance native) |
 | Appareil / émulateur Android | **aucun** (pas de KVM, pas d'image système) : aucun test Android réel |
-| GitHub | **aucun identifiant** : pas de `GITHUB_TOKEN`/`GH_TOKEN` dans l'environnement, pas de CLI `gh`, pas de remote, pas de clé SSH ni de credential helper |
-| Réseau | disponible : `https://api.github.com` répond HTTP 200 sans authentification ; `GET /user` répond 401 (aucune session) ; `git ls-remote https://github.com/…` fonctionne |
+| GitHub | app GitHub connectée (compte `fan2grandblue-sudo`) utilisée via ses outils d'API ; **pas** de `GITHUB_TOKEN`/`GH_TOKEN`, pas de CLI `gh`, pas de clé SSH ni de credential helper dans le terminal |
+| Réseau | disponible : API GitHub, `raw.githubusercontent.com`, runners GitHub Actions |
 
 ## 3. Phases du plan d'exécution
 
 | Phase | Statut | Détail |
 |---|---|---|
 | 1 — Audit | **TERMINÉE** | Environnement, SDK, versions, contraintes Android et audit open source consignés dans `docs/OPEN_SOURCE_AUDIT.md` (aucun code tiers embarqué). |
-| 2 — GitHub | **BLOQUÉE** | Tout le travail local est prêt (dépôt, README, licence Apache-2.0, NOTICE, CI, scripts, branche `main`, commits). Création du dépôt `SonicSphere`, push et vérification de la CI impossibles sans identifiant GitHub. |
+| 2 — GitHub | **TERMINÉE** | Dépôt public `fan2grandblue-sudo/SonicSphere` créé, `main` publiée, CI verte, tag et pré-release créés (§4.7). |
 | 3 — Fondations | **TERMINÉE** | Projet Android à un module `app`, Kotlin 2.0.21, Compose BOM 2024.10.01, compileSdk/targetSdk 35, minSdk 29, JDK 17, architecture `core` (Kotlin pur) / couche Android. |
 | 4 — Audio fondamental | **TERMINÉE ET TESTÉE (JVM)** | Pipeline, buffers préalloués, bypass vrai, EQ, filtres, dynamique, limiteur, réverbe et garde NaN/Inf ; tests unitaires JVM. |
 | 5 — Spatialisation | **TERMINÉE ET TESTÉE (JVM)** ; HRTF **PARTIELLE** | 3D, 4D, 8D, 16D, Immersive 360 (Atmos-inspired, non certifié Dolby), Ambisonics FOA, « HRTF-lite » (ITD, ombre de tête, distance) sans jeu HRTF mesuré. |
@@ -48,8 +57,8 @@
 | 8 — Interface | **IMPLÉMENTÉE MAIS NON VALIDÉE** | 8 écrans Compose + navigation ; compile ; jamais ouverts sur un appareil. |
 | 9 — Overlay et widgets | **IMPLÉMENTÉE MAIS NON VALIDÉE** | `OverlayService`, deux widgets `RemoteViews`, actions et permissions déclarées ; non exécutés sur Android. |
 | 10 — Optimisation | **PARTIELLE** | Mesures JVM uniquement (débit temps réel confortable) ; aucune mesure de latence, CPU, mémoire ou batterie sur téléphone. |
-| 11 — Validation | **PARTIELLE** | 135 tests JVM verts, lint sans erreur, APK debug généré ; aucun test instrumenté ni essai sur appareil. |
-| 12 — Publication | **BLOQUÉE** | Pas de dépôt distant, pas de `main` poussée, pas de tag ni de release : identifiant GitHub absent (§6). |
+| 11 — Validation | **PARTIELLE** | 135 tests JVM verts en local et en CI, lint sans erreur, APK debug généré et publié en pré-release de test ; aucun test instrumenté ni essai sur appareil. |
+| 12 — Publication | **TERMINÉE** | Dépôt public, `main` (= HEAD local), CI `Android CI` verte, tag `v0.1.0-alpha01`, pré-release avec APK debug de test (§4.7). |
 
 ## 4. Commandes exécutées et résultats réels
 
@@ -72,6 +81,8 @@ GRADLE=$HOME/tools/gradle-8.7/bin/gradle   # ou ./gradlew
 | `$GRADLE :app:assembleDebug` | `BUILD SUCCESSFUL` — APK debug généré |
 | `$GRADLE testDebugUnitTest lintDebug assembleDebug` (revue de code, 25/12/2026) | `BUILD SUCCESSFUL` en 39 s — 135 tests, 0 erreur lint, APK debug régénéré |
 | `./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain` (audit de publication, 25/12/2026) | `BUILD SUCCESSFUL in 4m 13s` (51 tâches exécutées, 2 en cache), **0 avertissement Kotlin** — 135 tests, 0 erreur lint, APK debug régénéré |
+| `Android CI` GitHub Actions, run `51848112034` (commit `a1a7743`, `workflow_dispatch`) | **Échec** — étape `android-actions/setup-android@v3` : acceptation des licences SDK impossible avec son ancien `cmdline-tools` sur l'image `ubuntu-latest` |
+| `Android CI` GitHub Actions, run `51848391495` (commit `bccc8df`, push sur `main`) | **Succès** en 5 min 12 s (21:09:41 → 21:14:53 UTC) — 135 tests / 135 réussis, lint 0 erreur / 12 avertissements, APK debug 25 426 489 octets en artefact |
 | `bash -n scripts/*.sh` | Syntaxe OK |
 | `./scripts/create_github_repo.sh` sans jeton | Exit 1, message « BLOQUÉ : aucun identifiant GitHub… », aucun remote ajouté |
 | `GITHUB_TOKEN=invalid_test_token ./scripts/create_github_repo.sh` (jeton factice) | Exit 1, « ERREUR : jeton invalide ou API GitHub inaccessible (HTTP 401). », aucun dépôt créé, aucun remote ajouté |
@@ -94,7 +105,7 @@ GRADLE=$HOME/tools/gradle-8.7/bin/gradle   # ou ./gradlew
 | `core.spatial.SpatialTest` | 7 | 0 |
 | **Total** | **135** | **0** |
 
-Rapports : `app/build/reports/tests/testDebugUnitTest/index.html` et XML dans `app/build/test-results/testDebugUnitTest/` (12 fichiers `TEST-*.xml`, total `tests=135 failures=0 errors=0 skipped=0`).
+Rapports locaux : `app/build/reports/tests/testDebugUnitTest/index.html` et XML dans `app/build/test-results/testDebugUnitTest/` (12 fichiers `TEST-*.xml`, total `tests=135 failures=0 errors=0 skipped=0`). Résultat identique dans l'artefact `test-reports` du run CI `51848391495` : **135 tests, 0 failure, 0 ignoré, 4,142 s, 12 classes, 100 % réussis**.
 
 **Historique des échecs (première exécution : 114 tests, 106 réussis, 8 échecs).** Aucun test n'a été supprimé ni affaibli pour obtenir le vert ; les causes réelles suivantes ont été corrigées :
 
@@ -107,13 +118,9 @@ Rapports : `app/build/reports/tests/testDebugUnitTest/index.html` et XML dans `a
 
 ### 4.2 Lint Android
 
-`app/build/reports/lint-results-debug.txt` (audit de publication) : **0 erreur, 11 avertissements**, dont :
-
-- 4 `UnusedAttribute` (`targetCellWidth`/`targetCellHeight` des widgets, API 31+ avec repli sur `minWidth`/`minHeight`) ;
-- 4 `GradleDependency` (versions plus récentes disponibles, non mises à jour volontairement) ;
-- 2 `SmallSp` (textes 10 sp dans les widgets) ; 1 `DataExtractionRules` (sauvegarde cloud non configurée).
-
-Les 5 `UnusedResources` (4 couleurs et 1 chaîne), les 4 `ObsoleteSdkInt` et le `DiscouragedApi` (`scheduleAtFixedRate`) ont été corrigés lors de la revue. Aucun avertissement bloquant n'a été désactivé. `lint.abortOnError = false` dans `app/build.gradle.kts` : le résultat « 0 erreur » se lit dans le rapport, pas seulement dans le code de sortie de Gradle.
+- **Local** (`app/build/reports/lint-results-debug.txt`, audit de publication) : **0 erreur, 11 avertissements** — 4 `UnusedAttribute` (`targetCellWidth`/`targetCellHeight` des widgets, API 31+ avec repli sur `minWidth`/`minHeight`), 4 `GradleDependency` (versions plus récentes disponibles, non mises à jour volontairement), 2 `SmallSp` (textes 10 sp dans les widgets), 1 `DataExtractionRules` (sauvegarde cloud non configurée).
+- **CI** (artefact `lint-report` du run `51848391495`) : **0 erreur, 12 avertissements** — mêmes familles, plus 1 `OldTargetApi` (targetSdk 35 alors que le dépôt SDK du runner propose Android 36).
+- Les 5 `UnusedResources` (4 couleurs et 1 chaîne), les 4 `ObsoleteSdkInt` et le `DiscouragedApi` (`scheduleAtFixedRate`) ont été corrigés lors de la revue. Aucun avertissement bloquant n'a été désactivé. `lint.abortOnError = false` dans `app/build.gradle.kts` : le résultat « 0 erreur » se lit dans le rapport, pas seulement dans le code de sortie de Gradle.
 
 ### 4.3 Performance mesurée (JVM de développement uniquement)
 
@@ -129,11 +136,13 @@ Les valeurs varient selon la charge de la VM (observé entre ≈ 25 × et ≈ 80
 
 ### 4.4 APK
 
-- Chemin : `app/build/outputs/apk/debug/app-debug.apk`
-- Taille mesurée lors de l'audit de publication : **25 426 489 octets** (≈ 25,4 Mo)
-- SHA-256 : `f90e7cf773e24d718ca183253195d05e29ed5246f9bbb7a9615c26a61229b012`
-- (Mesure du build précédent : 26 219 165 octets, `82daf3b59bc07f321553ccbafce78259f6a209e4eac48ef9fb4cf0dd4507da8d` ; l'APK debug n'est pas reproductible à l'octet près, toujours indiquer la mesure du build courant.)
-- Version déclarée : `0.1.0-alpha01` (`versionCode = 1`), type **debug** signé avec la clé de debug standard. Installation via `adb install -r`, pas de publication de distribution. Aucun build release ni signature de distribution n'est configuré.
+- **APK publié (pré-release, produit par la CI)** : `sonic-sphere-0.1.0-alpha01-debug-test.apk`
+  - URL : https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.1.0-alpha01/sonic-sphere-0.1.0-alpha01-debug-test.apk
+  - Taille : **25 426 489 octets** ; SHA-256 : `d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3` (identique à l'empreinte `digest` GitHub, après téléchargement de l'asset et de l'artefact CI).
+  - Étiquette : **alpha non validée sur appareil, APK de test non destiné à la distribution finale**.
+- **APK local** (`app/build/outputs/apk/debug/app-debug.apk`, non publié) : 25 426 489 octets, SHA-256 `f90e7cf773e24d718ca183253195d05e29ed5246f9bbb7a9615c26a61229b012`. L'APK debug n'est pas reproductible à l'octet près ; l'APK de la release est celui de la CI.
+- (Mesure d'un build antérieur : 26 219 165 octets, `82daf3b59bc07f321553ccbafce78259f6a209e4eac48ef9fb4cf0dd4507da8d`.)
+- Manifeste vérifié avec `aapt dump badging` : `package: name='com.sonicsphere' versionCode='1' versionName='0.1.0-alpha01'`, `sdkVersion:'29'`, `compileSdkVersion='35'`. Type **debug**, signé avec la clé de debug standard. Aucun build release ni signature de distribution n'est configuré.
 - Non installé ni lancé : aucun appareil ou émulateur disponible.
 
 ### 4.5 Revue de code de la couche Android (25/12/2026, commit `5f7a3e4`)
@@ -152,31 +161,40 @@ Corrections de risques d'exécution :
 
 Simplifications : code mort retiré dans `EngineHub` (champs, `shutdown()`, `clearMessage()`, `isSpatialDemo`), factorisation `play`/`pause`/`togglePlay`, fusion d'une branche dupliquée d'`applyProfile`, rafraîchissement des widgets uniquement sur changement d'état (un seul rafraîchissement différé de 300 ms après une action), `scheduleWithFixedDelay` à la place de `scheduleAtFixedRate`, Diagnostic sans double boucle, `LayerEditor` sans paramètre constant, icônes AutoMirrored (0 avertissement Kotlin), préférence d'opacité morte et doublons retirés, 4 couleurs et 1 chaîne inutilisées supprimées.
 
-Résultats de la revue : compilation sans avertissement Kotlin ; **135 tests JVM, 135 réussis** ; lint **0 erreur, 11 avertissements** ; APK debug mesuré lors de l'audit de publication (voir §4.4).
+Résultats de la revue : compilation sans avertissement Kotlin ; **135 tests JVM, 135 réussis** ; lint **0 erreur, 11 avertissements** (local) ; APK debug mesuré lors de l'audit de publication (voir §4.4).
 
-### 4.6 Préparation de publication GitHub (25/12/2026, commit `af954ae` + ce fichier)
+### 4.6 Préparation de publication GitHub (commits `af954ae` + `a1a7743`)
 
-- README complété : présentation, fonctionnalités, **liste des 27 modes statiques**, architecture, compilation, installation, statut réel de validation, limites Android (capture externe), **résumé de la feuille de route**, documentation, confidentialité, licence et marques.
-- `CHANGELOG.md` : numéro `0.1.0-alpha01` conservé (aucune modification fonctionnelle) et état de publication honnête.
-- `scripts/create_github_repo.sh` : crée le dépôt public `SonicSphere` s'il n'existe pas ; **s'il existe, le réutilise sans écraser son historique** (aucun `--force`) ; ajoute/actualise `origin` (URL sans jeton) puis appelle le script de push. Jeton transmis à l'API via l'entrée standard de `curl` (absent des arguments de processus).
+- README complété : présentation, fonctionnalités, **liste des 27 modes statiques**, architecture, compilation, installation, statut réel de validation, limites Android (capture externe), résumé de la feuille de route, documentation, confidentialité, licence et marques.
+- `CHANGELOG.md` : numéro `0.1.0-alpha01` conservé (aucune modification fonctionnelle).
+- `scripts/create_github_repo.sh` : crée le dépôt public `SonicSphere` s'il n'existe pas ; **s'il existe, le réutilise sans écraser son historique** (aucun `--force`) ; ajoute/actualise `origin` (URL sans jeton) puis appelle le script de push. Jeton transmis à l'API via l'entrée standard de `curl` (absent des arguments de processus). Non utilisé pour la publication réelle faute de jeton dans le terminal (voir §4.7), mais testé en échec contrôlé (sans jeton, jeton invalide).
 - `scripts/push_to_github.sh` : pousse `main` sans `--force` ; s'authentifie via `GITHUB_TOKEN`/`GH_TOKEN` (helper de credentials éphémère, jeton jamais écrit sur disque ni dans l'URL) ou via `gh auth setup-git` ; ne stocke aucun secret.
-- Workflow `.github/workflows/android-ci.yml` relu : sur `push`/`pull_request` vers `main` et `workflow_dispatch`, il exécute JDK 17, installe la plateforme 35 et les build-tools 35.0.0, puis `./gradlew testDebugUnitTest`, `./gradlew lintDebug`, `./gradlew assembleDebug`, la liste des dépendances d'exécution, et publie les rapports et l'APK debug en artefacts. Permissions `contents: read`. **Jamais exécuté à ce jour.**
-- `main` locale alignée sur HEAD ; aucun remote. La publication reste bloquée par l'absence d'identifiant GitHub (§6).
+- Workflow `.github/workflows/android-ci.yml` : sur `push`/`pull_request` vers `main` et `workflow_dispatch`, JDK 17, SDK Android 35, puis `./gradlew testDebugUnitTest`, `./gradlew lintDebug`, `./gradlew assembleDebug`, liste des dépendances d'exécution, et publication des rapports et de l'APK debug en artefacts ; permissions `contents: read`.
+
+### 4.7 Publication GitHub (25/12/2026)
+
+- **Dépôt** : `fan2grandblue-sudo/SonicSphere` créé public (id `1511807612`, description du projet, branche par défaut `main`, licence Apache-2.0 détectée par GitHub, README brut accessible). Réglages : `has_issues = true`, `has_wiki = false`.
+- **Moyen utilisé** : l'app GitHub connectée fournit les outils d'API (contenus, références, tags, releases, workflows) mais aucun jeton Git n'est disponible dans le terminal. L'historique local exact (7 commits, **SHA inchangés**) a été poussé par un workflow d'amorçage temporaire (`bootstrap`) depuis un bundle Git vérifié par SHA-256 (`0ceabb1993dbcecdbac80f4f08cae686c6ddc672294e27f6ad8468645a7d7331`) vers une branche `release-main`, puis `main` a été basculée sur ce commit **sans `--force`** (changement temporaire de branche par défaut, suppression de l'ancienne référence d'amorçage, recréation de `main`, rétablissement de `main` en branche par défaut). Les branches temporaires `bootstrap` et `release-main` ont été supprimées ensuite.
+- **Incident d'amorçage** : l'API Contents refuse un dépôt totalement vide et a créé un commit d'amorçage `c4691410` (« chore: amorçage temporaire… ») sur `main` ; cette référence a été supprimée (aucun historique utilisateur n'existait, aucun `--force`). Le commit d'amorçage est orphelin et n'appartient pas à l'historique de `main`.
+- **Premier essai CI** : run `51848112034` sur `a1a7743` → **échec** à l'étape `android-actions/setup-android@v3` (son `cmdline-tools` 16.0 n'arrive pas à accepter les licences sur l'image `ubuntu-latest`). Cause lue dans les journaux du job `160294341500`. Un run `push` antérieur (`51848084184`) a été annulé par le groupe de concurrence.
+- **Correction CI** : commit `bccc8df6b7b685de8a38ced8a1e9f22cbe037b16` (`ci: installe le SDK Android avec le sdkmanager du runner`) remplace l'action par le `sdkmanager` préinstallé du runner : `--licenses`, puis `--install "platform-tools" "platforms;android-35" "build-tools;35.0.0"`.
+- **CI vérifiée** : run [`51848391495`](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495) (`Android CI`, push sur `main`, commit `bccc8df`, 21:09:41 → 21:14:53 UTC, **conclusion `success`**), job `160295220195` : Checkout, JDK 17, SDK Android, Gradle, tests, lint, APK, dépendances, rapports et APK en artefacts — toutes les étapes utiles réussies. Artefacts : `test-reports` (135 tests, 0 échec), `lint-report` (0 erreur, 12 avertissements), `sonic-sphere-debug-apk` (APK 25 426 489 octets).
+- **Tag** : tag annoté `v0.1.0-alpha01` créé sur `bccc8df6` (objet `c74c137d1a75b1317c61fa8bc9caf729ccecf33b`). Un premier tag posé sur `a1a7743` avant la correction CI a été supprimé puis recréé sur le commit vérifié ; aucune release n'existait entre-temps.
+- **Pré-release** : [`v0.1.0-alpha01 — Alpha non validée sur appareil`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01), `prerelease = true`, `draft = false`, créée le 25/12/2026 à 21:18:11 UTC (id `497734145`).
+- **APK joint** : `sonic-sphere-0.1.0-alpha01-debug-test.apk` attaché à la pré-release par un workflow temporaire (`attach-release-apk`, run `51849448923`, branche jetable `attach` supprimée) qui a téléchargé l'artefact du run `51848391495`, vérifié son SHA-256, puis utilisé `gh release upload`. GitHub confirme `size = 25426489` et `digest = sha256:d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3`.
+- **Documentation** : ce commit ajoute les liens et résultats réels (README, CHANGELOG, feuille de route, guide de compilation, cette passation). Il ne modifie aucun fichier `.github/workflows/` et ne change pas le code de l'application.
 
 ## 5. Ce qui est vérifié / non vérifié
 
-**Vérifié (JVM, hors Android) :** logique DSP et stabilité numérique, bypass, distinctivité des 27 modes, spatialisation et Ambisonics, conflits, MIX, SMART (analyseur, règles, hystérésis, verrouillage), profils (codec v1/v0, magasin), sources internes (synthé de démo, sinusoïde, WAV, rééchantillonnage), télémétrie et spectre, catalogue des modes, borne `maxFrames` du parseur WAV, compilation Kotlin Android, lint, construction de l'APK debug ; revue statique de la couche Android (sans exécution) ; syntaxe et comportement d'échec des scripts de publication (sans jeton et avec jeton invalide).
+**Vérifié :** logique DSP et stabilité numérique, bypass, distinctivité des 27 modes, spatialisation et Ambisonics, conflits, MIX, SMART (analyseur, règles, hystérésis, verrouillage), profils (codec v1/v0, magasin), sources internes (synthé de démo, sinusoïde, WAV, rééchantillonnage), télémétrie et spectre, catalogue des modes, borne `maxFrames` du parseur WAV, compilation Kotlin Android, lint, construction de l'APK debug ; revue statique de la couche Android (sans exécution) ; syntaxe et comportement d'échec des scripts de publication ; **dépôt GitHub public** (branche par défaut `main`, licence Apache-2.0, description, README brut), **historique distant identique à l'historique local** (mêmes SHA, 9 commits), **CI `Android CI` réellement exécutée et verte** (run `51848391495` : 135 tests, 0 échec, lint 0 erreur, APK en artefact), **tag annoté** et **pré-release** (`prerelease = true`), **APK téléchargé et empreinte SHA-256 vérifiée** (artefact CI et asset de release identiques).
 
-**Non vérifié :** tout ce qui s'exécute sur Android — `AudioTrack`/`AudioRecord`, service de premier plan, notification, focus audio, `AudioPlaybackCapture`/`MediaProjection`, `AudioDeviceCallback`, overlay, widgets, permissions, tous les écrans Compose, comportement tactile, latence réelle, qualité perçue à l'écoute, batterie, mémoire ; le workflow GitHub Actions (jamais exécuté) ; la création réelle du dépôt et le push (jamais exécutés).
+**Non vérifié :** tout ce qui s'exécute sur Android — `AudioTrack`/`AudioRecord`, service de premier plan, notification, focus audio, `AudioPlaybackCapture`/`MediaProjection`, `AudioDeviceCallback`, overlay, widgets, permissions, tous les écrans Compose, comportement tactile, latence réelle, qualité perçue à l'écoute, batterie, mémoire ; aucune release finale (non pré-release) n'est publiée.
 
-## 6. Blocages
+## 6. Blocages et points restants
 
-1. **Création du dépôt GitHub `SonicSphere` et push — BLOQUÉE (action humaine nécessaire).**
-   - Constat : aucun `GITHUB_TOKEN`/`GH_TOKEN` dans l'environnement, pas de CLI `gh`, pas de remote, pas de clé SSH ni de credential helper. `GET https://api.github.com/user` sans authentification répond 401. Sans compte, impossible de savoir si le compte de l'utilisateur possède déjà un dépôt `SonicSphere` (une recherche publique par nom retourne des homonymes appartenant à d'autres comptes ; le script vérifie l'existence sous le compte authentifié avant toute création).
-   - **Action attendue de l'utilisateur (ne jamais demander ni accepter un jeton dans le chat) :** enregistrer un jeton d'accès personnel GitHub dans Freebuff, **Settings → Project settings → Secrets**, sous le nom exact `GITHUB_TOKEN`. Le secret n'est transmis aux commandes qu'à partir du message suivant. Jeton classique recommandé : scopes `repo` et `workflow` (`workflow` est requis pour pousser `.github/workflows/android-ci.yml`). Variante fine-grained : droits Administration, Contents et Workflows en lecture/écriture. Ensuite, demander à l'agent de poursuivre la publication.
-   - Autres voies : `gh auth login` (si la CLI est installée et authentifiée), ou création manuelle du dépôt public `SonicSphere` sur GitHub puis `OWNER=<compte> scripts/push_to_github.sh`.
-2. **Validation sur appareil — BLOQUÉE.** Aucun téléphone ni émulateur dans l'environnement (pas de KVM, 3,9 Go de RAM). Toutes les fonctionnalités Android restent « IMPLÉMENTÉE MAIS NON VALIDÉE ».
-3. **Tag, release et APK distribué — BLOQUÉS** par le point 1. Une pré-release clairement étiquetée alpha, avec l'APK debug comme artefact de test, reste possible dès que le dépôt est poussé et la CI verte ; aucune mention de validation sur appareil ne doit y figurer.
+1. **Validation sur appareil — BLOQUÉE.** Aucun téléphone ni émulateur dans l'environnement (pas de KVM, 3,9 Go de RAM). Toutes les fonctionnalités Android restent « IMPLÉMENTÉE MAIS NON VALIDÉE ». L'APK de test est disponible dans la pré-release pour cette validation.
+2. **Release finale (non pré-release) — NON COMMENCÉE.** Volontairement conditionnée à la validation sur appareil (checklist P1 de `docs/ROADMAP.md`).
+3. **Avertissements CI non bloquants** : Node.js 20 déprécié pour `actions/checkout@v4`, `actions/setup-java@v4`, `actions/upload-artifact@v4` ; `actions/setup-java@v4` annoncé sans mises à jour (migration vers `v5` à prévoir). Aucun échec.
 
 ## 7. Fichiers livrés (103 fichiers versionnés à HEAD)
 
@@ -201,60 +219,59 @@ Résultats de la revue : compilation sans avertissement Kotlin ; **135 tests JVM
 ## 8. Reprise rapide
 
 ```bash
+git clone https://github.com/fan2grandblue-sudo/SonicSphere.git
+cd SonicSphere
 export JAVA_HOME=$HOME/tools/jdk17
 export PATH=$JAVA_HOME/bin:$PATH
 export ANDROID_HOME=$HOME/tools/android-sdk
 export ANDROID_SDK_ROOT=$ANDROID_HOME
-cd /workspace/chats/c0736b1944906f2be4bffc88
 
 ./gradlew testDebugUnitTest lintDebug assembleDebug   # 135 tests, lint, APK debug
 adb install -r app/build/outputs/apk/debug/app-debug.apk   # nécessite un appareil
-GITHUB_TOKEN=... scripts/create_github_repo.sh   # ne jamais écrire le jeton dans le dépôt
+# APK de test publié (produit par la CI, non destiné à la distribution finale) :
+curl -LO https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.1.0-alpha01/sonic-sphere-0.1.0-alpha01-debug-test.apk
 ```
 
-## 9. Prochaine action précise (dès qu'un identifiant GitHub est disponible)
+## 9. Prochaine action précise
 
-1. **Vérifier le jeton sans l'afficher** : `curl` sur `https://api.github.com/user` avec l'en-tête d'autorisation passé par l'entrée standard ; noter le `login` (`OWNER`). Si HTTP 401/403, demander un jeton valide avec les droits requis (§6).
-2. **Créer ou réutiliser le dépôt et pousser** : `scripts/create_github_repo.sh` (public `SonicSphere`, description du projet, branche `main`). Le script réutilise un dépôt existant sans forcer. Noter l'URL `https://github.com/<OWNER>/SonicSphere`.
-3. **Vérifier le dépôt distant** : `git remote -v` (URL propre, sans jeton) ; `git ls-remote origin refs/heads/main` égal à `git rev-parse HEAD` ; via l'API : dépôt public, `default_branch` = `main`, description présente, licence Apache-2.0 détectée ; README lisible via l'URL brute ; aucun secret dans l'arbre poussé (scan `git grep` sur `HEAD`). Si le dépôt existait déjà avec un historique divergent, ne rien forcer : inspecter, fusionner proprement, rendre compte.
-4. **Vérifier la CI réelle** : le push sur `main` déclenche `Android CI` ; interroger `GET /repos/<OWNER>/SonicSphere/actions/runs?branch=main`, attendre `status=completed` et `conclusion=success`. En cas d'échec : lire les journaux du job, corriger localement (workflow ou code), relancer les tests JVM locaux, committer, pousser, revérifier. Ne déclarer la CI validée qu'après un run réel vert. En cas de besoin : `POST /repos/<OWNER>/SonicSphere/actions/workflows/android-ci.yml/dispatches` avec `{"ref":"main"}`.
-5. **Tag** : créer un tag annoté `v0.1.0-alpha01` sur le commit publié (HEAD à ce moment) et le pousser (`git push origin v0.1.0-alpha01`).
-6. **Release** : créer une *pre-release* GitHub (`prerelease=true`, pas de `latest`) avec les notes du §10, et y joindre l'APK debug (artefact du run CI ou APK local reconstruit et revérifié) sous un nom explicite, par exemple `sonic-sphere-0.1.0-alpha01-debug-test.apk`, avec la mention « APK de test, non destiné à la distribution finale ».
-7. **Mettre à jour la documentation** : ce fichier (URL du dépôt, run CI, tag, release, URL de l'APK, hash du commit publié), README/CHANGELOG (statuts GitHub, CI, release), puis commit `docs: …`, push, et vérification que le HEAD distant correspond au HEAD local.
-8. **Rapport final** : URL du dépôt, statut de création, branche publiée, hash du commit publié, nombre de fichiers, tests, lint, compilation, résultat CI, URL de la release et de l'APK, problèmes restants (validation appareil non faite, limites Android).
+1. **Fait** : dépôt créé, `main` publiée, CI vérifiée, tag, pré-release, APK joint, README/CHANGELOG/ROADMAP/BUILD_AND_INSTALL/passation mis à jour.
+2. **Étape suivante réelle** : validation sur appareil (checklist P1 de `docs/ROADMAP.md`) avec l'APK de test de la pré-release ; consigner les mesures réelles dans `docs/TESTING.md`.
+3. **Après validation seulement** : publier une release finale (non pré-release) et retirer l'étiquette alpha.
+4. **Si un jeton GitHub est ajouté plus tard** (Freebuff : Settings → Project settings → Secrets, nom `GITHUB_TOKEN`, ne jamais le coller dans le chat), les scripts `scripts/create_github_repo.sh` et `scripts/push_to_github.sh` fonctionnent tels quels (dépôt existant réutilisé sans écrasement, `main` en fast-forward). Sans jeton, les modifications distantes passent par l'app GitHub connectée ; un commit local peut être publié par bundle + workflow temporaire sur une branche jetable, supprimée ensuite (méthode utilisée ici, documentée en §4.7), ou par l'API de contenus de l'app.
 
-## 10. Brouillon de release (à publier après push et CI verte)
+## 10. Release publiée — texte réel
 
 **Titre :** `v0.1.0-alpha01 — Alpha non validée sur appareil`
-**Type :** pré-release GitHub (`prerelease = true`)
-**Artefact :** APK debug de test, non destiné à la distribution finale (`sonic-sphere-0.1.0-alpha01-debug-test.apk`).
+**URL :** https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01 (`prerelease = true`)
+**Asset :** `sonic-sphere-0.1.0-alpha01-debug-test.apk` — 25 426 489 octets — SHA-256 `d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3`
 
 ```markdown
 Alpha **non validée sur appareil** et **non destinée à la distribution finale**.
 
-Sonic Sphere est une application Android de traitement audio spatial, 100 % locale (aucune permission INTERNET) :
-moteur DSP Kotlin (21 blocs, 27 modes statiques), automatisation MIX, analyse SMART, profils JSON
-import/export, overlay flottant, deux widgets d'écran d'accueil et capture externe expérimentale.
+Sonic Sphere est une application Android de traitement audio spatial, 100 % locale (aucune permission INTERNET) : moteur DSP Kotlin (21 blocs, 27 modes statiques), automatisation MIX, analyse SMART, profils JSON import/export, overlay flottant, deux widgets d'écran d'accueil et capture externe expérimentale.
 
-Cette version inclut la revue de stabilisation de la couche Android
-(`fix(android): stabilize audio service, capture and UI synchronization`).
+Cette version inclut la revue de stabilisation de la couche Android (`fix(android): stabilize audio service, capture and UI synchronization`).
 
-### Vérifié (JVM uniquement)
-- 135 tests unitaires JVM exécutés, 135 réussis.
-- Lint Android : 0 erreur, 11 avertissements.
-- APK debug généré ; CI GitHub Actions exécutée à l'identique (`testDebugUnitTest`, `lintDebug`, `assembleDebug`).
+### Vérifié (JVM et CI — aucun test sur appareil)
+- 135 tests unitaires JVM exécutés, 135 réussis (0 échec, 0 ignoré) — rapport et journaux du [run CI 51848391495](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495).
+- Lint Android : 0 erreur, 12 avertissements sur le runner CI (11 en local ; le runner ajoute `OldTargetApi`, Android 36 étant disponible dans son dépôt SDK).
+- APK debug généré ; CI GitHub Actions **réussie** (`Android CI`, run [51848391495](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495), commit `bccc8df`) : `testDebugUnitTest`, `lintDebug`, `assembleDebug`.
+
+### APK de test (non destiné à la distribution finale)
+- Fichier : `sonic-sphere-0.1.0-alpha01-debug-test.apk` — APK **debug** produit par la CI, signé avec la clé de debug standard.
+- Taille : 25 426 489 octets.
+- SHA-256 : `d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3`.
+- Installation : `adb install -r sonic-sphere-0.1.0-alpha01-debug-test.apk`.
 
 ### Non vérifié
-- Aucun test sur téléphone ou émulateur Android : lecture audio, service de premier plan, capture externe,
-  overlay, widgets et écrans Compose sont **implémentés mais non validés à l'exécution**.
+- Aucun test sur téléphone ou émulateur Android : lecture audio, service de premier plan, capture externe, overlay, widgets et écrans Compose sont **implémentés mais non validés à l'exécution**.
 
 ### Limitations connues
-- Pas de traitement audio système global ; la capture externe est en bêta (consentement Android obligatoire,
-  applications sources non capturables, écho/retard possibles, DRM non contourné).
+- Pas de traitement audio système global ; la capture externe est en bêta (consentement Android obligatoire, applications sources non capturables, écho/retard possibles, DRM non contourné).
 - « Immersive 360 (Atmos-inspired) » est un profil indépendant, non certifié Dolby ; aucun décodage Dolby Atmos.
 - Rendu binaural « HRTF-lite » générique, sans jeu HRTF mesuré.
 - WAV limité à 48 Mo / 6 M trames ; pas de lecture OGG/MP3.
-- APK debug signé avec la clé de debug standard, fourni uniquement comme artefact de test.
+- APK debug fourni uniquement comme artefact de test.
 
 Détails : README, `docs/SESSION_HANDOFF.md`, `docs/ANDROID_AUDIO_COMPATIBILITY.md`.
 ```

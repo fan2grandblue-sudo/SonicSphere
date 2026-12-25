@@ -2,10 +2,10 @@
 
 Cette feuille de route est priorisée par risque décroissant. Elle distingue ce qui est fait, ce qui reste à valider et ce qui pourrait être ajouté plus tard. Aucune date n'est promise.
 
-## P0 — Rendre le dépôt publiable (bloqué par l'accès GitHub)
+## P0 — Rendre le dépôt publiable — TERMINÉE (25/12/2026)
 
-1. **Créer le dépôt GitHub `SonicSphere`** sous le compte de l'utilisateur (public) avec la description « Android spatial audio enhancement engine with dynamic DSP profiles, intelligent audio analysis, floating controls and immersive visualization. » — **BLOQUÉ** dans l'environnement de développement (aucun jeton ni `gh`). Utiliser `scripts/create_github_repo.sh`, puis vérifier que le workflow CI passe (badges à ajouter seulement après une exécution réelle).
-2. Pousser `main`, créer un tag `v0.1.0-alpha01` et une *pre-release* GitHub uniquement après validation sur appareil (critères ci-dessous).
+1. **Dépôt GitHub `SonicSphere` créé** (public) avec la description « Android spatial audio enhancement engine with dynamic DSP profiles, intelligent audio analysis, floating controls and immersive visualization. » : [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere). La CI `Android CI` est **verte** sur `main` (run [`51848391495`](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495) : 135 tests, 0 échec, lint 0 erreur, APK debug en artefact) ; le badge CI est affiché dans le README.
+2. `main` poussée, tag annoté `v0.1.0-alpha01` créé et [*pre-release* de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01) publiée (`prerelease = true`) avec l'APK debug clairement étiqueté « test, non destiné à la distribution finale ». **La release finale (non pré-release) reste conditionnée à la validation sur appareil** (critères ci-dessous).
 
 ## P1 — Valider sur appareil réel (obligatoire avant toute release)
 

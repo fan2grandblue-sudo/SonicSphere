@@ -95,4 +95,4 @@ Désinstallation : `adb uninstall com.sonicsphere` (ou via les réglages Android
 
 Le workflow `.github/workflows/android-ci.yml` exécute sur `ubuntu-latest` : JDK 17, SDK Android 35, `./gradlew testDebugUnitTest lintDebug assembleDebug`, liste des dépendances d'exécution pour revue de licences, et publication de l'APK de debug en artefact. Permissions : `contents: read` uniquement, aucun secret.
 
-**Le workflow n'a pas encore été exécuté sur GitHub** (le dépôt distant n'est pas créé, voir `docs/SESSION_HANDOFF.md`) ; il est fourni prêt à l'emploi.
+**Le workflow est exécuté sur GitHub** : run [`51848391495`](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495) **réussi** sur `main` (commit `bccc8df`) — 135 tests, 0 échec, lint 0 erreur, APK debug publié en artefact. Détails dans `docs/SESSION_HANDOFF.md`. Un premier essai avait échoué sur `android-actions/setup-android@v3` (acceptation des licences SDK) ; le workflow utilise désormais le `sdkmanager` préinstallé du runner `ubuntu-latest`.

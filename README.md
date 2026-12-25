@@ -1,8 +1,12 @@
 # Sonic Sphere
 
+[![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
+
 Application Android d'amélioration sonore, de spatialisation audio, de mixage dynamique et d'analyse locale du signal.
 
 Sonic Sphere est un **moteur DSP réel** écrit en Kotlin : 21 blocs de traitement, 27 modes statiques, 2 modes d'automatisation (MIX et SMART), des profils import/export, un overlay flottant et deux widgets d'écran d'accueil. Le traitement est **100 % local** : l'application ne demande même pas la permission `INTERNET`.
+
+**Dépôt public :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) — **pré-release de test :** [v0.1.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01) (APK debug non destiné à la distribution finale).
 
 > **État du projet : alpha `0.1.0-alpha01`.** Le noyau DSP, MIX, SMART, les profils et la couche Android sont implémentés. Les tests unitaires JVM couvrent le cœur ; l'application n'a **pas encore été validée sur un appareil ou un émulateur Android** (aucun appareil dans l'environnement de développement). Voir la table de statut ci-dessous et [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md) pour les résultats réels d'exécution.
 
@@ -10,7 +14,7 @@ Sonic Sphere est un **moteur DSP réel** écrit en Kotlin : 21 blocs de traiteme
 
 Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisés exécutés), **IMPLÉMENTÉE MAIS NON VALIDÉE** (code écrit, compile, mais pas testé sur appareil), **PARTIELLE**, **NON COMMENCÉE**, **BLOQUÉE**.
 
-> Résultats réels du 25/12/2026 (après revue de code de la couche Android) : **135 tests JVM exécutés, 135 réussis, 0 échec, 0 ignoré** ; lint **0 erreur, 11 avertissements** ; APK debug de 25,4 Mo généré. Les corrections de la revue sont dans le commit `fix(android): stabilize audio service, capture and UI synchronization`. Détails et limites dans [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
+> Résultats réels du 25/12/2026 (après revue de code de la couche Android) : **135 tests JVM exécutés, 135 réussis, 0 échec, 0 ignoré** ; lint **0 erreur, 11 avertissements** en local (12 sur le runner CI, qui ajoute `OldTargetApi`) ; APK debug de 25,4 Mo généré. La CI GitHub Actions [`Android CI`](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495) est **verte** sur `main` (run `51848391495` : `testDebugUnitTest`, `lintDebug`, `assembleDebug`). Les corrections de la revue sont dans le commit `fix(android): stabilize audio service, capture and UI synchronization`. Détails et limites dans [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
 
 | Fonctionnalité | Statut | Remarque |
 |---|---|---|
@@ -32,8 +36,8 @@ Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisé
 | Widgets d'écran d'accueil (compact + étendu) | IMPLÉMENTÉE MAIS NON VALIDÉE | `RemoteViews`, 2 fournisseurs, actions directes |
 | Service de premier plan | IMPLÉMENTÉE MAIS NON VALIDÉE | Types `mediaPlayback` et `mediaProjection` |
 | Tests instrumentés Android / validation sur appareil | NON COMMENCÉE | Pas d'appareil ni d'émulateur dans l'environnement |
-| CI GitHub Actions | IMPLÉMENTÉE MAIS NON VALIDÉE | Workflow écrit (`.github/workflows/android-ci.yml` : `testDebugUnitTest`, `lintDebug`, `assembleDebug`), pas encore exécuté sur GitHub |
-| Création du dépôt GitHub `SonicSphere` | BLOQUÉE | Aucun identifiant GitHub dans l'environnement d'exécution ; dépôt local, branche `main`, commits, CI et scripts (`scripts/`) prêts ; publication à faire dès qu'un jeton est disponible |
+| CI GitHub Actions | TERMINÉE ET TESTÉE | Workflow `.github/workflows/android-ci.yml` exécuté sur GitHub : [run `51848391495`](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495) **réussi** (`testDebugUnitTest`, `lintDebug`, `assembleDebug`, artefacts publiés ; 135 tests, 0 échec, lint 0 erreur) |
+| Dépôt GitHub `SonicSphere`, tag et pré-release | TERMINÉE | Dépôt public [fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere), branche `main` ([`bccc8df`](https://github.com/fan2grandblue-sudo/SonicSphere/commit/bccc8df6b7b685de8a38ced8a1e9f22cbe037b16)), tag annoté `v0.1.0-alpha01`, [pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01) avec APK debug clairement étiqueté |
 
 ## Fonctionnalités principales
 
@@ -100,9 +104,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Guide complet : [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md).
 
+## Télécharger l'alpha de test (APK debug)
+
+- [Pré-release `v0.1.0-alpha01`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01) — **alpha non validée sur appareil, non destinée à la distribution finale**.
+- APK : [`sonic-sphere-0.1.0-alpha01-debug-test.apk`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.1.0-alpha01/sonic-sphere-0.1.0-alpha01-debug-test.apk) (25 426 489 octets, SHA-256 `d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3`), construit par la CI.
+- Installation : `adb install -r sonic-sphere-0.1.0-alpha01-debug-test.apk`.
+
 ## Feuille de route
 
-1. **P0 — Publication** : créer le dépôt GitHub public `SonicSphere`, pousser `main` et vérifier la CI. La création du dépôt est bloquée tant qu'aucun identifiant GitHub n'est disponible dans l'environnement. Tag et pré-release uniquement après validation sur appareil.
+1. **P0 — Publication** : **faite le 25/12/2026** — dépôt public [SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere), `main` publiée, CI verte ([run `51848391495`](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495)), tag `v0.1.0-alpha01` et pré-release de test (APK debug non destiné à la distribution finale). La release finale reste conditionnée à la validation sur appareil (P1).
 2. **P1 — Validation sur appareil** : checklist manuelle (sources internes, bypass, 27 modes, MIX longue durée, SMART, routes audio, focus/appels, overlay, widgets, capture externe, batterie) et tests instrumentés.
 3. **P2 — Renforcement** : reconfiguration de route propre, HRTF mesuré, éditeur MIX, éditeur de profils, visualiseur enrichi, file de lecture WAV/OGG/MP3.
 4. **P3 — Évolutions** : NDK/Oboe si les mesures le justifient, Ambisonics d'ordre supérieur, suivi de tête, client desktop, modules Gradle séparés.

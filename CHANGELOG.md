@@ -5,7 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.1.0-alpha01] - 2026-12-25
 
-**Alpha non validée sur appareil.** Compile et testée en JVM : **135 tests unitaires, 135 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements après la revue de code) ; APK debug généré (voir `docs/SESSION_HANDOFF.md` pour les résultats d'exécution réels et le chemin de l'APK) ; aucun test sur téléphone ou émulateur Android n'a été réalisé. Numéro conservé : la revue de stabilisation n'ajoute aucune fonctionnalité (corrections et simplifications seulement).
+**Alpha non validée sur appareil.** Compile et testée en JVM : **135 tests unitaires, 135 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local, 12 sur le runner CI) ; APK debug généré (voir `docs/SESSION_HANDOFF.md` pour les résultats d'exécution réels et le chemin de l'APK) ; aucun test sur téléphone ou émulateur Android n'a été réalisé. Numéro conservé : la revue de stabilisation n'ajoute aucune fonctionnalité (corrections et simplifications seulement). **Publiée le 25/12/2026** : dépôt GitHub public, CI verte et pré-release de test (voir la section Publication ci-dessous).
 
 ### Ajouté
 
@@ -36,10 +36,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Écrans Compose : visualiseur limité à l'écran visible et à la lecture réelle, Diagnostic sans double boucle de rafraîchissement, historique MIX/SMART en une seule boucle, `LayerEditor` sans paramètre `editable` constant, icônes AutoMirrored (0 avertissement de compilation).
 - Overlay, capture, ressources : préférence d'opacité morte retirée, double sauvegarde de position retirée, `ExternalCapture.describeAvailability` en double retiré, 4 couleurs et 1 chaîne inutilisées retirées.
 
+### Publication (25/12/2026)
+
+- Dépôt GitHub public : [fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) (branche par défaut `main`, licence Apache-2.0).
+- CI `Android CI` exécutée sur `main` et **verte** : run [`51848391495`](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51848391495) (commit `bccc8df`, 135 tests / 135 réussis, lint 0 erreur / 12 avertissements, APK debug en artefact). Premier essai en échec sur `android-actions/setup-android@v3` (acceptation des licences SDK) ; corrigé en utilisant le `sdkmanager` préinstallé du runner (`ci: installe le SDK Android avec le sdkmanager du runner`).
+- Tag annoté `v0.1.0-alpha01` et [pré-release](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01) (`prerelease = true`) : APK debug de test [`sonic-sphere-0.1.0-alpha01-debug-test.apk`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.1.0-alpha01/sonic-sphere-0.1.0-alpha01-debug-test.apk), 25 426 489 octets, SHA-256 `d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3`, non destiné à la distribution finale.
+
 ### Connu / non validé
 
 - Aucune exécution sur appareil Android réel ni émulateur : audio, service, overlay, widgets et écrans ne sont pas validés à l'exécution, y compris après la revue de code (corrections compilées et testées en JVM seulement).
 - Latence, consommation CPU et mémoire réelles sur téléphone non mesurées.
 - La capture externe reste expérimentale : écho/retard possibles avec le son original, applications sources non capturables, DRM non vérifié.
-- Publication GitHub en attente : le dépôt local est prêt (branche `main`, commit de stabilisation, README, CI, scripts de création et de push) mais aucun identifiant GitHub n'est disponible dans l'environnement de développement ; création du dépôt, push, exécution de la CI, tag et release restent à faire. Voir `docs/SESSION_HANDOFF.md`.
+- Publication GitHub faite le 25/12/2026 : dépôt public, CI verte, tag et pré-release de test avec l'APK debug (voir la section Publication ci-dessus et `docs/SESSION_HANDOFF.md`). La release finale reste conditionnée à la validation sur appareil.
 - Pas de jeu HRTF mesuré (SOFA) : modèle binaural générique.
