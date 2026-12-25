@@ -1,0 +1,1290 @@
+package com.sonicsphere.service
+
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.sonicsphere.audio.CaptureStatus
+import com.sonicsphere.audio.DemoSynthSource
+import com.sonicsphere.audio.DeviceMonitor
+import com.sonicsphere.audio.ExternalCapture
+import com.sonicsphere.audio.SignalSource
+import com.sonicsphere.audio.TestToneSource
+import com.sonicsphere.audio.WavLoader
+import com.sonicsphere.audio.WavSource
+import com.sonicsphere.core.engine.Conflict
+import com.sonicsphere.core.engine.ConflictDetector
+import com.sonicsphere.core.engine.EffectSpecs
+import com.sonicsphere.core.engine.EffectType
+import com.sonicsphere.core.engine.EngineCore
+import com.sonicsphere.core.engine.EngineParams
+import com.sonicsphere.core.engine.EngineTelemetry
+import com.sonicsphere.core.engine.LayerConfig
+import com.sonicsphere.core.engine.LayerVis
+import com.sonicsphere.core.engine.OutputRoute
+import com.sonicsphere.core.mix.MixConfig
+import com.sonicsphere.core.mix.MixEngine
+import com.sonicsphere.core.modes.ModeId
+import com.sonicsphere.core.modes.Modes
+import com.sonicsphere.core.profiles.ImportResult
+import com.sonicsphere.core.profiles.Profile
+import com.sonicsphere.core.profiles.ProfilePersistence
+import com.sonicsphere.core.profiles.ProfileStore
+import com.sonicsphere.core.smart.ContentClass
+import com.sonicsphere.core.smart.SmartConfig
+import com.sonicsphere.core.smart.SmartDecision
+import com.sonicsphere.core.smart.SmartEngine
+import java.util.Random
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import kotlin.math.max
+
+/** Internal audio sources. */
+enum class SourceKind(val label: String, val description: String) {
+    DEMO_SYNTH("Démo synthé", "Morceau de démonstration généré localement (120 BPM) : le moteur traite un vrai flux qu'il produit lui-même."),
+    TEST_TONE("Signal de test", "Sinusoïde pure générée localement pour vérifier le traitement et le bypass."),
+    WAV_FILE("Fichier WAV", "Fichier WAV PCM importé sur l'appareil et lu par le moteur Sonic Sphere."),
+    EXTERNAL_CAPTURE("Capture externe (bêta)", "Capture du son d'autres applications via AudioPlaybackCapture. Consentement requis, résultats variables (voir docs/ANDROID_AUDIO_COMPATIBILITY.md)."),
+}
+
+/** Snapshot of the live meters. */
+data class Levels(
+    val peak: Float = 0f,
+    val rms: Float = 0f,
+    val limiterGrDb: Float = 0f,
+    val compressorGrDb: Float = 0f,
+    val correlation: Float = 1f,
+)
+
+/** Information about the current audio output. */
+data class OutputInfo(
+    val route: OutputRoute = OutputRoute.UNKNOWN,
+    val label: String = "—",
+    val detectedRoute: OutputRoute = OutputRoute.UNKNOWN,
+    val detectedLabel: String = "—",
+    val override: OutputRoute? = null,
+    val sampleRate: Int = 48000,
+    val bufferFrames: Int = 0,
+    val estimatedLatencyMs: Float = 0f,
+    val lowLatencyRequested: Boolean = true,
+    val lowLatencyGranted: Boolean = false,
+)
+
+/** Complete immutable UI state published by [EngineHub.state]. */
+data class HubState(
+    val serviceRunning: Boolean = false,
+    val playing: Boolean = false,
+    val sourceKind: SourceKind = SourceKind.DEMO_SYNTH,
+    val bypass: Boolean = false,
+    val activeMode: ModeId = ModeId.SPATIAL_3D,
+    val activeModeName: String = "3D Spatial",
+    val automation: String = "NONE",
+    val masterIntensity: Float = 1f,
+    val masterGainDb: Float = 0f,
+    val layers: List<LayerConfig> = emptyList(),
+    val conflicts: List<Conflict> = emptyList(),
+    val customLayers: List<LayerConfig> = emptyList(),
+    val mixScene: String = "",
+    val mixNextScene: String = "",
+    val mixInTransition: Boolean = false,
+    val mixProgress: Float = 0f,
+    val mixPaused: Boolean = false,
+    val mixLocked: Boolean = false,
+    val smartLocked: Boolean = false,
+    val smartDecision: SmartDecision? = null,
+    val smartEnabledProfiles: Set<ModeId> = SmartConfig.DEFAULT_PROFILES,
+    val smartSensitivity: Float = 0.5f,
+    val levels: Levels = Levels(),
+    val output: OutputInfo = OutputInfo(),
+    val cpuPercent: Float = 0f,
+    val avgBlockMs: Float = 0f,
+    val captureStatus: CaptureStatus = CaptureStatus.NOT_STARTED,
+    val captureMessage: String = "",
+    val testToneHz: Float = 440f,
+    val wavName: String = "",
+    val energyMode: Boolean = false,
+    val overlayEnabled: Boolean = false,
+    val activeProfileId: String? = null,
+    val activeProfileName: String? = null,
+    val message: String = "",
+) {
+    val isSpatialDemo: Boolean get() = activeMode == ModeId.SPATIAL_3D
+}
+
+/** Diagnostics snapshot for the Diagnostic screen. */
+data class DiagnosticsInfo(
+    val androidSdk: Int,
+    val device: String,
+    val sampleRate: Int,
+    val blockFrames: Int,
+    val audioTrackFormat: String,
+    val outputRoute: OutputRoute,
+    val outputLabel: String,
+    val estimatedLatencyMs: Float,
+    val cpuPercent: Float,
+    val avgBlockMs: Float,
+    val blocksRendered: Long,
+    val activeEffects: List<EffectType>,
+    val serviceRunning: Boolean,
+    val playing: Boolean,
+    val captureStatus: CaptureStatus,
+    val captureMessage: String,
+    val conflicts: List<Conflict>,
+    val lowLatencyRequested: Boolean,
+    val lowLatencyGranted: Boolean,
+)
+
+/**
+ * Singleton brain of Sonic Sphere: owns the engine, the playback loop, the
+ * automation engines, the profile store and the published UI state.
+ *
+ * Threading: public methods may be called from any thread; all mutations of
+ * the control state run on a single control thread. The audio thread only
+ * touches [EngineCore.render], the signal source and the capture ring.
+ */
+class EngineHub private constructor(private val appContext: Context) {
+
+    companion object {
+        const val SAMPLE_RATE = 48000
+        const val BLOCK_FRAMES = 256
+        private const val TAG = "SonicHub"
+        private const val PREFS = "sonic_sphere_prefs"
+        private const val KEY_PROFILES = "profiles_json_v1"
+        private const val KEY_STATE = "hub_state_v1"
+
+        @Volatile private var instance: EngineHub? = null
+
+        fun init(context: Context) {
+            if (instance == null) {
+                synchronized(this) {
+                    if (instance == null) instance = EngineHub(context.applicationContext)
+                }
+            }
+        }
+
+        fun get(): EngineHub = instance ?: throw IllegalStateException("EngineHub.init() must be called first")
+        fun isInitialised(): Boolean = instance != null
+    }
+
+    private val prefs: SharedPreferences = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // ------------------------------------------------------------------ profiles
+    private val persistence = object : ProfilePersistence {
+        override fun load(): String? = prefs.getString(KEY_PROFILES, null)
+        override fun save(json: String) {
+            prefs.edit().putString(KEY_PROFILES, json).apply()
+        }
+    }
+    val profileStore = ProfileStore(persistence)
+    private val _profiles = kotlinx.coroutines.flow.MutableStateFlow(profileStore.all())
+    val profiles: kotlinx.coroutines.flow.StateFlow<List<Profile>> = _profiles
+
+    // ------------------------------------------------------------------ engine
+    val engine = EngineCore(SAMPLE_RATE, 2048)
+    val telemetry: EngineTelemetry get() = engine.telemetry
+    val smart = SmartEngine(SAMPLE_RATE)
+    val mix = MixEngine(Random())
+
+    val control: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "sonic-control").apply { isDaemon = true }
+    }
+
+    // ------------------------------------------------------------------ control state (control thread only)
+    private var automation: String = "NONE" // NONE | MIX | SMART
+    private var activeMode: ModeId = ModeId.SPATIAL_3D
+    private var customLayers: List<LayerConfig> = defaultCustomLayers()
+    private var masterIntensity: Float = 1f
+    private var masterGainDb: Float = 0f
+    private var bypass: Boolean = false
+    private var activeProfileId: String? = null
+    private var activeProfileName: String? = null
+    private var smartDecision: SmartDecision? = null
+    private var smartConfig: SmartConfig = SmartConfig()
+    private var mixConfig: MixConfig = MixConfig()
+    private var sourceKind: SourceKind = SourceKind.DEMO_SYNTH
+    private var testToneHz: Float = 440f
+    private var wavName: String = ""
+    private var energyMode: Boolean = false
+    private var overlayEnabled: Boolean = false
+    private var outputOverride: OutputRoute? = null
+    private var preferLowLatency: Boolean = true
+    private var message: String = ""
+
+    private var lastStaticSig: String = ""
+    private var lastMixFrame: com.sonicsphere.core.mix.MixFrame? = null
+    private var lastMixSig: String = ""
+    private var lastSmartSig: String = ""
+    private var lastLayersForConflicts: List<LayerConfig>? = null
+    private var conflicts: List<Conflict> = emptyList()
+    private var effectiveLayers: List<LayerConfig> = emptyList()
+    private var beatPulse: Float = 0f
+    private var lastTransientSeen: Long = 0L
+    private var lastStateEmitMs: Long = 0L
+    private var lastDecision: SmartDecision? = null
+    private var lastAnalyzerRms: Float = -90f
+
+    // ------------------------------------------------------------------ playback state (shared with audio thread)
+    @Volatile private var playing: Boolean = false
+    @Volatile private var playback: PlaybackThread? = null
+    @Volatile private var sourceKindVolatile: SourceKind = SourceKind.DEMO_SYNTH
+    @Volatile private var pendingSource: SignalSource? = null
+    @Volatile private var capture: ExternalCapture? = null
+    @Volatile private var captureStatus: CaptureStatus = CaptureStatus.NOT_STARTED
+    @Volatile private var captureMessage: String = ""
+    @Volatile private var serviceRunning: Boolean = false
+    @Volatile private var trackFormatLabel: String = "—"
+    @Volatile private var trackLatencyMs: Float = 0f
+    @Volatile private var trackBufferFrames: Int = 0
+    @Volatile private var trackLowLatencyGranted: Boolean = false
+    @Volatile private var currentRoute: OutputRoute = OutputRoute.UNKNOWN
+    @Volatile private var currentRouteLabel: String = "—"
+    @Volatile private var lastServiceUpdateMs: Long = 0L
+
+    private var mediaProjection: MediaProjection? = null
+    private var demoSynth: DemoSynthSource? = null
+    private var testTone: TestToneSource? = null
+    private var wavSource: WavSource? = null
+    private var wavData: com.sonicsphere.audio.WavData? = null
+    private var wavResampled: com.sonicsphere.audio.WavSource? = null
+
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val deviceMonitor = DeviceMonitor(appContext) { route, label ->
+        currentRoute = route
+        currentRouteLabel = label
+        post { lastStaticSig = ""; lastSmartSig = ""; tick() }
+    }
+
+    private val _state = kotlinx.coroutines.flow.MutableStateFlow(HubState())
+    val state: kotlinx.coroutines.flow.StateFlow<HubState> = _state
+
+    init {
+        loadSettings()
+        deviceMonitor.start()
+        currentRoute = deviceMonitor.currentRoute().first
+        currentRouteLabel = deviceMonitor.currentRoute().second
+        if (appContext.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            captureStatus = CaptureStatus.NEEDS_PERMISSION
+            captureMessage = "Permission micro (RECORD_AUDIO) requise pour la capture externe."
+        }
+        buildInternalSource()
+        control.scheduleAtFixedRate({ safeTick() }, 0, 50, TimeUnit.MILLISECONDS)
+    }
+
+    private fun loadSettings() {
+        energyMode = prefs.getBoolean("energy_mode", false)
+        preferLowLatency = prefs.getBoolean("prefer_low_latency", true)
+        overlayEnabled = prefs.getBoolean("overlay_enabled", false)
+        sourceKind = runCatching { SourceKind.valueOf(prefs.getString("source_kind", SourceKind.DEMO_SYNTH.name) ?: SourceKind.DEMO_SYNTH.name) }.getOrDefault(SourceKind.DEMO_SYNTH)
+        if (sourceKind == SourceKind.EXTERNAL_CAPTURE) sourceKind = SourceKind.DEMO_SYNTH
+        testToneHz = prefs.getFloat("test_tone_hz", 440f).coerceIn(40f, 4000f)
+        masterIntensity = prefs.getFloat("master_intensity", 1f).coerceIn(0f, 1.5f)
+        masterGainDb = prefs.getFloat("master_gain_db", 0f).coerceIn(-12f, 12f)
+        val overrideName = prefs.getString("output_override", null)
+        outputOverride = if (overrideName == null) null else runCatching { OutputRoute.valueOf(overrideName) }.getOrNull()
+        val modeName = prefs.getString("active_mode", ModeId.SPATIAL_3D.name) ?: ModeId.SPATIAL_3D.name
+        activeMode = runCatching { ModeId.valueOf(modeName) }.getOrDefault(ModeId.SPATIAL_3D)
+        bypass = prefs.getBoolean("bypass", false)
+        sourceKindVolatile = sourceKind
+    }
+
+    private fun saveSettings() {
+        prefs.edit()
+            .putBoolean("energy_mode", energyMode)
+            .putBoolean("prefer_low_latency", preferLowLatency)
+            .putBoolean("overlay_enabled", overlayEnabled)
+            .putString("source_kind", sourceKind.name)
+            .putFloat("test_tone_hz", testToneHz)
+            .putFloat("master_intensity", masterIntensity)
+            .putFloat("master_gain_db", masterGainDb)
+            .putString("output_override", outputOverride?.name)
+            .putString("active_mode", activeMode.name)
+            .putBoolean("bypass", bypass)
+            .apply()
+    }
+
+    private fun defaultCustomLayers(): List<LayerConfig> = Modes.spec(ModeId.SPATIAL_3D).layers
+
+    // ------------------------------------------------------------------ helpers
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000L
+
+    /** Runs [block] on the control thread (immediately if already there). */
+    fun post(block: () -> Unit) {
+        if (control.isShutdown) return
+        try {
+            control.execute {
+                try { block() } catch (t: Throwable) { Log.e(TAG, "control task failed", t) }
+            }
+        } catch (_: Exception) { /* executor shut down */ }
+    }
+
+    private fun safeTick() {
+        try { tick() } catch (t: Throwable) { Log.e(TAG, "tick failed", t) }
+    }
+
+    private fun effectiveRoute(): OutputRoute = outputOverride ?: currentRoute
+
+    private fun staticLayersFor(mode: ModeId, route: OutputRoute): List<LayerConfig> =
+        if (mode == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(Modes.spec(mode), route)
+
+    private fun freezeMotion(layers: List<LayerConfig>): List<LayerConfig> = layers.map { l ->
+        if (l.type == EffectType.ORBIT_4D || l.type == EffectType.ORBIT_8D || l.type == EffectType.LAYER_16D) {
+            l.copy(params = l.params + ("speed" to 0f) + ("rhythm" to 0f))
+        } else l
+    }
+
+    private fun compileParams(layers: List<LayerConfig>, layerBypass: Boolean, label: String): EngineParams {
+        val limiter = layers.firstOrNull { it.type == EffectType.LIMITER && it.enabled }
+        val ceiling = limiter?.let { (0.97f + (it.param("ceiling", 0.97f) - 0.97f) * it.mix.coerceIn(0f, 1f)) } ?: 0.97f
+        val release = limiter?.param("release", 140f) ?: 140f
+        return EngineParams(
+            layers = layers,
+            bypass = layerBypass,
+            masterGainDb = masterGainDb,
+            masterIntensity = masterIntensity,
+            limiterCeiling = ceiling.coerceIn(0.5f, 0.98f),
+            limiterReleaseMs = release.coerceIn(30f, 400f),
+            sourceLabel = label,
+        )
+    }
+
+    private fun layersSignature(mode: ModeId, layers: List<LayerConfig>, b: Boolean): String {
+        val sb = StringBuilder(64 + layers.size * 48)
+        sb.append(mode).append('|').append(b).append('|').append(masterIntensity).append('|').append(masterGainDb).append('|').append(effectiveRoute())
+        for (l in layers) {
+            sb.append('|').append(l.id).append(',').append(l.type).append(',').append(l.enabled).append(',').append(l.mix).append(',').append(l.gainDb)
+            if (l.params.isNotEmpty()) {
+                for ((k, v) in l.params.toSortedMap()) sb.append(',').append(k).append('=').append(v)
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun updateConflictsIfNeeded(layers: List<LayerConfig>) {
+        if (layers !== lastLayersForConflicts) {
+            lastLayersForConflicts = layers
+            conflicts = ConflictDetector.analyze(layers)
+        }
+    }
+
+    // ------------------------------------------------------------------ main tick (control thread)
+    private fun tick() {
+        val now = nowMs()
+        val route = effectiveRoute()
+        var displayName = Modes.spec(activeMode).name
+        var stateBypass = bypass
+
+        when (automation) {
+            "MIX" -> {
+                val frame = mix.frame(now)
+                lastMixFrame = frame
+                val params = compileParams(frame.layers, false, "MIX · ${frame.sceneName}")
+                engine.setParams(params)
+                effectiveLayers = frame.layers
+                stateBypass = false
+                displayName = "MIX · ${frame.sceneName}"
+                updateConflictsIfNeeded(frame.layers)
+                engine.beatPulse = 0f
+            }
+            "SMART" -> {
+                val decision = smart.tick(now)
+                val profileSpec = Modes.spec(decision.profile)
+                val base = if (decision.profile == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(profileSpec, route)
+                val layers = if (decision.freezeMotion) freezeMotion(base) else base
+                val frozen = if (decision.freezeMotion) layers else layers
+                val params = compileParams(frozen, false, "SMART · ${profileSpec.name}")
+                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|${layersSignature(decision.profile, frozen, false)}"
+                if (sig != lastSmartSig) {
+                    lastSmartSig = sig
+                    // Decision intensity scales the layers through masterIntensity-independent mixing.
+                    val scaled = params.copy(
+                        layers = params.layers.map { it.copy(mix = (it.mix * (decision.intensity / max(masterIntensity, 0.001f)).coerceIn(0f, 1f)).coerceIn(0f, 1f)) },
+                        masterIntensity = masterIntensity,
+                    )
+                    engine.setParams(scaled)
+                }
+                effectiveLayers = layers
+                stateBypass = false
+                displayName = "SMART · ${profileSpec.name}"
+                updateConflictsIfNeeded(layers)
+                lastDecision = decision
+                // Rhythm pulse for 8D sync.
+                val m = smart.analyzer.current()
+                if (m.transient && m.tempoConfidence > 0.35f) beatPulse = 1f
+                beatPulse = (beatPulse * 0.82f).coerceIn(0f, 1f)
+                engine.beatPulse = beatPulse
+                smartDecision = decision
+            }
+            else -> {
+                val layers = if (activeMode == ModeId.ORIGINAL) emptyList() else staticLayersFor(activeMode, route)
+                val sig = layersSignature(activeMode, layers, bypass)
+                if (sig != lastStaticSig) {
+                    lastStaticSig = sig
+                    val params = if (activeMode == ModeId.ORIGINAL) {
+                        EngineParams(bypass = true, masterGainDb = masterGainDb, masterIntensity = 1f, sourceLabel = Modes.spec(ModeId.ORIGINAL).name)
+                    } else compileParams(layers, bypass, activeProfileName ?: Modes.spec(activeMode).name)
+                    engine.setParams(params)
+                }
+                effectiveLayers = layers
+                stateBypass = bypass || activeMode == ModeId.ORIGINAL
+                displayName = activeProfileName ?: Modes.spec(activeMode).name
+                updateConflictsIfNeeded(layers)
+                engine.beatPulse = 0f
+            }
+        }
+
+        // Publish UI state (20 Hz, or 5 Hz in energy saving mode).
+        val emitInterval = if (energyMode) 200L else 50L
+        if (now - lastStateEmitMs >= emitInterval || now - lastStateEmitMs < 0) {
+            lastStateEmitMs = now
+            publishState(displayName, stateBypass, route)
+        }
+
+        // Keep the foreground notification up to date (throttled).
+        if (playing && serviceRunning && now - lastServiceUpdateMs > 1000L) {
+            lastServiceUpdateMs = now
+            AudioService.updateNotificationIfRunning(appContext, displayName, stateBypass, playing)
+        }
+        // Widgets are refreshed by AudioService/Widget provider through a debounced broadcast.
+        maybeRefreshWidgets(displayName, stateBypass, route)
+    }
+
+    private var lastWidgetKey: String = ""
+    private var lastWidgetPushMs: Long = 0L
+
+    private fun maybeRefreshWidgets(displayName: String, stateBypass: Boolean, route: OutputRoute) {
+        val key = "$displayName|$stateBypass|$playing|$automation|${sourceKind.name}|${captureStatus.name}|$activeMode|${(masterIntensity * 10).toInt()}"
+        val now = nowMs()
+        if (key != lastWidgetKey || now - lastWidgetPushMs > 15_000L) {
+            if (key != lastWidgetKey) {
+                lastWidgetKey = key
+                lastWidgetPushMs = now
+                SonicWidgetRefresh.request(appContext)
+            } else {
+                lastWidgetPushMs = now
+            }
+        }
+    }
+
+    private fun publishState(displayName: String, stateBypass: Boolean, route: OutputRoute) {
+        val t = engine.telemetry
+        val blockSeconds = BLOCK_FRAMES.toFloat() / SAMPLE_RATE
+        val cpu = if (t.avgBlockNanos > 0f) (t.avgBlockNanos / (blockSeconds * 1_000_000_000f) * 100f).coerceIn(0f, 400f) else 0f
+        val layers = effectiveLayers
+        val mixFrameInfo = if (automation == "MIX") lastMixFrame else null
+        val smartCfg = smartConfig
+        val output = OutputInfo(
+            route = route,
+            label = if (outputOverride != null) "${route.label} (forcée)" else currentRouteLabel,
+            detectedRoute = currentRoute,
+            detectedLabel = currentRouteLabel,
+            override = outputOverride,
+            bufferFrames = trackBufferFrames,
+            estimatedLatencyMs = trackLatencyMs,
+            lowLatencyRequested = preferLowLatency,
+            lowLatencyGranted = trackLowLatencyGranted,
+        )
+        _state.value = HubState(
+            serviceRunning = serviceRunning,
+            playing = playing,
+            sourceKind = sourceKind,
+            bypass = stateBypass,
+            activeMode = activeMode,
+            activeModeName = displayName,
+            automation = automation,
+            masterIntensity = masterIntensity,
+            masterGainDb = masterGainDb,
+            layers = layers,
+            conflicts = conflicts,
+            customLayers = customLayers,
+            mixScene = mixFrameInfo?.sceneName ?: "",
+            mixNextScene = mixFrameInfo?.let { it.nextSceneName ?: "" } ?: "",
+            mixInTransition = mixFrameInfo?.inTransition ?: false,
+            mixProgress = mixFrameInfo?.transitionProgress ?: 0f,
+            mixPaused = mixFrameInfo?.paused ?: false,
+            mixLocked = mixFrameInfo?.locked ?: false,
+            smartLocked = smartCfg.locked,
+            smartDecision = smartDecision,
+            smartEnabledProfiles = smartCfg.enabledProfiles,
+            smartSensitivity = smartCfg.sensitivity,
+            levels = Levels(t.outPeak, t.outRms, t.limiterGrDb, t.compressorGrDb, t.correlation),
+            output = output,
+            cpuPercent = cpu,
+            avgBlockMs = t.avgBlockNanos / 1_000_000f,
+            captureStatus = captureStatus,
+            captureMessage = captureMessage,
+            testToneHz = testToneHz,
+            wavName = wavName,
+            energyMode = energyMode,
+            overlayEnabled = overlayEnabled,
+            activeProfileId = activeProfileId,
+            activeProfileName = activeProfileName,
+            message = message,
+        )
+    }
+
+    private fun clearMessage() { message = "" }
+
+    // ------------------------------------------------------------------ playback control
+
+    /** Starts the foreground service (needed before playback or capture). */
+    private fun ensureService() {
+        if (serviceRunning) return
+        val intent = Intent(appContext, AudioService::class.java).setAction(AudioService.ACTION_START)
+        try {
+            ContextCompat.startForegroundService(appContext, intent)
+        } catch (t: Throwable) {
+            Log.w(TAG, "foreground service start refused", t)
+            message = "Android a refusé le démarrage du service en arrière-plan. Ouvrez l'application et relancez la lecture."
+        }
+    }
+
+    fun play() {
+        post {
+            if (playing) return@post
+            ensureService()
+            playing = true
+            requestAudioFocus()
+            startPlaybackThread()
+            tick()
+        }
+    }
+
+    fun pausePlayback() {
+        post {
+            if (!playing) return@post
+            playing = false
+            stopPlaybackThread()
+            abandonAudioFocus()
+            tick()
+        }
+    }
+
+    fun togglePlay() {
+        post { if (playing) { playing = false; stopPlaybackThread(); abandonAudioFocus(); tick() } else { ensureService(); playing = true; requestAudioFocus(); startPlaybackThread(); tick() } }
+    }
+
+    fun setBypass(value: Boolean) {
+        post { bypass = value; saveSettings(); tick() }
+    }
+
+    fun toggleBypass() {
+        post { bypass = !bypass; saveSettings(); tick() }
+    }
+
+    fun selectMode(id: ModeId) {
+        post {
+            automation = "NONE"
+            mix.stop()
+            activeMode = id
+            activeProfileId = null
+            activeProfileName = null
+            bypass = false
+            lastStaticSig = ""
+            saveSettings()
+            tick()
+        }
+    }
+
+    fun setMasterIntensity(value: Float) {
+        post { masterIntensity = value.coerceIn(0f, 1.5f); lastStaticSig = ""; saveSettings(); tick() }
+    }
+
+    fun setMasterGainDb(value: Float) {
+        post { masterGainDb = value.coerceIn(-12f, 12f); lastStaticSig = ""; saveSettings(); tick() }
+    }
+
+    /** Replaces the custom layers (also switches to CUSTOM mode). */
+    fun setCustomLayers(layers: List<LayerConfig>) {
+        post {
+            customLayers = layers.mapIndexed { i, l -> l.copy(params = EffectSpecs.sanitize(l.type, l.params), mix = l.mix.coerceIn(0f, 1f), gainDb = l.gainDb.coerceIn(-24f, 12f), order = i) }
+            automation = "NONE"
+            activeMode = ModeId.CUSTOM
+            activeProfileId = null
+            activeProfileName = null
+            bypass = false
+            lastStaticSig = ""
+            tick()
+        }
+    }
+
+    fun addCustomLayer(type: EffectType, mix: Float = 0.6f) {
+        post {
+            val updated = Modes.addLayer(customLayers, type, mix)
+            customLayers = updated
+            automation = "NONE"; activeMode = ModeId.CUSTOM; activeProfileId = null; activeProfileName = null; bypass = false
+            lastStaticSig = ""; tick()
+        }
+    }
+
+    // ------------------------------------------------------------------ MIX
+    fun startMix() {
+        post {
+            automation = "MIX"
+            mix.updateConfig(mixConfig)
+            mix.start(nowMs())
+            lastMixSig = ""
+            tick()
+        }
+    }
+
+    fun stopMix() {
+        post { if (automation == "MIX") { automation = "NONE"; mix.stop(); lastStaticSig = "" }; tick() }
+    }
+
+    fun pauseMix(paused: Boolean) {
+        post { if (paused) mix.pause(nowMs()) else mix.resume(nowMs()); tick() }
+    }
+
+    fun lockMix(locked: Boolean) {
+        post { if (locked) mix.lock(nowMs()) else mix.unlock(nowMs()); tick() }
+    }
+
+    fun forceMixScene(index: Int) {
+        post { mix.forceScene(nowMs(), index); tick() }
+    }
+
+    fun updateMixConfig(cfg: MixConfig) {
+        post {
+            mixConfig = cfg
+            mix.updateConfig(cfg)
+            if (automation == "MIX") { lastMixSig = "" }
+            tick()
+        }
+    }
+
+    // ------------------------------------------------------------------ SMART
+    fun startSmart() {
+        post {
+            automation = "SMART"
+            smart.updateConfig(smartConfig)
+            smart.reset()
+            smartDecision = null
+            lastSmartSig = ""
+            tick()
+        }
+    }
+
+    fun stopSmart() {
+        post { if (automation == "SMART") { automation = "NONE"; lastStaticSig = ""; beatPulse = 0f; engine.beatPulse = 0f }; tick() }
+    }
+
+    fun updateSmartConfig(cfg: SmartConfig) {
+        post {
+            smartConfig = cfg
+            smart.updateConfig(cfg)
+            lastSmartSig = ""
+            tick()
+        }
+    }
+
+    fun lockSmart(locked: Boolean, profile: ModeId? = null) {
+        post {
+            smartConfig = smartConfig.copy(locked = locked, lockedProfile = if (locked) profile else null)
+            smart.updateConfig(smartConfig)
+            lastSmartSig = ""
+            tick()
+        }
+    }
+
+    fun clearSmartHistory() {
+        post { smart.clearHistory(); tick() }
+    }
+
+    // ------------------------------------------------------------------ profiles
+    private fun refreshProfiles() { _profiles.value = profileStore.all() }
+
+    fun applyProfile(profile: Profile) {
+        post {
+            automation = "NONE"
+            mix.stop()
+            activeProfileId = profile.id
+            activeProfileName = profile.name
+            activeMode = profile.modeId
+            masterIntensity = profile.masterIntensity.coerceIn(0f, 1.5f)
+            masterGainDb = profile.masterGainDb.coerceIn(-24f, 12f)
+            if (profile.id.startsWith("mode_") && profile.layers.isEmpty() && profile.modeId != ModeId.CUSTOM) {
+                bypass = profile.modeId == ModeId.ORIGINAL
+            } else if (profile.id.startsWith("mode_")) {
+                bypass = profile.modeId == ModeId.ORIGINAL
+            } else {
+                customLayers = profile.layers
+                if (profile.modeId != ModeId.CUSTOM && profile.layers.isEmpty()) {
+                    customLayers = Modes.spec(profile.modeId).layers
+                }
+                activeMode = if (profile.modeId == ModeId.ORIGINAL) ModeId.ORIGINAL else ModeId.CUSTOM
+                bypass = profile.modeId == ModeId.ORIGINAL
+            }
+            profile.mix?.let { mixConfig = it; mix.updateConfig(it) }
+            profile.smart?.let { smartConfig = it; smart.updateConfig(it) }
+            lastStaticSig = ""; lastSmartSig = ""
+            saveSettings()
+            message = "Profil « ${profile.name} » appliqué"
+            tick()
+        }
+    }
+
+    fun saveCurrentProfile(name: String, description: String = "", existingId: String? = null): Profile {
+        val existing = existingId?.let { profileStore.byId(it) }
+        val mode = activeMode
+        val layers = if (mode == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(Modes.spec(mode), effectiveRoute())
+        val saved = profileStore.saveAsProfile(
+            existingId = existingId, name = name, description = description, modeId = mode,
+            layers = layers, masterIntensity = masterIntensity, masterGainDb = masterGainDb,
+            mix = existing?.mix, smart = existing?.smart, tags = existing?.tags ?: emptyList(),
+        )
+        refreshProfiles()
+        return saved
+    }
+
+    fun toggleFavorite(id: String) {
+        val p = profileStore.byId(id) ?: return
+        profileStore.setFavorite(id, !p.favorite)
+        refreshProfiles()
+    }
+
+    fun deleteProfile(id: String): Boolean {
+        val ok = profileStore.delete(id)
+        refreshProfiles()
+        return ok
+    }
+
+    fun duplicateProfile(id: String) {
+        profileStore.duplicate(id)
+        refreshProfiles()
+    }
+
+    fun renameProfile(id: String, name: String) {
+        profileStore.rename(id, name)
+        refreshProfiles()
+    }
+
+    fun importProfileJson(json: String): ImportResult {
+        val res = profileStore.importProfile(json)
+        refreshProfiles()
+        return res
+    }
+
+    fun exportProfile(id: String): String? = profileStore.exportProfile(id)
+
+    // ------------------------------------------------------------------ sources
+    private fun buildInternalSource() {
+        when (sourceKind) {
+            SourceKind.DEMO_SYNTH -> {
+                if (demoSynth == null) demoSynth = DemoSynthSource(SAMPLE_RATE)
+                pendingSource = demoSynth
+            }
+            SourceKind.TEST_TONE -> {
+                if (testTone == null) testTone = TestToneSource(SAMPLE_RATE, testToneHz)
+                testTone?.freqHz = testToneHz
+                pendingSource = testTone
+            }
+            SourceKind.WAV_FILE -> {
+                pendingSource = wavResampled
+            }
+            SourceKind.EXTERNAL_CAPTURE -> { /* pulled from capture ring */ }
+        }
+        sourceKindVolatile = sourceKind
+    }
+
+    fun setSource(kind: SourceKind) {
+        post {
+            if (kind == SourceKind.WAV_FILE && wavResampled == null) {
+                message = "Importez d'abord un fichier WAV."
+                tick(); return@post
+            }
+            if (kind == SourceKind.EXTERNAL_CAPTURE) {
+                message = "La capture externe demande un consentement (bouton Démarrer la capture)."
+                tick(); return@post
+            }
+            sourceKind = kind
+            captureStatus = if (capture == null) initialCaptureStatus() else captureStatus
+            buildInternalSource()
+            saveSettings()
+            tick()
+        }
+    }
+
+    fun setTestToneHz(hz: Float) {
+        post {
+            testToneHz = hz.coerceIn(40f, 4000f)
+            testTone?.freqHz = testToneHz
+            saveSettings(); tick()
+        }
+    }
+
+    /** Loads a WAV file from a content URI on a worker thread. */
+    fun loadWavFromUri(uri: Uri, onDone: (Boolean, String) -> Unit) {
+        Thread {
+            var ok = false
+            var msg = ""
+            try {
+                val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
+                    val buf = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(64 * 1024)
+                    var total = 0
+                    while (true) {
+                        val n = input.read(chunk)
+                        if (n < 0) break
+                        total += n
+                        if (total > 120 * 1024 * 1024) throw IllegalStateException("Fichier WAV trop volumineux (max 120 Mo)")
+                        buf.write(chunk, 0, n)
+                    }
+                    buf.toByteArray()
+                }
+                if (bytes == null) {
+                    msg = "Impossible d'ouvrir le fichier."
+                } else {
+                    val data = WavLoader.load(bytes)
+                    if (data == null) {
+                        msg = "Format WAV non pris en charge (PCM 8/16/24/32 bits ou flottant 32 bits attendu)."
+                    } else {
+                        val res = if (data.sampleRate == SAMPLE_RATE) data else WavLoader.resample(data, SAMPLE_RATE)
+                        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "audio.wav"
+                        post {
+                            wavData = res
+                            wavResampled = WavSource(res, loop = true)
+                            wavName = name
+                            sourceKind = SourceKind.WAV_FILE
+                            buildInternalSource()
+                            saveSettings()
+                            message = "WAV chargé : $name (${"%.1f".format(res.durationSec)} s)"
+                            tick()
+                        }
+                        ok = true
+                        msg = name
+                    }
+                }
+            } catch (t: Throwable) {
+                msg = "Lecture WAV impossible : ${t.message?.take(80) ?: "erreur"}"
+            }
+            mainHandler.post { onDone(ok, msg) }
+        }.start()
+    }
+
+    // ------------------------------------------------------------------ external capture
+    private fun initialCaptureStatus(): CaptureStatus {
+        val granted = appContext.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return if (granted) CaptureStatus.READY else CaptureStatus.NEEDS_PERMISSION
+    }
+
+    /**
+     * Called by the UI after the user granted the MediaProjection consent
+     * dialog. The service is started with the mediaProjection type first, then
+     * [beginCaptureInternal] is invoked from the service.
+     */
+    fun requestExternalCapture(resultCode: Int, data: Intent) {
+        captureStatus = CaptureStatus.STARTING
+        captureMessage = "Démarrage de la capture…"
+        val intent = Intent(appContext, AudioService::class.java)
+            .setAction(AudioService.ACTION_START_CAPTURE)
+            .putExtra(AudioService.EXTRA_RESULT_CODE, resultCode)
+            .putExtra(AudioService.EXTRA_RESULT_DATA, data)
+        ContextCompat.startForegroundService(appContext, intent)
+    }
+
+    /** Called on the main thread by [AudioService] once the FGS is foreground with mediaProjection type. */
+    fun beginCaptureInternal(resultCode: Int, data: Intent) {
+        try {
+            val mpm = appContext.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            val projection = mpm.getMediaProjection(resultCode, data)
+            if (projection == null) {
+                captureStatus = CaptureStatus.ERROR
+                captureMessage = "Consentement refusé ou projection indisponible."
+                post { tick() }
+                return
+            }
+            stopCaptureInternal()
+            mediaProjection = projection
+            val cap = ExternalCapture(appContext)
+            val started = cap.start(projection, SAMPLE_RATE) { status, msg ->
+                captureStatus = status
+                captureMessage = msg
+                post {
+                    if (status == CaptureStatus.STOPPED && sourceKind == SourceKind.EXTERNAL_CAPTURE) {
+                        sourceKind = SourceKind.DEMO_SYNTH
+                        buildInternalSource()
+                    }
+                    tick()
+                }
+            }
+            if (!started) {
+                captureStatus = CaptureStatus.ERROR
+                captureMessage = "AudioRecord n'a pas pu démarrer (capture indisponible sur cet appareil)."
+                projection.stop()
+                mediaProjection = null
+                post { tick() }
+                return
+            }
+            capture = cap
+            captureStatus = CaptureStatus.ACTIVE
+            captureMessage = "Capture active (bêta) : le son des applications compatibles est traité, le son original continue d'être joué par la source."
+            post {
+                sourceKind = SourceKind.EXTERNAL_CAPTURE
+                sourceKindVolatile = sourceKind
+                if (!playing) {
+                    ensureService()
+                    playing = true
+                    requestAudioFocus()
+                    startPlaybackThread()
+                }
+                tick()
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "capture start failed", t)
+            captureStatus = CaptureStatus.ERROR
+            captureMessage = "Capture impossible : ${t.javaClass.simpleName} — ${t.message?.take(90) ?: ""}"
+            post { tick() }
+        }
+    }
+
+    private fun stopCaptureInternal() {
+        try { capture?.stop() } catch (_: Throwable) {}
+        capture = null
+        try { mediaProjection?.stop() } catch (_: Throwable) {}
+        mediaProjection = null
+    }
+
+    fun stopExternalCapture() {
+        mainHandler.post {
+            stopCaptureInternal()
+            captureStatus = initialCaptureStatus()
+            captureMessage = "Capture arrêtée."
+            post {
+                if (sourceKind == SourceKind.EXTERNAL_CAPTURE) {
+                    sourceKind = SourceKind.DEMO_SYNTH
+                    buildInternalSource()
+                }
+                tick()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ settings
+    fun setOutputOverride(route: OutputRoute?) {
+        post { outputOverride = route; lastStaticSig = ""; lastSmartSig = ""; saveSettings(); tick() }
+    }
+
+    fun setPreferLowLatency(enabled: Boolean) {
+        post {
+            preferLowLatency = enabled
+            saveSettings()
+            message = if (playing) "Le mode basse latence sera appliqué à la prochaine lecture." else ""
+            tick()
+        }
+    }
+
+    fun setEnergyMode(enabled: Boolean) {
+        post { energyMode = enabled; saveSettings(); tick() }
+    }
+
+    fun setOverlayEnabled(enabled: Boolean) {
+        post {
+            overlayEnabled = enabled
+            saveSettings()
+            val intent = Intent(appContext, com.sonicsphere.overlay.OverlayService::class.java)
+            if (enabled) {
+                intent.action = com.sonicsphere.overlay.OverlayService.ACTION_SHOW
+                try { appContext.startService(intent) } catch (t: Throwable) { Log.w(TAG, "overlay start failed", t) }
+            } else {
+                intent.action = com.sonicsphere.overlay.OverlayService.ACTION_HIDE
+                try { appContext.startService(intent) } catch (_: Throwable) {}
+            }
+            tick()
+        }
+    }
+
+    /** Called by the overlay when the user closes it from its own UI. */
+    fun onOverlayClosedByUser() {
+        post { overlayEnabled = false; saveSettings(); tick() }
+    }
+
+    fun clearTransientMessage() { post { message = "" } }
+
+    // ------------------------------------------------------------------ diagnostics
+    fun diagnostics(): DiagnosticsInfo {
+        val s = _state.value
+        return DiagnosticsInfo(
+            androidSdk = android.os.Build.VERSION.SDK_INT,
+            device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            sampleRate = SAMPLE_RATE,
+            blockFrames = BLOCK_FRAMES,
+            audioTrackFormat = trackFormatLabel,
+            outputRoute = s.output.route,
+            outputLabel = s.output.label,
+            estimatedLatencyMs = s.output.estimatedLatencyMs,
+            cpuPercent = s.cpuPercent,
+            avgBlockMs = s.avgBlockMs,
+            blocksRendered = telemetry.blocks,
+            activeEffects = s.layers.filter { it.enabled && it.mix > 0.001f }.map { it.type }.distinct(),
+            serviceRunning = serviceRunning,
+            playing = playing,
+            captureStatus = captureStatus,
+            captureMessage = captureMessage,
+            conflicts = s.conflicts,
+            lowLatencyRequested = preferLowLatency,
+            lowLatencyGranted = trackLowLatencyGranted,
+        )
+    }
+
+    // ------------------------------------------------------------------ visualizer helpers (thread-safe reads)
+    fun copySpectrum(dest: FloatArray) = engine.copySpectrum(dest)
+    fun copySources(dest: Array<LayerVis>): Int = engine.copySources(dest)
+    val spectrumSeq: Long get() = engine.spectrumSeq
+
+    // ------------------------------------------------------------------ service callbacks
+    fun onServiceCreated() {
+        serviceRunning = true
+    }
+
+    fun onServiceDestroyed() {
+        serviceRunning = false
+        if (playing) {
+            playing = false
+            stopPlaybackThread()
+            abandonAudioFocus()
+        }
+    }
+
+    /** Service calls this after startForeground() with mediaProjection type. */
+    fun onCaptureServiceReady(resultCode: Int, data: Intent) = beginCaptureInternal(resultCode, data)
+
+    // ------------------------------------------------------------------ audio focus
+    private fun requestAudioFocus() {
+        try {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(attrs)
+                .setAcceptsDelayedFocusGain(false)
+                .setOnAudioFocusChangeListener { change ->
+                    if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                        post {
+                            if (playing) {
+                                playing = false
+                                stopPlaybackThread()
+                                message = "Lecture mise en pause (focus audio perdu)"
+                                tick()
+                            }
+                        }
+                    }
+                }
+                .build()
+            audioFocusRequest = req
+            audioManager.requestAudioFocus(req)
+        } catch (t: Throwable) {
+            Log.w(TAG, "audio focus request failed", t)
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        try { audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) } } catch (_: Throwable) {}
+        audioFocusRequest = null
+    }
+
+    // ------------------------------------------------------------------ playback thread lifecycle
+    private fun startPlaybackThread() {
+        if (playback?.isAlive == true) return
+        val t = PlaybackThread()
+        playback = t
+        t.start()
+    }
+
+    private fun stopPlaybackThread() {
+        val t = playback
+        playback = null
+        if (t != null) {
+            t.running = false
+            t.interrupt()
+            try { t.join(1200) } catch (_: InterruptedException) {}
+        }
+    }
+
+    /**
+     * Audio thread: pulls from the active source, analyzes pre-DSP input for
+     * SMART, renders through [EngineCore] and writes to [AudioTrack].
+     */
+    private inner class PlaybackThread : Thread("sonic-playback") {
+        @Volatile var running = true
+        private var source: SignalSource? = null
+        private var handle: TrackHandle? = null
+
+        override fun run() {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+            val inL = FloatArray(BLOCK_FRAMES)
+            val inR = FloatArray(BLOCK_FRAMES)
+            val outL = FloatArray(BLOCK_FRAMES)
+            val outR = FloatArray(BLOCK_FRAMES)
+            val pcm = ShortArray(BLOCK_FRAMES * 2)
+
+            val first = createTrack()
+            if (first == null) {
+                post {
+                    playing = false
+                    message = "Impossible d'ouvrir la sortie audio."
+                    tick()
+                }
+                return
+            }
+            var t: TrackHandle = first
+            handle = first
+            try { t.track.play() } catch (e: Throwable) {
+                Log.e(TAG, "AudioTrack.play failed", e)
+            }
+
+            while (running) {
+                pendingSource?.let { source = it; pendingSource = null }
+
+                // 1. Input ------------------------------------------------------
+                if (sourceKindVolatile == SourceKind.EXTERNAL_CAPTURE) {
+                    val cap = capture
+                    if (cap != null && cap.isActive) {
+                        cap.read(inL, inR, BLOCK_FRAMES)
+                    } else {
+                        java.util.Arrays.fill(inL, 0f); java.util.Arrays.fill(inR, 0f)
+                    }
+                } else {
+                    val s = source
+                    if (s != null) {
+                        try { s.read(inL, inR, BLOCK_FRAMES) } catch (e: Throwable) {
+                            java.util.Arrays.fill(inL, 0f); java.util.Arrays.fill(inR, 0f)
+                        }
+                    } else {
+                        java.util.Arrays.fill(inL, 0f); java.util.Arrays.fill(inR, 0f)
+                    }
+                }
+
+                // 2. SMART analysis of the pre-DSP signal -----------------------
+                if (automation == "SMART") {
+                    try { smart.analyze(inL, inR, BLOCK_FRAMES) } catch (_: Throwable) {}
+                }
+
+                // 3. DSP ---------------------------------------------------------
+                engine.render(inL, inR, outL, outR, BLOCK_FRAMES)
+
+                // 4. Output ------------------------------------------------------
+                try {
+                    val written = t.write(outL, outR, BLOCK_FRAMES, pcm)
+                    if (written < 0 && running) {
+                        // Track error (e.g. device removed): rebuild once.
+                        Log.w(TAG, "AudioTrack.write error $written, rebuilding track")
+                        t.releaseQuietly()
+                        val nt = createTrack()
+                        if (nt != null) {
+                            t = nt; handle = nt
+                            try { nt.track.play() } catch (_: Throwable) {}
+                        } else {
+                            Thread.sleep(50)
+                        }
+                    }
+                } catch (e: Throwable) {
+                    if (running) Log.w(TAG, "AudioTrack.write threw", e)
+                }
+            }
+            t.releaseQuietly()
+            handle = null
+        }
+
+        private fun createTrack(): TrackHandle? {
+            val sampleRate = SAMPLE_RATE
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
+                .build()
+            // Try PCM float first, fall back to PCM 16 bits.
+            for (encoding in intArrayOf(AudioFormat.ENCODING_PCM_FLOAT, AudioFormat.ENCODING_PCM_16BIT)) {
+                try {
+                    val minBytes = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_STEREO, encoding)
+                    if (minBytes <= 0) continue
+                    val bps = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
+                    val framesTarget = max(minBytes / (2 * bps), BLOCK_FRAMES * 2)
+                    val bufferBytes = framesTarget * 2 * bps
+                    val builder = AudioTrack.Builder()
+                        .setAudioAttributes(attrs)
+                        .setAudioFormat(
+                            AudioFormat.Builder()
+                                .setEncoding(encoding)
+                                .setSampleRate(sampleRate)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                                .build()
+                        )
+                        .setBufferSizeInBytes(bufferBytes)
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                    if (preferLowLatency) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                    val tr = builder.build()
+                    if (tr.state != AudioTrack.STATE_INITIALIZED) {
+                        tr.release()
+                        continue
+                    }
+                    trackFormatLabel = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) "PCM flottant 32 bits" else "PCM 16 bits"
+                    trackBufferFrames = framesTarget
+                    // Estimated output latency: AudioTrack buffer duration (not an end-to-end measurement).
+                    trackLatencyMs = framesTarget.toFloat() / sampleRate * 1000f
+                    trackLowLatencyGranted = try {
+                        if (preferLowLatency && android.os.Build.VERSION.SDK_INT >= 29) tr.performanceMode == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY else false
+                    } catch (_: Throwable) { false }
+                    return TrackHandle(tr, encoding)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "createTrack failed for encoding $encoding", t)
+                }
+            }
+            return null
+        }
+    }
+
+    /** Wraps an [AudioTrack] and converts float stereo blocks to its encoding. */
+    private class TrackHandle(val track: AudioTrack, val encoding: Int) {
+        fun write(outL: FloatArray, outR: FloatArray, frames: Int, pcm: ShortArray): Int {
+            return if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                track.write(outL, 0, frames, AudioTrack.WRITE_BLOCKING)
+            } else {
+                for (i in 0 until frames) {
+                    val l = (outL[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+                    val r = (outR[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+                    pcm[i * 2] = l
+                    pcm[i * 2 + 1] = r
+                }
+                track.write(pcm, 0, frames * 2, AudioTrack.WRITE_BLOCKING)
+            }
+        }
+
+        fun releaseQuietly() {
+            try { track.pause(); track.flush(); track.release() } catch (_: Throwable) {}
+        }
+    }
+
+    fun shutdown() {
+        try {
+            mainHandler.post { stopCaptureInternal() }
+            post { playing = false; stopPlaybackThread(); abandonAudioFocus() }
+            deviceMonitor.stop()
+        } catch (_: Throwable) {}
+    }
+}
+
+/** Requests an immediate refresh of every Sonic Sphere widget (debounced by the provider). */
+object SonicWidgetRefresh {
+    fun request(context: Context) {
+        try {
+            val intent = Intent("com.sonicsphere.action.REFRESH_WIDGETS").setPackage(context.packageName)
+            context.sendBroadcast(intent)
+        } catch (_: Throwable) {}
+    }
+}

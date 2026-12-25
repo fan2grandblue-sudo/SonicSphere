@@ -1,0 +1,849 @@
+package com.sonicsphere.core.engine
+
+import com.sonicsphere.core.dsp.AdaptiveDynamics
+import com.sonicsphere.core.dsp.BassEnhancer
+import com.sonicsphere.core.dsp.Biquad
+import com.sonicsphere.core.dsp.Compressor
+import com.sonicsphere.core.dsp.CrossfeedUnit
+import com.sonicsphere.core.dsp.DspMath
+import com.sonicsphere.core.dsp.EqBank
+import com.sonicsphere.core.dsp.Fft
+import com.sonicsphere.core.dsp.FilterType
+import com.sonicsphere.core.dsp.HaasUnit
+import com.sonicsphere.core.dsp.Limiter
+import com.sonicsphere.core.dsp.LoudnessBalance
+import com.sonicsphere.core.dsp.ReverbUnit
+import com.sonicsphere.core.dsp.Widener
+import com.sonicsphere.core.spatial.AmbisonicsUnit
+import com.sonicsphere.core.spatial.ImmersiveUnit
+import com.sonicsphere.core.spatial.OrbitTrajectory
+import com.sonicsphere.core.spatial.SpatialPose
+import com.sonicsphere.core.spatial.SpatialUnit
+import java.util.Arrays
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/** Visual description of one active spatial producer, read by the visualizer. */
+class LayerVis {
+    @Volatile var type: EffectType = EffectType.SPATIAL_3D
+    @Volatile var mix: Float = 0f
+    @Volatile var azimuthRad: Float = 0f
+    @Volatile var elevation: Float = 0f
+    @Volatile var distance: Float = 0f
+}
+
+/** Live telemetry written by the audio thread, read by the UI and the diagnostics screen. */
+class EngineTelemetry {
+    @Volatile var inPeak: Float = 0f
+    @Volatile var outPeak: Float = 0f
+    @Volatile var outRms: Float = 0f
+    @Volatile var limiterGrDb: Float = 0f
+    @Volatile var compressorGrDb: Float = 0f
+    @Volatile var correlation: Float = 1f
+    @Volatile var lastBlockNanos: Long = 0
+    @Volatile var avgBlockNanos: Float = 0f
+    @Volatile var blocks: Long = 0
+    @Volatile var timeSec: Float = 0f
+    @Volatile var bypassBlend: Float = 0f
+    @Volatile var clippingInput: Boolean = false
+}
+
+// ---------------------------------------------------------------------------
+// Compiled plan: immutable, built on the control thread from EngineParams.
+// ---------------------------------------------------------------------------
+
+internal data class SpatialPlan(
+    val slot: Int,
+    val type: EffectType,
+    val mix: Float,
+    val gain: Float,
+    val moving: Boolean,
+    val speedHz: Float,
+    val radius: Float,
+    val depth: Float,
+    val elevationAmount: Float,
+    val baseDistance: Float,
+    val focus: Float,
+    val stereoKeep: Float,
+    val hrtf: Float,
+    val phaseRad: Float,
+    val wobble: Float,
+    val rhythm: Float,
+)
+
+internal data class ImmersivePlan(val mix: Float, val gain: Float, val width: Float, val air: Float, val reflections: Float)
+internal data class AmbisonicsPlan(val mix: Float, val gain: Float, val rotationSpeed: Float, val speakerAngle: Float, val binaural: Boolean)
+internal data class ReverbPlan(val mix: Float, val gain: Float, val room: Float, val damping: Float, val width: Float, val preDelayMs: Float)
+internal data class HaasPlan(val send: Float, val delayMs: Float)
+internal data class WidenerPlan(val mix: Float, val gain: Float, val width: Float, val bassMonoHz: Float, val protectMono: Boolean)
+internal data class CrossfeedPlan(val mix: Float, val gain: Float, val level: Float)
+internal data class CompPlan(val mix: Float, val gain: Float, val threshold: Float, val ratio: Float, val attack: Float, val release: Float, val knee: Float, val makeup: Float)
+internal data class NightPlan(val mix: Float, val gain: Float, val amount: Float)
+internal data class LoudPlan(val mix: Float, val gain: Float, val target: Float, val maxBoost: Float)
+internal data class AdaptPlan(val amount: Float, val maxBoost: Float)
+
+internal class CompiledPlan(
+    val bypass: Boolean,
+    val masterGain: Float,
+    val limiterCeiling: Float,
+    val limiterReleaseMs: Float,
+    val eqActive: Boolean,
+    val eqGains: FloatArray,
+    val bassActive: Boolean,
+    val bassBoostDb: Float,
+    val bassHarmonics: Float,
+    val toneActive: Boolean,
+    val toneGains: FloatArray,
+    val spatial: List<SpatialPlan>,
+    val immersive: ImmersivePlan?,
+    val ambisonics: AmbisonicsPlan?,
+    val reverb: ReverbPlan?,
+    val haas: HaasPlan?,
+    val widener: WidenerPlan?,
+    val crossfeed: CrossfeedPlan?,
+    val compressor: CompPlan?,
+    val night: NightPlan?,
+    val loudness: LoudPlan?,
+    val adaptive: AdaptPlan?,
+    val activeTypes: List<EffectType>,
+) {
+    companion object {
+        fun silent(): CompiledPlan = CompiledPlan(
+            bypass = false, masterGain = 1f, limiterCeiling = 0.97f, limiterReleaseMs = 140f,
+            eqActive = false, eqGains = FloatArray(10), bassActive = false, bassBoostDb = 0f, bassHarmonics = 0f,
+            toneActive = false, toneGains = FloatArray(8), spatial = emptyList(), immersive = null, ambisonics = null,
+            reverb = null, haas = null, widener = null, crossfeed = null, compressor = null, night = null,
+            loudness = null, adaptive = null, activeTypes = emptyList(),
+        )
+    }
+}
+
+/**
+ * Real-time DSP graph and renderer.
+ *
+ * Threading contract:
+ *  - [setParams] is called from the control thread only. It compiles an
+ *    immutable [CompiledPlan] (allocation allowed there).
+ *  - [render] is called from the audio thread only. It never allocates, never
+ *    locks, never performs I/O. Control changes are picked up at block
+ *    boundaries and applied through smoothed parameters.
+ */
+class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
+
+    companion object {
+        const val MAX_SPATIAL = 4
+        const val SPECTRUM_BANDS = 48
+        const val FFT_SIZE = 1024
+        const val SUB_BLOCK = 64
+        const val MAX_VIS = 6
+    }
+
+    val telemetry = EngineTelemetry()
+
+    // --- Processing units (all preallocated) ---
+    private val eq = EqBank(sampleRate)
+    private val bass = BassEnhancer(sampleRate)
+    private val toneFreqs = floatArrayOf(180f, 250f, 2000f, 2800f, 3500f, 4000f, 6500f, 8500f)
+    private val toneTypes = arrayOf(
+        FilterType.LOWSHELF, FilterType.PEAK, FilterType.PEAK, FilterType.PEAK,
+        FilterType.PEAK, FilterType.PEAK, FilterType.PEAK, FilterType.HIGHSHELF,
+    )
+    private val toneQ = floatArrayOf(0.7071f, 0.9f, 1f, 1.1f, 1f, 1f, 1.2f, 0.7071f)
+    private val toneL = Array(8) { Biquad() }
+    private val toneR = Array(8) { Biquad() }
+    private val toneOn = BooleanArray(8)
+    private var toneAny = false
+
+    private val spatialUnits = Array(MAX_SPATIAL) { SpatialUnit(sampleRate) }
+    private val immersive = ImmersiveUnit(sampleRate)
+    private val ambisonics = AmbisonicsUnit(sampleRate)
+    private val reverb = ReverbUnit(sampleRate)
+    private val haas = HaasUnit(sampleRate)
+    private val widener = Widener(sampleRate)
+    private val crossfeed = CrossfeedUnit(sampleRate)
+    private val compressor = Compressor()
+    private val nightComp = Compressor()
+    private val loudness = LoudnessBalance()
+    private val adaptive = AdaptiveDynamics()
+    private val limiter = Limiter(64, maxFrames)
+
+    // --- Scratch buffers (maxFrames, no allocation in render) ---
+    private val dryL = FloatArray(maxFrames)
+    private val dryR = FloatArray(maxFrames)
+    private val workL = FloatArray(maxFrames)
+    private val workR = FloatArray(maxFrames)
+    private val spInL = FloatArray(maxFrames)
+    private val spInR = FloatArray(maxFrames)
+    private val accL = FloatArray(maxFrames)
+    private val accR = FloatArray(maxFrames)
+    private val unitL = FloatArray(maxFrames)
+    private val unitR = FloatArray(maxFrames)
+    private val wetL = FloatArray(maxFrames)
+    private val wetR = FloatArray(maxFrames)
+    private val tmpL = FloatArray(maxFrames)
+    private val tmpR = FloatArray(maxFrames)
+
+    // --- Spectrum analysis ---
+    private val fft = Fft(FFT_SIZE)
+    private val fftWindow = Fft.hann(FFT_SIZE)
+    private val fftIn = FloatArray(FFT_SIZE)
+    private val fftRe = FloatArray(FFT_SIZE)
+    private val fftIm = FloatArray(FFT_SIZE)
+    private val fftPower = FloatArray(FFT_SIZE / 2 + 1)
+    private val spectRing = FloatArray(FFT_SIZE)
+    private var spectPos = 0
+    private val spectrumA = FloatArray(SPECTRUM_BANDS)
+    private val spectrumB = FloatArray(SPECTRUM_BANDS)
+    @Volatile private var spectrumPublished = 0
+    @Volatile var spectrumSeq: Long = 0
+        private set
+    private val spectBandLo = IntArray(SPECTRUM_BANDS)
+    private val spectBandHi = IntArray(SPECTRUM_BANDS)
+
+    // --- Visual sources ---
+    private val vis = Array(MAX_VIS) { LayerVis() }
+    @Volatile private var visCount = 0
+
+    // --- Control state ---
+    @Volatile private var pendingPlan: CompiledPlan? = null
+    private var plan: CompiledPlan = CompiledPlan.silent()
+    @Volatile var beatPulse: Float = 0f
+    private var smoothMasterGain = 1f
+    private var masterGainCoeff = 0.002f
+    private var bypassBlend = 0f
+    private var bypassCoeff = 0.02f
+    private var timeSec = 0f
+    private var blockCounter = 0L
+    private var avgBlockNanos = 0f
+    private var lastSpectTime = -1L
+
+    init {
+        masterGainCoeff = DspMath.smoothingCoeff(sampleRate, 30f)
+        bypassCoeff = DspMath.smoothingCoeff(sampleRate, 4f)
+        val nyq = sampleRate * 0.5f
+        val fLo = 30f
+        val fHi = min(18000f, nyq * 0.95f)
+        for (k in 0 until SPECTRUM_BANDS) {
+            val lo = fLo * (fHi / fLo).pow(k.toFloat() / SPECTRUM_BANDS)
+            val hi = fLo * (fHi / fLo).pow((k + 1).toFloat() / SPECTRUM_BANDS)
+            var bLo = (lo / sampleRate * FFT_SIZE).toInt()
+            var bHi = (hi / sampleRate * FFT_SIZE).toInt()
+            if (bHi <= bLo) bHi = bLo + 1
+            spectBandLo[k] = bLo.coerceIn(1, FFT_SIZE / 2)
+            spectBandHi[k] = bHi.coerceIn(1, FFT_SIZE / 2)
+        }
+    }
+
+    /** Compiles [params] on the calling (control) thread and queues it for the next block. */
+    fun setParams(params: EngineParams) {
+        pendingPlan = compile(params)
+    }
+
+    /** Resets every DSP unit (call when the stream restarts or the device changes). */
+    fun reset() {
+        Arrays.fill(dryL, 0f); Arrays.fill(dryR, 0f)
+        Arrays.fill(workL, 0f); Arrays.fill(workR, 0f)
+        eq.reset()
+        for (i in 0 until 8) { toneL[i].reset(); toneR[i].reset() }
+        bass.reset()
+        for (u in spatialUnits) u.reset()
+        immersive.reset(); ambisonics.reset()
+        reverb.reset(); haas.reset(); widener.reset(); crossfeed.reset()
+        compressor.reset(); nightComp.reset(); loudness.reset(); adaptive.reset(); limiter.reset()
+        Arrays.fill(spectRing, 0f)
+        spectPos = 0
+        bypassBlend = if (plan.bypass) 1f else 0f
+        timeSec = 0f
+    }
+
+    /** Copies the latest normalized spectrum (0..1 per band). */
+    fun copySpectrum(dest: FloatArray) {
+        val src = if (spectrumPublished == 0) spectrumA else spectrumB
+        val n = min(dest.size, SPECTRUM_BANDS)
+        System.arraycopy(src, 0, dest, 0, n)
+    }
+
+    /** Copies the current spatial sources into [dest]. Returns the number of valid entries. */
+    fun copySources(dest: Array<LayerVis>): Int {
+        val count = visCount
+        val n = min(min(count, dest.size), MAX_VIS)
+        for (i in 0 until n) {
+            val s = vis[i]; val d = dest[i]
+            d.type = s.type; d.mix = s.mix; d.azimuthRad = s.azimuthRad; d.elevation = s.elevation; d.distance = s.distance
+        }
+        return n
+    }
+
+    // -----------------------------------------------------------------------
+    // Plan compilation (control thread)
+    // -----------------------------------------------------------------------
+
+    private fun compile(p: EngineParams): CompiledPlan {
+        val masterIntensity = DspMath.clamp(p.masterIntensity, 0f, 1.5f)
+        val active = ArrayList<LayerConfig>(p.layers.size)
+        for (layer in p.layers) {
+            if (!layer.enabled) continue
+            val m = DspMath.clamp(layer.mix * masterIntensity, 0f, 1f)
+            if (m <= 0.001f) continue
+            val sanitized = EffectSpecs.sanitize(layer.type, layer.params)
+            active += layer.copy(mix = m, params = sanitized)
+        }
+        var gainSum = p.masterGainDb
+        for (l in active) gainSum += l.gainDb
+        val masterGain = DspMath.dbToGain(DspMath.clamp(gainSum, -24f, 12f))
+
+        val eqGains = FloatArray(10)
+        val eqOn = BooleanArray(10)
+        val toneGains = FloatArray(8)
+        var bassOn = false; var bassMix = 0f; var bassBoost = 0f; var bassHarm = 0f
+
+        val spatial = ArrayList<SpatialPlan>(MAX_SPATIAL)
+        var immersivePlan: ImmersivePlan? = null
+        var ambisonicsPlan: AmbisonicsPlan? = null
+        var reverbPlan: ReverbPlan? = null
+        var haasPlan: HaasPlan? = null
+        var widenerPlan: WidenerPlan? = null
+        var crossfeedPlan: CrossfeedPlan? = null
+        var compPlan: CompPlan? = null
+        var nightPlan: NightPlan? = null
+        var loudPlan: LoudPlan? = null
+        var adaptPlan: AdaptPlan? = null
+        var limiterCeiling = DspMath.clamp(p.limiterCeiling, 0.5f, 0.98f)
+        var limiterRelease = DspMath.clamp(p.limiterReleaseMs, 30f, 400f)
+        val types = LinkedHashSet<EffectType>()
+
+        for (l in active) {
+            val m = l.mix
+            val g = DspMath.dbToGain(DspMath.clamp(l.gainDb, -24f, 12f))
+            val pr = l.params
+            types += l.type
+            when (l.type) {
+                EffectType.SPATIAL_3D -> if (spatial.size < MAX_SPATIAL) {
+                    spatial += SpatialPlan(
+                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = false,
+                        speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
+                        baseDistance = l.param("depth", 0.25f), focus = l.param("focus", 0f),
+                        stereoKeep = l.param("width", 0.6f), hrtf = l.param("hrtf", 0.45f),
+                        phaseRad = 0f, wobble = 0f, rhythm = 0f,
+                    )
+                }
+                EffectType.BINAURAL -> if (spatial.size < MAX_SPATIAL) {
+                    spatial += SpatialPlan(
+                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = false,
+                        speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
+                        baseDistance = l.param("distance", 0.3f), focus = l.param("focus", 0f),
+                        stereoKeep = l.param("width", 0.7f) * 0.35f, hrtf = l.param("hrtf", 1f),
+                        phaseRad = 0f, wobble = 0f, rhythm = 0f,
+                    )
+                }
+                EffectType.ORBIT_4D, EffectType.ORBIT_8D, EffectType.LAYER_16D -> if (spatial.size < MAX_SPATIAL) {
+                    spatial += SpatialPlan(
+                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = true,
+                        speedHz = l.param("speed", 0.15f), radius = l.param("radius", 0.8f),
+                        depth = l.param("depth", 0.35f), elevationAmount = l.param("elevation", 0.25f),
+                        baseDistance = l.param("distance", 0.35f), focus = 0f,
+                        stereoKeep = l.param("stereoKeep", 0.25f), hrtf = l.param("hrtf", 0.65f),
+                        phaseRad = l.param("phase", 0f) * DspMath.TWO_PI, wobble = l.param("wobble", 0.15f),
+                        rhythm = l.param("rhythm", 0f),
+                    )
+                }
+                EffectType.IMMERSIVE -> {
+                    val cand = ImmersivePlan(m, g, l.param("width", 0.75f), l.param("air", 0.6f), l.param("reflections", 0.6f))
+                    if (immersivePlan == null || m > immersivePlan.mix) immersivePlan = cand
+                }
+                EffectType.AMBISONICS -> {
+                    val cand = AmbisonicsPlan(
+                        m, g, l.param("rotationSpeed", 0.05f), l.param("speakerAngle", 1.1f), l.param("binaural", 1f) >= 0.5f,
+                    )
+                    if (ambisonicsPlan == null || m > ambisonicsPlan.mix) ambisonicsPlan = cand
+                }
+                EffectType.CUSTOM_EQ -> for (i in 0 until 10) {
+                    val band = l.param("band$i", 0f) * m
+                    if (abs(band) > 0.01f) { eqGains[i] += band; eqOn[i] = true }
+                }
+                EffectType.BASS_ENHANCE -> if (!bassOn || m > bassMix) {
+                    bassOn = true; bassMix = m; bassBoost = l.param("boost", 5f) * m; bassHarm = l.param("harmonics", 0.35f)
+                }
+                EffectType.TREBLE_DETAIL -> {
+                    toneGains[4] += l.param("presence", 2f) * m
+                    toneGains[7] += l.param("air", 3.5f) * m
+                }
+                EffectType.VOCAL_CLARITY -> {
+                    toneGains[3] += l.param("presence", 3.5f) * m
+                    toneGains[1] += l.param("warmth", 1f) * 0.8f * m
+                    toneGains[6] += -4.5f * l.param("deharsh", 0.6f) * m
+                }
+                EffectType.DIALOGUE -> {
+                    val intel = l.param("intelligibility", 0.7f)
+                    val warmth = l.param("warmth", 0.3f)
+                    toneGains[2] += 4f * intel * m
+                    toneGains[5] += 3f * intel * m
+                    toneGains[0] += -3f * intel * m
+                    toneGains[7] += 2f * intel * m
+                    toneGains[1] += 3f * warmth * m
+                    toneGains[6] += -0.5f * intel * m
+                }
+                EffectType.REVERB -> {
+                    val cand = ReverbPlan(
+                        m, g, l.param("room", 0.72f), l.param("damping", 0.35f),
+                        l.param("width", 1f), l.param("preDelay", 18f),
+                    )
+                    if (reverbPlan == null || m > reverbPlan.mix) reverbPlan = cand
+                }
+                EffectType.HAAS_SPACE -> {
+                    val send = m * l.param("mix", 0.25f)
+                    if (haasPlan == null || send > haasPlan.send) haasPlan = HaasPlan(send, l.param("delay", 14f))
+                }
+                EffectType.STEREO_WIDENING -> {
+                    val cand = WidenerPlan(
+                        m, g, l.param("width", 1.5f), l.param("bassMono", 140f), l.param("protectMono", 1f) >= 0.5f,
+                    )
+                    if (widenerPlan == null || m > widenerPlan.mix) widenerPlan = cand
+                }
+                EffectType.CROSSFEED -> {
+                    val cand = CrossfeedPlan(m, g, l.param("level", 0.45f))
+                    if (crossfeedPlan == null || m > crossfeedPlan.mix) crossfeedPlan = cand
+                }
+                EffectType.COMPRESSOR -> {
+                    val cand = CompPlan(
+                        m, g, l.param("threshold", -20f), l.param("ratio", 4f), l.param("attack", 12f),
+                        l.param("release", 180f), l.param("knee", 6f), l.param("makeup", 3f),
+                    )
+                    if (compPlan == null || m > compPlan.mix) compPlan = cand
+                }
+                EffectType.NIGHT_MODE -> {
+                    val cand = NightPlan(m, g, l.param("amount", 0.7f))
+                    if (nightPlan == null || m > nightPlan.mix) nightPlan = cand
+                }
+                EffectType.LOUDNESS_BALANCE -> {
+                    val cand = LoudPlan(m, g, l.param("target", -19f), l.param("maxBoost", 6f))
+                    if (loudPlan == null || m > loudPlan.mix) loudPlan = cand
+                }
+                EffectType.ADAPTIVE -> {
+                    val cand = AdaptPlan(m * l.param("amount", 0.6f), l.param("maxBoost", 5f))
+                    if (adaptPlan == null || cand.amount > adaptPlan.amount) adaptPlan = cand
+                }
+                EffectType.LIMITER -> {
+                    val ceil = DspMath.lerp(0.97f, l.param("ceiling", 0.89f), m)
+                    if (ceil < limiterCeiling) limiterCeiling = ceil
+                    limiterRelease = l.param("release", limiterRelease)
+                }
+            }
+        }
+        var eqActive = false
+        for (i in 0 until 10) if (eqOn[i]) eqActive = true
+        var toneActive = false
+        for (i in 0 until 8) {
+            toneGains[i] = DspMath.clamp(toneGains[i], -12f, 12f)
+            if (abs(toneGains[i]) >= 0.05f) toneActive = true
+        }
+        return CompiledPlan(
+            bypass = p.bypass,
+            masterGain = masterGain,
+            limiterCeiling = limiterCeiling.coerceIn(0.5f, 0.98f),
+            limiterReleaseMs = limiterRelease.coerceIn(30f, 400f),
+            eqActive = eqActive, eqGains = eqGains,
+            bassActive = bassOn, bassBoostDb = DspMath.clamp(bassBoost, 0f, 9f), bassHarmonics = bassHarm,
+            toneActive = toneActive, toneGains = toneGains,
+            spatial = spatial, immersive = immersivePlan, ambisonics = ambisonicsPlan,
+            reverb = reverbPlan, haas = haasPlan, widener = widenerPlan, crossfeed = crossfeedPlan,
+            compressor = compPlan, night = nightPlan, loudness = loudPlan, adaptive = adaptPlan,
+            activeTypes = types.toList(),
+        )
+    }
+
+    private val zeroEq = FloatArray(10)
+
+    /** Applies a compiled plan to the processing units (audio thread, block boundary). */
+    private fun applyPlan(pl: CompiledPlan) {
+        if (pl.eqActive) eq.setBands(pl.eqGains) else eq.setBands(zeroEq)
+        // Reverb / haas / widener / crossfeed parameters are pushed right before use.
+        limiter.ceiling = pl.limiterCeiling
+        limiter.releaseMs = pl.limiterReleaseMs
+        // Tone stack
+        toneAny = pl.toneActive
+        for (i in 0 until 8) {
+            val g = pl.toneGains[i]
+            if (abs(g) < 0.05f) {
+                if (toneOn[i]) {
+                    toneOn[i] = false
+                    toneL[i].setIdentity(); toneR[i].setIdentity()
+                }
+            } else {
+                val f = min(toneFreqs[i], sampleRate * 0.45f)
+                toneL[i].set(toneTypes[i], sampleRate, f, toneQ[i], g)
+                toneR[i].set(toneTypes[i], sampleRate, f, toneQ[i], g)
+                toneOn[i] = true
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Rendering (audio thread)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Renders [frames] samples. Input buffers are read, output buffers are
+     * written; they may be the same arrays. [frames] must be <= [maxFrames].
+     */
+    fun render(inL: FloatArray, inR: FloatArray, outL: FloatArray, outR: FloatArray, frames: Int) {
+        val n = min(frames, maxFrames)
+        val t0 = System.nanoTime()
+
+        val pending = pendingPlan
+        if (pending != null) {
+            pendingPlan = null
+            plan = pending
+            applyPlan(pending)
+        }
+        val pl = plan
+
+        if (masterGainCoeff <= 0f) { masterGainCoeff = 0.002f; bypassCoeff = 0.02f }
+
+        // Sanitize input (NaN / Inf never reach the graph).
+        for (i in 0 until n) {
+            var l = inL[i]; var r = inR[i]
+            if (!DspMath.isFinite(l)) l = 0f
+            if (!DspMath.isFinite(r)) r = 0f
+            dryL[i] = l; dryR[i] = r
+        }
+
+        // True bypass: once the short crossfade is complete, skip the whole graph.
+        if (pl.bypass && bypassBlend > 0.995f) {
+            for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
+            publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)
+            finishBlock(n, t0)
+            return
+        }
+
+        // 1. Tonal stage ------------------------------------------------------
+        System.arraycopy(dryL, 0, workL, 0, n)
+        System.arraycopy(dryR, 0, workR, 0, n)
+        if (pl.bassActive) {
+            bass.boostDb = pl.bassBoostDb
+            bass.harmonics = pl.bassHarmonics
+            bass.process(workL, workR, n)
+        }
+        if (pl.eqActive) eq.process(workL, workR, n)
+        if (toneAny) {
+            for (i in 0 until 8) {
+                if (!toneOn[i]) continue
+                val bl = toneL[i]; val br = toneR[i]
+                for (k in 0 until n) {
+                    workL[k] = bl.process(workL[k])
+                    workR[k] = br.process(workR[k])
+                }
+            }
+        }
+
+        // 2. Spatial stage (parallel blend) -----------------------------------
+        val hasImmersive = pl.immersive != null
+        val hasAmbisonics = pl.ambisonics != null
+        if (pl.spatial.isNotEmpty() || hasImmersive || hasAmbisonics) {
+            System.arraycopy(workL, 0, spInL, 0, n)
+            System.arraycopy(workR, 0, spInR, 0, n)
+            Arrays.fill(accL, 0, n, 0f)
+            Arrays.fill(accR, 0, n, 0f)
+            var sumMix = 0f
+            var visIdx = 0
+
+            for (sp in pl.spatial) {
+                sumMix += sp.mix
+                val unit = spatialUnits[sp.slot]
+                var off = 0
+                while (off < n) {
+                    val bn = min(SUB_BLOCK, n - off)
+                    val pose = poseAt(sp, timeSec + off.toFloat() / sampleRate)
+                    unit.process(spInL, spInR, unitL, unitR, off, bn, pose.azimuthRad, pose.elevation, pose.distance, sp.stereoKeep, sp.hrtf)
+                    off += bn
+                }
+                val g = sp.mix * sp.gain
+                for (i in 0 until n) {
+                    accL[i] += unitL[i] * g
+                    accR[i] += unitR[i] * g
+                }
+                if (visIdx < MAX_VIS) {
+                    val v = vis[visIdx++]
+                    val pose = poseAt(sp, timeSec + n.toFloat() / sampleRate)
+                    v.type = sp.type; v.mix = sp.mix; v.azimuthRad = pose.azimuthRad; v.elevation = pose.elevation; v.distance = pose.distance
+                }
+            }
+
+            pl.immersive?.let { im ->
+                sumMix += im.mix
+                System.arraycopy(spInL, 0, unitL, 0, n)
+                System.arraycopy(spInR, 0, unitR, 0, n)
+                immersive.width = im.width
+                immersive.air = im.air
+                immersive.reflections = im.reflections
+                immersive.process(unitL, unitR, n)
+                val g = im.mix * im.gain
+                for (i in 0 until n) {
+                    accL[i] += unitL[i] * g
+                    accR[i] += unitR[i] * g
+                }
+                if (visIdx < MAX_VIS) {
+                    val v = vis[visIdx++]
+                    v.type = EffectType.IMMERSIVE; v.mix = im.mix; v.azimuthRad = 0f; v.elevation = 0.2f; v.distance = 0.15f
+                }
+            }
+
+            pl.ambisonics?.let { am ->
+                sumMix += am.mix
+                var off = 0
+                while (off < n) {
+                    val bn = min(SUB_BLOCK, n - off)
+                    val rot = DspMath.TWO_PI * am.rotationSpeed * (timeSec + off.toFloat() / sampleRate)
+                    ambisonics.process(spInL, spInR, unitL, unitR, off, bn, rot, am.speakerAngle, am.binaural)
+                    off += bn
+                }
+                val g = am.mix * am.gain
+                for (i in 0 until n) {
+                    accL[i] += unitL[i] * g
+                    accR[i] += unitR[i] * g
+                }
+                if (visIdx < MAX_VIS) {
+                    val v = vis[visIdx++]
+                    v.type = EffectType.AMBISONICS; v.mix = am.mix
+                    v.azimuthRad = DspMath.TWO_PI * am.rotationSpeed * (timeSec + n.toFloat() / sampleRate)
+                    v.elevation = 0f; v.distance = 0.25f
+                }
+            }
+            visCount = visIdx
+
+            val dryRemain = max(0f, 1f - sumMix)
+            for (i in 0 until n) {
+                var l = spInL[i] * dryRemain + accL[i]
+                var r = spInR[i] * dryRemain + accR[i]
+                if (!DspMath.isFinite(l)) l = 0f
+                if (!DspMath.isFinite(r)) r = 0f
+                workL[i] = l; workR[i] = r
+            }
+        } else if (visCount != 0) {
+            visCount = 0
+        }
+
+        // 3. Space stage ------------------------------------------------------
+        pl.reverb?.let { rv ->
+            reverb.roomSize = rv.room
+            reverb.damping = rv.damping
+            reverb.width = rv.width
+            reverb.preDelayMs = rv.preDelayMs
+            reverb.processWet(workL, workR, wetL, wetR, n)
+            val g = rv.mix * rv.gain
+            for (i in 0 until n) {
+                workL[i] += wetL[i] * g
+                workR[i] += wetR[i] * g
+            }
+        }
+        pl.haas?.let { h ->
+            haas.delayMs = h.delayMs
+            haas.mix = h.send
+            haas.process(workL, workR, n)
+        }
+
+        // 4. Stereo stage -----------------------------------------------------
+        pl.widener?.let { w ->
+            System.arraycopy(workL, 0, tmpL, 0, n)
+            System.arraycopy(workR, 0, tmpR, 0, n)
+            widener.width = w.width
+            widener.bassMonoHz = w.bassMonoHz
+            widener.protectMono = w.protectMono
+            widener.process(workL, workR, n, sampleRate)
+            blendWet(workL, workR, tmpL, tmpR, n, w.mix, w.gain)
+        }
+        pl.crossfeed?.let { c ->
+            System.arraycopy(workL, 0, tmpL, 0, n)
+            System.arraycopy(workR, 0, tmpR, 0, n)
+            crossfeed.level = c.level
+            crossfeed.process(workL, workR, n)
+            blendWet(workL, workR, tmpL, tmpR, n, c.mix, c.gain)
+        }
+
+        // 5. Dynamics stage ---------------------------------------------------
+        var compGr = 0f
+        pl.adaptive?.let { a ->
+            adaptive.amount = a.amount
+            adaptive.maxBoostDb = a.maxBoost
+            adaptive.process(workL, workR, n, sampleRate)
+        }
+        pl.night?.let { nt ->
+            System.arraycopy(workL, 0, tmpL, 0, n)
+            System.arraycopy(workR, 0, tmpR, 0, n)
+            nightComp.thresholdDb = -18f - 16f * nt.amount
+            nightComp.ratio = 1.5f + 3.5f * nt.amount
+            nightComp.attackMs = 25f
+            nightComp.releaseMs = 250f
+            nightComp.kneeDb = 8f
+            nightComp.makeupDb = 2.5f * nt.amount
+            nightComp.process(workL, workR, n, sampleRate)
+            compGr = max(compGr, nightComp.meterMaxGrDb)
+            nightComp.resetMeter()
+            blendWet(workL, workR, tmpL, tmpR, n, nt.mix, nt.gain)
+        }
+        pl.compressor?.let { c ->
+            System.arraycopy(workL, 0, tmpL, 0, n)
+            System.arraycopy(workR, 0, tmpR, 0, n)
+            compressor.thresholdDb = c.threshold
+            compressor.ratio = c.ratio
+            compressor.attackMs = c.attack
+            compressor.releaseMs = c.release
+            compressor.kneeDb = c.knee
+            compressor.makeupDb = c.makeup
+            compressor.process(workL, workR, n, sampleRate)
+            compGr = max(compGr, compressor.meterMaxGrDb)
+            compressor.resetMeter()
+            blendWet(workL, workR, tmpL, tmpR, n, c.mix, c.gain)
+        }
+        pl.loudness?.let { l ->
+            System.arraycopy(workL, 0, tmpL, 0, n)
+            System.arraycopy(workR, 0, tmpR, 0, n)
+            loudness.targetRmsDb = l.target
+            loudness.maxBoostDb = l.maxBoost
+            loudness.process(workL, workR, n, sampleRate)
+            blendWet(workL, workR, tmpL, tmpR, n, l.mix, l.gain)
+        }
+
+        // 6. Master gain (smoothed) -------------------------------------------
+        val targetGain = if (pl.bypass) 1f else pl.masterGain
+        if (smoothMasterGain != targetGain) {
+            for (i in 0 until n) {
+                smoothMasterGain += (targetGain - smoothMasterGain) * masterGainCoeff
+                workL[i] *= smoothMasterGain
+                workR[i] *= smoothMasterGain
+            }
+            if (abs(targetGain - smoothMasterGain) < 1e-4f) smoothMasterGain = targetGain
+        } else if (smoothMasterGain != 1f) {
+            val g = smoothMasterGain
+            for (i in 0 until n) { workL[i] *= g; workR[i] *= g }
+        }
+
+        // 7. Mandatory safety limiter -----------------------------------------
+        limiter.process(workL, workR, n, sampleRate)
+        val limGr = limiter.meterMaxGrDb
+        limiter.resetMeter()
+
+        // 8. Bypass crossfade + final output ----------------------------------
+        val bypassTarget = if (pl.bypass) 1f else 0f
+        if (bypassBlend != bypassTarget) {
+            for (i in 0 until n) {
+                bypassBlend += (bypassTarget - bypassBlend) * bypassCoeff
+                val b = DspMath.clamp(bypassBlend, 0f, 1f)
+                var l = workL[i] * (1f - b) + dryL[i] * b
+                var r = workR[i] * (1f - b) + dryR[i] * b
+                if (!DspMath.isFinite(l)) l = 0f
+                if (!DspMath.isFinite(r)) r = 0f
+                outL[i] = DspMath.clamp(l, -1.5f, 1.5f)
+                outR[i] = DspMath.clamp(r, -1.5f, 1.5f)
+            }
+            if (abs(bypassTarget - bypassBlend) < 1e-4f) bypassBlend = bypassTarget
+        } else {
+            for (i in 0 until n) {
+                var l = workL[i]; var r = workR[i]
+                if (!DspMath.isFinite(l)) l = 0f
+                if (!DspMath.isFinite(r)) r = 0f
+                outL[i] = l; outR[i] = r
+            }
+        }
+
+        publishMetersAndSpectrum(n, outL, outR, limGr, compGr, dryBypass = false)
+        finishBlock(n, t0)
+    }
+
+    private fun blendWet(workL: FloatArray, workR: FloatArray, dryL: FloatArray, dryR: FloatArray, n: Int, mix: Float, gain: Float) {
+        val dryGain = 1f - mix
+        if (mix >= 0.999f && gain == 1f) return
+        for (i in 0 until n) {
+            workL[i] = (dryL[i] * dryGain + workL[i] * mix) * gain
+            workR[i] = (dryR[i] * dryGain + workR[i] * mix) * gain
+        }
+    }
+
+    private fun poseAt(sp: SpatialPlan, time: Float): SpatialPose {
+        return if (sp.moving) {
+            val pulse = DspMath.clamp(beatPulse, 0f, 1f)
+            val speed = sp.speedHz * (1f + sp.rhythm * 0.7f * pulse)
+            OrbitTrajectory.pose(time, speed, sp.radius, sp.depth, sp.elevationAmount, sp.phaseRad, sp.wobble, sp.baseDistance)
+        } else {
+            SpatialPose(azimuthRad = sp.focus * (PI.toFloat() / 2f), elevation = sp.elevationAmount, distance = sp.baseDistance)
+        }
+    }
+
+    private fun publishMetersAndSpectrum(n: Int, outL: FloatArray, outR: FloatArray, limGr: Float, compGr: Float, dryBypass: Boolean) {
+        val t = telemetry
+        var inPeak = 0f; var outPeak = 0f
+        var lSum = 0.0; var rSum = 0.0; var lrSum = 0.0
+        var clipCount = 0
+        for (i in 0 until n) {
+            val il = dryL[i]; val ir = dryR[i]
+            val aIn = max(abs(il), abs(ir))
+            if (aIn > inPeak) inPeak = aIn
+            if (aIn >= 0.985f) clipCount++
+            val yoL = outL[i]; val yoR = outR[i]
+            val aOut = max(abs(yoL), abs(yoR))
+            if (aOut > outPeak) outPeak = aOut
+            lSum += yoL.toDouble() * yoL
+            rSum += yoR.toDouble() * yoR
+            lrSum += yoL.toDouble() * yoR
+        }
+        val rms = sqrt(((lSum + rSum) / (2.0 * max(1, n))).toFloat())
+        t.inPeak = inPeak
+        t.outPeak = outPeak
+        t.outRms = rms
+        t.limiterGrDb = limGr
+        t.compressorGrDb = compGr
+        t.correlation = when {
+            lSum <= 1e-9 && rSum <= 1e-9 -> 1f // total silence: neutral value
+            lSum <= 1e-9 || rSum <= 1e-9 -> 0f // only one channel carries signal: no inter-channel correlation
+            else -> (lrSum / sqrt(lSum * rSum)).toFloat().coerceIn(-1f, 1f)
+        }
+        t.clippingInput = clipCount > 0 && clipCount > n / 1000
+        t.bypassBlend = bypassBlend
+
+        // Spectrum from the output mix.
+        for (i in 0 until n) {
+            val m = 0.5f * (outL[i] + outR[i])
+            spectRing[spectPos++] = m
+            if (spectPos >= FFT_SIZE) {
+                spectPos = 0
+                computeSpectrum()
+            }
+        }
+    }
+
+    private fun computeSpectrum() {
+        // Ring may start anywhere; copy chronologically starting at spectPos (which is 0 after wrap).
+        for (i in 0 until FFT_SIZE) fftIn[i] = spectRing[i]
+        // fftIn is separate from the FFT working buffers: the input is reordered in place.
+        fft.powerSpectrum(fftIn, fftWindow, fftRe, fftIm, fftPower)
+        val dst = if (spectrumPublished == 0) spectrumB else spectrumA
+        val norm = 1f / (FFT_SIZE * FFT_SIZE * 0.25f)
+        for (k in 0 until SPECTRUM_BANDS) {
+            val lo = spectBandLo[k]; val hi = spectBandHi[k]
+            var acc = 0f
+            var cnt = 0
+            for (b in lo until hi) { acc += fftPower[b]; cnt++ }
+            val mean = acc / max(1, cnt) * norm
+            val db = 10f * log10(max(mean, 1e-12f))
+            dst[k] = DspMath.clamp((db + 78f) / 66f, 0f, 1f)
+        }
+        spectrumPublished = 1 - spectrumPublished
+        spectrumSeq++
+    }
+
+    private fun finishBlock(n: Int, startNanos: Long) {
+        val blockNanos = System.nanoTime() - startNanos
+        avgBlockNanos = if (avgBlockNanos == 0f) blockNanos.toFloat() else avgBlockNanos * 0.9f + blockNanos * 0.1f
+        telemetry.lastBlockNanos = blockNanos
+        telemetry.avgBlockNanos = avgBlockNanos
+        blockCounter++
+        telemetry.blocks = blockCounter
+        timeSec += n.toFloat() / sampleRate
+        telemetry.timeSec = timeSec
+    }
+}

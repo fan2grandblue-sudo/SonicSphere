@@ -1,0 +1,78 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Tests, lint et APK de debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Outils Android en ligne de commande
+        uses: android-actions/setup-android@v3
+
+      - name: Installer la plateforme 35 et les build-tools 35.0.0
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Gradle (cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Tests unitaires JVM
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Lint Android
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: APK de debug
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Liste des dépendances d'exécution (revue des licences)
+        run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath
+
+      - name: Rapport de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: Rapport lint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
+      - name: APK de debug (artefact)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonic-sphere-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

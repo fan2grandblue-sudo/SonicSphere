@@ -1,0 +1,60 @@
+Sonic Sphere
+Copyright 2026 Sonic Sphere contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+--------------------------------------------------------------------------------
+Third-party components used at build/runtime
+--------------------------------------------------------------------------------
+
+AndroidX libraries (Jetpack Compose, Activity Compose, Core KTX, Lifecycle)
+  Copyright The Android Open Source Project
+  License: Apache License 2.0
+  https://developer.android.com/jetpack/androidx
+
+Kotlin standard library and Kotlin Gradle plugin
+  Copyright JetBrains s.r.o.
+  License: Apache License 2.0
+  https://kotlinlang.org
+
+kotlinx.coroutines (kotlinx-coroutines-android, kotlinx-coroutines-core)
+  Copyright JetBrains s.r.o.
+  License: Apache License 2.0
+  https://github.com/Kotlin/kotlinx.coroutines
+
+org.json (JSON-java) - unit tests only (the Android runtime provides org.json)
+  License: "The Software shall be used for Good, not Evil" (JSON license)
+  https://github.com/stleary/JSON-java
+  This artifact is in the testImplementation configuration only and is not
+  packaged in the application.
+
+--------------------------------------------------------------------------------
+Algorithm credits (no third-party source code is bundled)
+--------------------------------------------------------------------------------
+
+The DSP processors in com.sonicsphere.core.dsp and com.sonicsphere.core.spatial
+are original Kotlin implementations written for this project from public
+algorithm descriptions:
+
+- Biquad filters: Robert Bristow-Johnson, "Cookbook formulae for audio EQ
+  biquad filter coefficients" (public formula description).
+- Reverb: Schroeder/Moorer comb-allpass topology in the family of Jezar's
+  public-domain Freeverb; tunings inspired by the published Freeverb values.
+  No Freeverb source file is copied or compiled into this project.
+- Compressor, look-ahead limiter, mid/side widener, bass enhancer with
+  harmonics, Haas delay, headphone crossfeed, first-order Ambisonics (FOA
+  W/X/Y, ACN/SN3D) and the ITD/head-shadow binaural panner ("HRTF-lite") were
+  written from scratch for Sonic Sphere.
+
+No third-party DSP library (Oboe, SAF, SPARTA, libspatialaudio, Steam Audio,
+libmysofa, TarsosDSP, Superpowered, Media3...) is integrated. See
+docs/OPEN_SOURCE_AUDIT.md for the evaluation of each candidate.
+
+--------------------------------------------------------------------------------
+Trademarks
+--------------------------------------------------------------------------------
+
+Dolby and Dolby Atmos are trademarks of Dolby Laboratories Licensing
+Corporation. Sonic Sphere is NOT affiliated with, endorsed by, or certified by
+Dolby Laboratories. The "Immersive 360 (Atmos-inspired)" profile is an
+independent stereo processing preset; it does not decode any Dolby bitstream.

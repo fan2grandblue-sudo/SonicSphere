@@ -1,0 +1,36 @@
+# Gradle / Android
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+captures/
+.cxx/
+.externalNativeBuild/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+*.swp
+
+# Kotlin
+.kotlin/
+
+# Signing and secrets (never commit)
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Logs and local output
+*.log
+!docs/examples/*.log
+/out/

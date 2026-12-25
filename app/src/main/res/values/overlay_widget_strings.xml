@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Floating overlay -->
+    <string name="ow_overlay_title">Sonic Sphere</string>
+    <string name="ow_overlay_bubble_desc">Ouvrir les contrôles Sonic Sphere</string>
+    <string name="ow_overlay_close_desc">Fermer l’overlay</string>
+    <string name="ow_overlay_status_paused">En pause — aucun flux traité</string>
+    <string name="ow_overlay_status_playing">En lecture · %1$s</string>
+    <string name="ow_overlay_bypass_line">Bypass actif — son original, aucun traitement</string>
+    <string name="ow_overlay_mode">Mode : %1$s</string>
+    <string name="ow_overlay_intensity">Intensité %1$d %%</string>
+    <string name="ow_overlay_intensity_desc">Intensité globale</string>
+    <string name="ow_overlay_bypass">Bypass</string>
+    <string name="ow_overlay_bypass_on">Bypass ✓</string>
+    <string name="ow_overlay_play">Lecture</string>
+    <string name="ow_overlay_pause">Pause</string>
+    <string name="ow_overlay_mix">MIX</string>
+    <string name="ow_overlay_mix_on">MIX ✓</string>
+    <string name="ow_overlay_smart">SMART</string>
+    <string name="ow_overlay_smart_on">SMART ✓</string>
+    <string name="ow_overlay_reduce">Réduire</string>
+    <string name="ow_overlay_hide_minute">Masquer 1 min</string>
+    <string name="ow_overlay_open_app">Ouvrir l’app</string>
+    <string name="ow_overlay_favs_empty">Aucun favori — étoilez un profil dans l’app</string>
+    <string name="ow_overlay_fav_desc">Appliquer le profil %1$s</string>
+
+    <!-- Home-screen widgets -->
+    <string name="ow_widget_status_paused">En pause — aucun flux traité</string>
+    <string name="ow_widget_status_playing">En lecture · %1$s</string>
+    <string name="ow_widget_bypass_status">Bypass — son original</string>
+    <string name="ow_widget_mode">Mode : %1$s</string>
+    <string name="ow_widget_bypass_mode">Bypass — aucun traitement</string>
+    <string name="ow_widget_mode_placeholder">Mode : —</string>
+    <string name="ow_widget_intensity_label">Intensité</string>
+    <string name="ow_widget_favs_empty">Aucun favori — étoilez un profil dans l’app</string>
+    <string name="ow_widget_fav_desc">Appliquer le profil %1$s</string>
+    <string name="ow_widget_play_desc">Lire</string>
+    <string name="ow_widget_pause_desc">Mettre en pause</string>
+    <string name="ow_widget_bypass_desc">Activer le bypass</string>
+    <string name="ow_widget_bypass_off_desc">Désactiver le bypass</string>
+    <string name="ow_widget_mix_desc">Démarrer ou arrêter MIX</string>
+    <string name="ow_widget_smart_desc">Démarrer ou arrêter SMART</string>
+    <string name="ow_widget_open_desc">Ouvrir Sonic Sphere</string>
+    <string name="ow_widget_play">Lecture</string>
+    <string name="ow_widget_pause">Pause</string>
+    <string name="ow_widget_bypass">Bypass</string>
+    <string name="ow_widget_bypass_on">Bypass ✓</string>
+    <string name="ow_widget_mix">MIX</string>
+    <string name="ow_widget_mix_on">MIX ✓</string>
+    <string name="ow_widget_smart">SMART</string>
+    <string name="ow_widget_smart_on">SMART ✓</string>
+</resources>
