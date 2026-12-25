@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   build:
-    name: Tests, lint et APK de debug
+    name: Tests, lint, APK debug et release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Checkout
@@ -57,6 +57,61 @@ jobs:
       - name: APK de debug
         run: ./gradlew assembleDebug --stacktrace
 
+      - name: Signature de release (si secrets configurés)
+        id: signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${RELEASE_KEYSTORE_BASE64:-}" ] && [ -n "${RELEASE_KEYSTORE_PASSWORD:-}" ] \
+             && [ -n "${RELEASE_KEY_ALIAS:-}" ] && [ -n "${RELEASE_KEY_PASSWORD:-}" ]; then
+            KEYSTORE="$RUNNER_TEMP/sonicsphere-release.jks"
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+            chmod 600 "$KEYSTORE"
+            {
+              echo "RELEASE_KEYSTORE_FILE=$KEYSTORE"
+              echo "RELEASE_KEYSTORE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD"
+              echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS"
+              echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Keystore de release décodé : l'APK release sera signé."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Signature de release::Secrets de signature absents : l'APK release sera non signé (vérification de compilation uniquement, jamais publié comme release)."
+          fi
+
+      - name: APK de release
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Préparer l'APK de release (dist/)
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            APK=app/build/outputs/apk/release/app-release.apk
+            test -f "$APK"
+            "$BT/apksigner" verify --verbose --print-certs "$APK" | tee apksigner-report.txt
+            "$BT/zipalign" -c 4 "$APK"
+            "$BT/aapt" dump badging "$APK" > badging.txt
+            grep -q "package: name='com.sonicsphere'" badging.txt
+            if grep -q "application-debuggable" badging.txt; then
+              echo "::error::L'APK release contient le drapeau debuggable : refusé."
+              exit 1
+            fi
+            cp "$APK" dist/SonicSphere.apk
+          else
+            APK=app/build/outputs/apk/release/app-release-unsigned.apk
+            test -f "$APK"
+            cp "$APK" dist/SonicSphere-unsigned-release.apk
+          fi
+          (cd dist && sha256sum *.apk | tee SHA256SUMS)
+          ls -l dist
+
       - name: Liste des dépendances d'exécution (revue des licences)
         run: ./gradlew :app:dependencies --configuration releaseRuntimeClasspath
 
@@ -83,3 +138,21 @@ jobs:
           name: sonic-sphere-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: APK de release (artefact)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonic-sphere-release-apk
+          path: dist/
+          if-no-files-found: error
+
+      - name: Rapport de signature et badging
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apk-verification
+          path: |
+            apksigner-report.txt
+            badging.txt
+          if-no-files-found: ignore
