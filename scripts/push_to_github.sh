@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pousse la branche main vers le dépôt distant SonicSphere.
 # Le remote "origin" doit exister (ou OWNER=compte à définir pour l'ajouter).
-# Aucun jeton n'est stocké ni affiché par ce script.
+# Authentification : gh authentifié, ou GITHUB_TOKEN/GH_TOKEN (jamais stocké ni affiché).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -35,6 +35,21 @@ if ! git show-ref --verify --quiet refs/heads/main; then
   exit 1
 fi
 
+TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
 echo "Remote : $(git remote get-url origin | sed -E 's#(https://)[^@/]*@#\1***@#')"
-git push -u origin main
+
+# Pas de --force : un historique distant divergent fait échouer le push sans être écrasé.
+if [[ -n "$TOKEN" ]]; then
+  # Helper de credentials éphémère : le jeton reste en variable d'environnement,
+  # il n'est écrit ni dans un fichier ni dans l'URL du remote ni dans les arguments de git.
+  GIT_PUSH_TOKEN="$TOKEN" git \
+    -c credential.helper= \
+    -c 'credential.helper=!f() { test "$1" = get || exit 0; printf "username=x-access-token\npassword=%s\n" "$GIT_PUSH_TOKEN"; }; f' \
+    push -u origin main
+elif command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+  gh auth setup-git
+  git push -u origin main
+else
+  git push -u origin main
+fi
 echo "Poussé sur main. Vérifiez l'exécution du workflow CI dans l'onglet Actions."

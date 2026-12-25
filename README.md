@@ -10,7 +10,7 @@ Sonic Sphere est un **moteur DSP réel** écrit en Kotlin : 21 blocs de traiteme
 
 Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisés exécutés), **IMPLÉMENTÉE MAIS NON VALIDÉE** (code écrit, compile, mais pas testé sur appareil), **PARTIELLE**, **NON COMMENCÉE**, **BLOQUÉE**.
 
-> Résultats réels du 25/12/2026 (après revue de code de la couche Android) : **135 tests JVM exécutés, 135 réussis, 0 échec, 0 ignoré** ; lint **0 erreur, 11 avertissements** ; APK debug de 26,2 Mo généré. Détails et limites dans [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
+> Résultats réels du 25/12/2026 (après revue de code de la couche Android) : **135 tests JVM exécutés, 135 réussis, 0 échec, 0 ignoré** ; lint **0 erreur, 11 avertissements** ; APK debug de 25,4 Mo généré. Les corrections de la revue sont dans le commit `fix(android): stabilize audio service, capture and UI synchronization`. Détails et limites dans [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
 
 | Fonctionnalité | Statut | Remarque |
 |---|---|---|
@@ -32,8 +32,8 @@ Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisé
 | Widgets d'écran d'accueil (compact + étendu) | IMPLÉMENTÉE MAIS NON VALIDÉE | `RemoteViews`, 2 fournisseurs, actions directes |
 | Service de premier plan | IMPLÉMENTÉE MAIS NON VALIDÉE | Types `mediaPlayback` et `mediaProjection` |
 | Tests instrumentés Android / validation sur appareil | NON COMMENCÉE | Pas d'appareil ni d'émulateur dans l'environnement |
-| CI GitHub Actions | IMPLÉMENTÉE MAIS NON VALIDÉE | Workflow écrit, pas encore exécuté sur GitHub |
-| Création du dépôt GitHub `SonicSphere` | BLOQUÉE | Aucun identifiant GitHub dans l'environnement d'exécution ; scripts fournis (`scripts/`) |
+| CI GitHub Actions | IMPLÉMENTÉE MAIS NON VALIDÉE | Workflow écrit (`.github/workflows/android-ci.yml` : `testDebugUnitTest`, `lintDebug`, `assembleDebug`), pas encore exécuté sur GitHub |
+| Création du dépôt GitHub `SonicSphere` | BLOQUÉE | Aucun identifiant GitHub dans l'environnement d'exécution ; dépôt local, branche `main`, commits, CI et scripts (`scripts/`) prêts ; publication à faire dès qu'un jeton est disponible |
 
 ## Fonctionnalités principales
 
@@ -46,6 +46,20 @@ Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisé
 - **SMART** : RMS, crête, crête facteur, énergie par bandes, centroïde spectral, flux spectral, transitoires, tempo estimé, silences, modulation syllabique, heuristique de voix, clipping, signal faible → décision expliquée avec confiance, hystérésis et anti-oscillation.
 - **Profils** : favoris, création, duplication, renommage, suppression, export/import JSON validé (aucune exécution de code).
 - **Visualiseur** : sources virtuelles et positions réelles du moteur, spectre FFT du signal de sortie, niveaux et réduction de gain.
+
+## Les 27 modes statiques
+
+Chaque mode est un préréglage de couches DSP réelles (`core/modes/Modes.kt`). Détail des couches : [docs/DSP_ENGINE.md](docs/DSP_ENGINE.md).
+
+- **Origine (1)** : Original / Bypass.
+- **Spatial (7)** : 3D Spatial, 4D Motion, 8D Orbit, 16D Multilayer (4 couches spatiales réelles), Immersive 360 (Atmos-inspired, non certifié Dolby), Binaural / Headphone 3D, Ambisonics FOA.
+- **Tonalité (5)** : Graphic EQ, Bass Enhancement, Treble / Detail, Vocal Clarity, Dialogue / Podcast.
+- **Dynamique (3)** : Compressor, Limiter / Peak Guard, Loudness Balance.
+- **Stéréo (2)** : Crossfeed, Stereo Widening.
+- **Espace (6)** : Reverb / Room, Concert / Live, Cinema, Ambient / Atmosphere, Focus, Night / Low-level.
+- **Adaptatif et libre (3)** : Headphone Adapt, Adaptive Audio, Custom.
+
+Deux modes d'automatisation s'ajoutent aux 27 modes statiques : **MIX** (scènes, transitions, anti-oscillation) et **SMART** (analyse locale et décisions expliquées).
 
 ## Architecture en un coup d'œil
 
@@ -85,6 +99,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Guide complet : [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md).
+
+## Feuille de route
+
+1. **P0 — Publication** : créer le dépôt GitHub public `SonicSphere`, pousser `main` et vérifier la CI. La création du dépôt est bloquée tant qu'aucun identifiant GitHub n'est disponible dans l'environnement. Tag et pré-release uniquement après validation sur appareil.
+2. **P1 — Validation sur appareil** : checklist manuelle (sources internes, bypass, 27 modes, MIX longue durée, SMART, routes audio, focus/appels, overlay, widgets, capture externe, batterie) et tests instrumentés.
+3. **P2 — Renforcement** : reconfiguration de route propre, HRTF mesuré, éditeur MIX, éditeur de profils, visualiseur enrichi, file de lecture WAV/OGG/MP3.
+4. **P3 — Évolutions** : NDK/Oboe si les mesures le justifient, Ambisonics d'ordre supérieur, suivi de tête, client desktop, modules Gradle séparés.
+5. **Non prévu** : traitement audio système global, décodage Dolby Atmos, séparation d'instruments, cloud, contournement DRM/sandbox/permissions.
+
+Détails : [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentation
 

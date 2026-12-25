@@ -5,7 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.1.0-alpha01] - 2026-12-25
 
-**Alpha non validée sur appareil.** Compile et testée en JVM : **135 tests unitaires, 135 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements après la revue de code) ; APK debug généré (voir `docs/SESSION_HANDOFF.md` pour les résultats d'exécution réels et le chemin de l'APK) ; aucun test sur téléphone ou émulateur Android n'a été réalisé.
+**Alpha non validée sur appareil.** Compile et testée en JVM : **135 tests unitaires, 135 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements après la revue de code) ; APK debug généré (voir `docs/SESSION_HANDOFF.md` pour les résultats d'exécution réels et le chemin de l'APK) ; aucun test sur téléphone ou émulateur Android n'a été réalisé. Numéro conservé : la revue de stabilisation n'ajoute aucune fonctionnalité (corrections et simplifications seulement).
 
 ### Ajouté
 
@@ -41,5 +41,5 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - Aucune exécution sur appareil Android réel ni émulateur : audio, service, overlay, widgets et écrans ne sont pas validés à l'exécution, y compris après la revue de code (corrections compilées et testées en JVM seulement).
 - Latence, consommation CPU et mémoire réelles sur téléphone non mesurées.
 - La capture externe reste expérimentale : écho/retard possibles avec le son original, applications sources non capturables, DRM non vérifié.
-- Le dépôt GitHub n'a pas pu être créé dans l'environnement de développement (aucune autorisation GitHub disponible) ; voir `docs/SESSION_HANDOFF.md`.
+- Publication GitHub en attente : le dépôt local est prêt (branche `main`, commit de stabilisation, README, CI, scripts de création et de push) mais aucun identifiant GitHub n'est disponible dans l'environnement de développement ; création du dépôt, push, exécution de la CI, tag et release restent à faire. Voir `docs/SESSION_HANDOFF.md`.
 - Pas de jeu HRTF mesuré (SOFA) : modèle binaural générique.

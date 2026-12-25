@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Crée le dépôt GitHub "SonicSphere" sous le compte de l'utilisateur, s'il n'existe pas,
-# puis pousse la branche main. Aucun secret n'est écrit dans le dépôt.
+# Crée le dépôt GitHub "SonicSphere" sous le compte de l'utilisateur s'il n'existe pas,
+# puis pousse la branche main. Si le dépôt existe déjà, il est réutilisé sans écrasement
+# de son historique. Aucun secret n'est écrit dans le dépôt.
 #
 # Prérequis (l'un des deux) :
 #   - GitHub CLI authentifié : gh auth login  (scope: repo)
-#   - ou un jeton personnel dans la variable d'environnement GITHUB_TOKEN (ou GH_TOKEN)
-#     avec le scope "repo" / la permission "Administration: write".
+#   - jeton personnel dans GITHUB_TOKEN (ou GH_TOKEN) :
+#       * jeton classique : scopes "repo" et "workflow" ;
+#       * jeton fine-grained : droits Administration, Contents et Workflows
+#         en lecture/écriture (ou équivalent) pour créer le dépôt et pousser le workflow.
 #
 # Usage : scripts/create_github_repo.sh [--private]
 set -euo pipefail
@@ -27,68 +30,74 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   exit 1
 fi
 
-# La branche à publier est main (créée depuis la branche courante si besoin).
-CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+if ! git show-ref --verify --quiet refs/heads/main; then
+  echo "ERREUR : la branche locale 'main' n'existe pas." >&2
+  echo "La créer depuis la branche courante : git branch -f main HEAD" >&2
+  exit 1
+fi
 
+REMOTE_URL=""
 TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
 
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   OWNER="$(gh api user --jq .login)"
   echo "Compte GitHub (gh) : $OWNER"
+  REMOTE_URL="https://github.com/$OWNER/$REPO_NAME.git"
   if gh repo view "$OWNER/$REPO_NAME" >/dev/null 2>&1; then
-    echo "Le dépôt $OWNER/$REPO_NAME existe déjà : il ne sera pas écrasé." >&2
-    echo "Pour publier dedans : git remote add origin https://github.com/$OWNER/$REPO_NAME.git && scripts/push_to_github.sh" >&2
+    echo "Le dépôt $OWNER/$REPO_NAME existe déjà : réutilisation sans écrasement de l'historique."
+  else
+    gh repo create "$OWNER/$REPO_NAME" $VISIBILITY --description "$DESCRIPTION"
+    echo "Dépôt créé : https://github.com/$OWNER/$REPO_NAME"
+  fi
+elif [[ -n "$TOKEN" ]]; then
+  API="https://api.github.com"
+
+  # Le jeton est transmis à curl par l'entrée standard (--config -) : il n'apparaît pas
+  # dans la liste des processus.
+  header_config() {
+    printf 'header = "Authorization: Bearer %s"\n' "$TOKEN"
+    printf 'header = "Accept: application/vnd.github+json"\n'
+    printf 'header = "X-GitHub-Api-Version: 2022-11-28"\n'
+    if [[ -n "${1:-}" ]]; then printf 'header = "Content-Type: application/json"\n'; fi
+  }
+
+  RESP="$(mktemp)"
+  trap 'rm -f "$RESP"' EXIT
+
+  STATUS="$(header_config | curl -sS --config - -o "$RESP" -w '%{http_code}' "$API/user")"
+  if [[ "$STATUS" != "200" ]]; then
+    echo "ERREUR : jeton invalide ou API GitHub inaccessible (HTTP $STATUS)." >&2
     exit 1
   fi
-  if [[ "$CURRENT_BRANCH" != "main" ]] && ! git show-ref --verify --quiet refs/heads/main; then
-    git branch main
-  fi
-  gh repo create "$OWNER/$REPO_NAME" $VISIBILITY --description "$DESCRIPTION" --source . --remote origin --push
-  echo "Dépôt créé : https://github.com/$OWNER/$REPO_NAME"
-  exit 0
-fi
-
-if [[ -n "$TOKEN" ]]; then
-  API="https://api.github.com"
-  AUTH_HEADER="Authorization: Bearer $TOKEN"
-  OWNER="$(curl -fsSL -H "$AUTH_HEADER" -H "Accept: application/vnd.github+json" "$API/user" | sed -n 's/.*"login"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+  OWNER="$(sed -n 's/.*"login"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$RESP" | head -1)"
   if [[ -z "$OWNER" ]]; then
-    echo "ERREUR : jeton invalide ou API GitHub inaccessible." >&2
+    echo "ERREUR : impossible de lire le compte GitHub associé au jeton." >&2
     exit 1
   fi
   echo "Compte GitHub (jeton) : $OWNER"
-  STATUS="$(curl -s -o /dev/null -w '%{http_code}' -H "$AUTH_HEADER" -H "Accept: application/vnd.github+json" "$API/repos/$OWNER/$REPO_NAME")"
+  REMOTE_URL="https://github.com/$OWNER/$REPO_NAME.git"
+
+  STATUS="$(header_config | curl -sS --config - -o "$RESP" -w '%{http_code}' "$API/repos/$OWNER/$REPO_NAME")"
   if [[ "$STATUS" == "200" ]]; then
-    echo "Le dépôt $OWNER/$REPO_NAME existe déjà : il ne sera pas écrasé." >&2
-    exit 1
-  fi
-  if [[ "$STATUS" != "404" ]]; then
+    echo "Le dépôt $OWNER/$REPO_NAME existe déjà : réutilisation sans écrasement de l'historique."
+  elif [[ "$STATUS" == "404" ]]; then
+    PRIVATE_FLAG="false"
+    if [[ "$VISIBILITY" == "--private" ]]; then PRIVATE_FLAG="true"; fi
+    PAYLOAD="$(printf '{"name":"%s","description":"%s","private":%s,"has_issues":true,"has_wiki":false}' "$REPO_NAME" "$DESCRIPTION" "$PRIVATE_FLAG")"
+    STATUS="$(header_config json | curl -sS --config - -X POST -d "$PAYLOAD" -o "$RESP" -w '%{http_code}' "$API/user/repos")"
+    if [[ "$STATUS" != "201" ]]; then
+      echo "ERREUR : création du dépôt refusée par GitHub (HTTP $STATUS)." >&2
+      sed -n 's/.*"message"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/Message GitHub : \1/p' "$RESP" >&2
+      echo "Vérifiez les droits du jeton (classique : repo + workflow ; fine-grained : Administration, Contents, Workflows)." >&2
+      exit 1
+    fi
+    echo "Dépôt créé : https://github.com/$OWNER/$REPO_NAME"
+  else
     echo "ERREUR : réponse inattendue de l'API GitHub ($STATUS)." >&2
     exit 1
   fi
-  PRIVATE_FLAG="false"
-  if [[ "$VISIBILITY" == "--private" ]]; then PRIVATE_FLAG="true"; fi
-  PAYLOAD="$(printf '{"name":"%s","description":"%s","private":%s,"has_issues":true,"has_wiki":false}' "$REPO_NAME" "$DESCRIPTION" "$PRIVATE_FLAG")"
-  RESP="$(curl -fsSL -X POST -H "$AUTH_HEADER" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" -d "$PAYLOAD" "$API/user/repos")"
-  CLONE_URL="$(printf '%s' "$RESP" | sed -n 's/.*"clone_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
-  if [[ -z "$CLONE_URL" ]]; then
-    echo "ERREUR : création du dépôt refusée par GitHub (vérifiez les droits du jeton)." >&2
-    exit 1
-  fi
-  echo "Dépôt créé : https://github.com/$OWNER/$REPO_NAME"
-  if git remote get-url origin >/dev/null 2>&1; then
-    git remote set-url origin "$CLONE_URL"
-  else
-    git remote add origin "$CLONE_URL"
-  fi
-  if [[ "$CURRENT_BRANCH" != "main" ]] && ! git show-ref --verify --quiet refs/heads/main; then
-    git branch main
-  fi
-  scripts/push_to_github.sh
-  exit 0
-fi
-
-cat >&2 <<'EOF'
+else
+  cat >&2 <<'EOF'
 BLOQUÉ : aucun identifiant GitHub n'est disponible dans cet environnement.
 
 Deux possibilités pour créer le dépôt SonicSphere sous votre compte :
@@ -97,19 +106,32 @@ Deux possibilités pour créer le dépôt SonicSphere sous votre compte :
     gh auth login            # choisir GitHub.com, HTTPS, s'authentifier (scope repo)
     scripts/create_github_repo.sh
 
-  Option B — jeton personnel (fine-grained ou classic avec le scope "repo" /
-             la permission "Administration: write" sur les dépôts)
-    export GITHUB_TOKEN=...  # ne jamais écrire le jeton dans un fichier du dépôt
+  Option B — jeton personnel dans l'environnement (jamais dans un fichier du dépôt)
+    Jeton classique : scopes "repo" et "workflow" (workflow est requis pour pousser
+    .github/workflows/android-ci.yml). Jeton fine-grained : droits Administration,
+    Contents et Workflows en lecture/écriture.
+    export GITHUB_TOKEN=...
     scripts/create_github_repo.sh
 
   Option C — manuel, sans script
-    1. Créer un dépôt vide nommé SonicSphere sur https://github.com/new
+    1. Créer un dépôt nommé SonicSphere sur https://github.com/new
        Description : Android spatial audio enhancement engine with dynamic DSP
        profiles, intelligent audio analysis, floating controls and immersive visualization.
     2. git remote add origin https://github.com/<VOTRE_COMPTE>/SonicSphere.git
-    3. scripts/push_to_github.sh
+    3. scripts/push_to_github.sh   (ou git push -u origin main)
 
+Ne communiquez jamais le jeton dans un chat ni dans un fichier versionné.
 Le dépôt local est prêt (branche main, commits, documentation, CI). Aucun dépôt distant
 n'a été créé par ce script.
 EOF
-exit 1
+  exit 1
+fi
+
+# Remote sans jeton dans l'URL ; le push s'authentifie via gh ou GITHUB_TOKEN.
+if git remote get-url origin >/dev/null 2>&1; then
+  git remote set-url origin "$REMOTE_URL"
+else
+  git remote add origin "$REMOTE_URL"
+fi
+echo "Remote origin : $REMOTE_URL"
+scripts/push_to_github.sh
