@@ -143,10 +143,7 @@ fun ProfilesScreen(hub: EngineHub, state: HubState, profiles: List<Profile>, not
                     profile = profile,
                     active = active,
                     fallbackModeName = Modes.spec(state.activeMode).name,
-                    onApply = {
-                        hub.applyProfile(profile)
-                        notify("Profil « ${profile.name} » appliqué")
-                    },
+                    onApply = { hub.applyProfile(profile) },
                     onFavorite = {
                         hub.toggleFavorite(profile.id)
                     },

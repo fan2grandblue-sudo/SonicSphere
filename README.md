@@ -10,7 +10,7 @@ Sonic Sphere est un **moteur DSP réel** écrit en Kotlin : 21 blocs de traiteme
 
 Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisés exécutés), **IMPLÉMENTÉE MAIS NON VALIDÉE** (code écrit, compile, mais pas testé sur appareil), **PARTIELLE**, **NON COMMENCÉE**, **BLOQUÉE**.
 
-> Résultats réels du 25/12/2026 : **135 tests JVM exécutés, 135 réussis, 0 échec, 0 ignoré** ; lint **0 erreur, 21 avertissements** ; APK debug de 26,2 Mo généré. Détails et limites dans [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
+> Résultats réels du 25/12/2026 (après revue de code de la couche Android) : **135 tests JVM exécutés, 135 réussis, 0 échec, 0 ignoré** ; lint **0 erreur, 11 avertissements** ; APK debug de 26,2 Mo généré. Détails et limites dans [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
 
 | Fonctionnalité | Statut | Remarque |
 |---|---|---|

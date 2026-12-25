@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="graphite_900">#FF0B0F1A</color>
-    <color name="graphite_800">#FF131A2B</color>
     <color name="electric_blue">#FF38BDF8</color>
-    <color name="electric_violet">#FF8B5CF6</color>
-    <color name="electric_cyan">#FF22D3EE</color>
     <color name="text_primary">#FFF1F5F9</color>
     <color name="text_secondary">#FF94A3B8</color>
-    <color name="danger">#FFF87171</color>
     <color name="warning">#FFFBBF24</color>
     <color name="success">#FF34D399</color>
 </resources>

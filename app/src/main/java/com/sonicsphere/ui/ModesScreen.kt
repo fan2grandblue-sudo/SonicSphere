@@ -18,9 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -72,6 +72,7 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
     var saveDialog by remember { mutableStateOf(false) }
     var saveName by remember { mutableStateOf("") }
     var saveDesc by remember { mutableStateOf("") }
+    var addExpanded by remember { mutableStateOf(false) }
 
     // Follow the engine when a mode is selected elsewhere (profiles, SMART, MIX...).
     LaunchedEffect(state.activeMode, state.automation) {
@@ -158,7 +159,6 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     draft.forEachIndexed { index, layer ->
                         LayerEditor(
                             layer = layer,
-                            editable = true,
                             onChange = { updated ->
                                 draft = draft.toMutableList().also { it[index] = updated }
                             },
@@ -167,7 +167,6 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     }
 
                     if (selectedId == ModeId.CUSTOM) {
-                        var addExpanded by remember { mutableStateOf(false) }
                         Box {
                             OutlinedButton(onClick = { addExpanded = true }) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -333,7 +332,7 @@ private fun ModeRow(spec: ModeSpec, selected: Boolean, active: Boolean, onClick:
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
-            Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = SonicColors.TextSecondary)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = SonicColors.TextSecondary)
         }
     }
 }
@@ -341,7 +340,6 @@ private fun ModeRow(spec: ModeSpec, selected: Boolean, active: Boolean, onClick:
 @Composable
 fun LayerEditor(
     layer: LayerConfig,
-    editable: Boolean,
     onChange: (LayerConfig) -> Unit,
     onRemove: (() -> Unit)? = null,
 ) {
@@ -361,16 +359,14 @@ fun LayerEditor(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                if (editable) {
-                    Switch(checked = layer.enabled, onCheckedChange = { onChange(layer.copy(enabled = it)) })
-                }
+                Switch(checked = layer.enabled, onCheckedChange = { onChange(layer.copy(enabled = it)) })
                 if (onRemove != null) {
                     IconButton(onClick = onRemove) {
                         Icon(Icons.Default.Delete, contentDescription = "Supprimer la couche", tint = SonicColors.TextSecondary)
                     }
                 }
             }
-            if (editable && layer.enabled) {
+            if (layer.enabled) {
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Intensité (mix)", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
                     Text("${(layer.mix * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
@@ -402,7 +398,7 @@ fun LayerEditor(
                         },
                     )
                 }
-            } else if (editable) {
+            } else {
                 Text("Couche désactivée (aucun effet appliqué).", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
             }
         }

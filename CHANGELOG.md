@@ -5,7 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.1.0-alpha01] - 2026-12-25
 
-**Alpha non validée sur appareil.** Compile et testée en JVM : **135 tests unitaires, 135 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (21 avertissements) ; APK debug généré (voir `docs/SESSION_HANDOFF.md` pour les résultats d'exécution réels et le chemin de l'APK) ; aucun test sur téléphone ou émulateur Android n'a été réalisé.
+**Alpha non validée sur appareil.** Compile et testée en JVM : **135 tests unitaires, 135 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements après la revue de code) ; APK debug généré (voir `docs/SESSION_HANDOFF.md` pour les résultats d'exécution réels et le chemin de l'APK) ; aucun test sur téléphone ou émulateur Android n'a été réalisé.
 
 ### Ajouté
 
@@ -17,16 +17,28 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - **SMART** : analyseur local (FFT 4096, hop 2048) publiant RMS, crête, dynamique, bandes, centroïde, flux, transitoires, tempo estimé, silence, modulation syllabique, heuristique de voix, clipping, signal faible ; moteur de décision pondéré avec hystérésis, anti-oscillation, confiance, explications, verrouillage et catégories désactivables.
 - **Profils** : format JSON versionné v1 (migration v0), validation stricte (bornes, types, tailles), favoris, création, duplication, renommage, suppression (profils intégrés protégés), import/export.
 - **Couche Android** : `EngineHub` (état `StateFlow`, thread de contrôle 20 Hz, thread audio), `AudioService` (service de premier plan `mediaPlayback|mediaProjection`, notification avec actions), sources internes (synthé de démo 120 BPM, sinusoïde de test, WAV PCM/flottant avec rééchantillonnage), surveillance des sorties (`AudioDeviceCallback`), capture externe `AudioPlaybackCapture` (bêta), focus audio.
-- **Overlay flottant** : permission `SYSTEM_ALERT_WINDOW`, bulle compacte / panneau étendu, déplacement mémorisé, opacité, bypass, MIX/SMART, favoris, intensité globale, ouverture de l'application.
-- **Widgets** : compact (`SonicWidgetProvider`) et étendu (`SonicWidgetWideProvider`) en `RemoteViews`, actions directes, rafraîchissement immédiat limité.
+- **Overlay flottant** : permission `SYSTEM_ALERT_WINDOW`, bulle compacte / panneau étendu, position et repli mémorisés, bypass, MIX/SMART, favoris, intensité globale, ouverture de l'application.
+- **Widgets** : compact (`SonicWidgetProvider`) et étendu (`SonicWidgetWideProvider`) en `RemoteViews`, actions directes, rafraîchissement différé et limité.
 - **Interface Compose** : 8 écrans (Accueil, Modes, MIX, SMART, Profils, Visuel, Réglages, Diagnostic), thème graphite/bleu électrique/violet/cyan, visualiseur Canvas relié au moteur.
 - **Documentation** : README, architecture, moteur DSP, spatial, MIX, SMART, compatibilité Android, overlay/widget, tests, build, audit open source, feuille de route, passation de session.
 - **CI** : workflow GitHub Actions (tests, lint, APK debug, artefact, liste des dépendances).
 - **Scripts** : `scripts/create_github_repo.sh`, `scripts/push_to_github.sh`, `scripts/build_and_test.sh`.
 
+### Corrigé (revue de code du 25/12/2026)
+
+- **Couche Android (jamais exécutée)** : risques de crash retirés — `startForegroundService()` toujours suivi de `startForeground()` ou `stopSelf()` (consentement de capture manquant, action inconnue, refus de `startForeground()`), démarrage des services de capture et d'overlay protégé par `try/catch`, erreur de `EngineCore.render()` traitée sur le thread audio, import WAV borné en mémoire (48 Mo et 6 M trames décodées, ≈ 125 s à 48 kHz) pour éviter les `OutOfMemoryError`, `ExternalCapture` ne mélange plus deux sessions, historiques MIX/SMART lus par l'UI sous verrou (risque de `ConcurrentModificationException`), état `overlayEnabled` synchronisé (démarrage, échec, fermeture, destruction), `scheduleAtFixedRate` remplacé par `scheduleWithFixedDelay`.
+- **Cohérence d'état** : la source WAV et l'overlay ne sont plus restaurés silencieusement après un redémarrage du processus ; quitter la capture externe ou charger un WAV arrête la capture ; la décision SMART est effacée quand SMART s'arrête ; MIX et SMART repartent de la configuration réellement portée par le hub (`mixConfig`/`smartConfig` dans `HubState`) ; un profil appliqué n'affiche plus deux messages ; le visualiseur ne tourne plus en pause, en bypass ni hors écran.
+
+### Simplifié (revue de code du 25/12/2026)
+
+- `EngineHub` : code mort retiré (`lastMixSig`, `lastDecision`, `lastAnalyzerRms`, `lastTransientSeen`, `wavSource`, `wavData`, `KEY_STATE`, `shutdown()`, `clearMessage()`, `isSpatialDemo`), `play()`/`pausePlayback()`/`togglePlay()` factorisés, branche dupliquée de `applyProfile()` fusionnée, rafraîchissement des widgets limité aux vrais changements d'état, `onServiceDestroyed()` ne bloque plus le thread principal, `automation` en `@Volatile` (lu par le thread audio).
+- `AudioService` : `ensureForeground()` simplifié, `onTaskRemoved` vide retiré, tests de version inutiles retirés (minSdk 29), canal de notification sans condition de version.
+- Écrans Compose : visualiseur limité à l'écran visible et à la lecture réelle, Diagnostic sans double boucle de rafraîchissement, historique MIX/SMART en une seule boucle, `LayerEditor` sans paramètre `editable` constant, icônes AutoMirrored (0 avertissement de compilation).
+- Overlay, capture, ressources : préférence d'opacité morte retirée, double sauvegarde de position retirée, `ExternalCapture.describeAvailability` en double retiré, 4 couleurs et 1 chaîne inutilisées retirées.
+
 ### Connu / non validé
 
-- Aucune exécution sur appareil Android réel ni émulateur : audio, service, overlay, widgets et écrans ne sont pas validés à l'exécution.
+- Aucune exécution sur appareil Android réel ni émulateur : audio, service, overlay, widgets et écrans ne sont pas validés à l'exécution, y compris après la revue de code (corrections compilées et testées en JVM seulement).
 - Latence, consommation CPU et mémoire réelles sur téléphone non mesurées.
 - La capture externe reste expérimentale : écho/retard possibles avec le son original, applications sources non capturables, DRM non vérifié.
 - Le dépôt GitHub n'a pas pu être créé dans l'environnement de développement (aucune autorisation GitHub disponible) ; voir `docs/SESSION_HANDOFF.md`.

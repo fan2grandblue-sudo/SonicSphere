@@ -147,8 +147,10 @@ class MixEngine(private val random: Random = Random(0x50A1C5L)) {
     private var sceneStartMs = 0L
     private var dwellMs = 10_000L
 
+    // Guarded because the UI reads the history while the control thread writes it.
+    private val historyLock = Any()
     private val _history = ArrayDeque<MixEvent>()
-    val history: List<MixEvent> get() = _history.toList()
+    val history: List<MixEvent> get() = synchronized(historyLock) { _history.toList() }
 
     val isRunning: Boolean get() = running
     val isPaused: Boolean get() = paused
@@ -239,11 +241,13 @@ class MixEngine(private val random: Random = Random(0x50A1C5L)) {
         addEvent(MixEvent(nowMs, sceneName(from), sceneName(target), "Retour manuel"))
     }
 
-    fun clearHistory() { _history.clear() }
+    fun clearHistory() { synchronized(historyLock) { _history.clear() } }
 
     private fun addEvent(e: MixEvent) {
-        _history.addLast(e)
-        while (_history.size > 50) _history.removeFirst()
+        synchronized(historyLock) {
+            _history.addLast(e)
+            while (_history.size > 50) _history.removeFirst()
+        }
     }
 
     private fun sceneName(i: Int): String = config.scenes.getOrNull(i)?.name ?: "—"

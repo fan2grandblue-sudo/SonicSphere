@@ -24,21 +24,12 @@ import com.sonicsphere.audio.CaptureStatus
 import com.sonicsphere.service.DiagnosticsInfo
 import com.sonicsphere.service.EngineHub
 import com.sonicsphere.service.HubState
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 
 @Composable
 fun DiagnosticsScreen(hub: EngineHub, state: HubState) {
     var info by remember { mutableStateOf(hub.diagnostics()) }
-    // Refresh when the published state changes...
+    // The hub publishes state at 20 Hz (5 Hz in energy saving mode): recompute on each publication.
     LaunchedEffect(state) { info = hub.diagnostics() }
-    // ...and at least once per second while the screen is visible.
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            info = hub.diagnostics()
-            delay(1000)
-        }
-    }
 
     GradientBackground(Modifier.fillMaxSize()) {
         LazyColumn(

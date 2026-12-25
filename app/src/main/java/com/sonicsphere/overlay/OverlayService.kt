@@ -60,7 +60,6 @@ class OverlayService : Service() {
         private const val PREFS = "sonic_sphere_prefs"
         private const val KEY_X = "overlay_x"
         private const val KEY_Y = "overlay_y"
-        private const val KEY_ALPHA = "overlay_alpha"
         private const val KEY_COLLAPSED = "overlay_collapsed"
 
         private const val HIDE_DURATION_MS = 60_000L
@@ -181,6 +180,9 @@ class OverlayService : Service() {
         scope?.cancel()
         scope = null
         collectorsStarted = false
+        // Whatever stopped the service (user, missing permission, error), the hub must not keep
+        // claiming that the overlay is enabled.
+        if (::hub.isInitialized) runCatching { hub.onOverlayClosedByUser() }
         super.onDestroy()
     }
 
@@ -219,7 +221,7 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = prefs.getInt(KEY_X, dp(12))
             y = prefs.getInt(KEY_Y, dp(180))
-            alpha = prefs.getFloat(KEY_ALPHA, 0.96f).coerceIn(0.5f, 1.0f)
+            alpha = 0.96f
         }
         wm.addView(root, p)
         overlayView = root
@@ -278,7 +280,6 @@ class OverlayService : Service() {
     }
 
     private fun closeOverlayByUser() {
-        try { hub.onOverlayClosedByUser() } catch (_: Throwable) {}
         removeOverlay()
         stopSelf()
     }
@@ -479,8 +480,6 @@ class OverlayService : Service() {
 
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {
                     seekingIntensity = false
-                    val p = seekBar?.progress ?: 100
-                    hub.setMasterIntensity(p / 100f)
                 }
             })
         }
@@ -579,7 +578,6 @@ class OverlayService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (dragging) {
-                        prefs.edit().putInt(KEY_X, p.x).putInt(KEY_Y, p.y).apply()
                         clampIntoBounds(save = true)
                     } else {
                         onTap()
@@ -589,7 +587,6 @@ class OverlayService : Service() {
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     if (dragging) {
-                        prefs.edit().putInt(KEY_X, p.x).putInt(KEY_Y, p.y).apply()
                         clampIntoBounds(save = true)
                     }
                     dragging = false

@@ -215,6 +215,9 @@ class SignalSourcesTest {
         assertEquals(0.1f, truncated.left[10], 2e-3f)
         // A data chunk too short for even one frame is rejected.
         assertNull(WavLoader.load(valid.copyOf(44 + 2)))
+        // maxFrames cap (used by the Android loader to bound memory).
+        assertNull(WavLoader.load(valid, 50))
+        assertNotNull(WavLoader.load(valid, 100))
     }
 
     @Test

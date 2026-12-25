@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.sonicsphere.core.engine.EffectCategory
 import com.sonicsphere.core.engine.EffectType
 import com.sonicsphere.core.engine.LayerVis
@@ -85,13 +88,17 @@ fun SpatialVisualizer(
     lowPower: Boolean = false,
 ) {
     val frame = remember(hub) { VisualFrame() }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    LaunchedEffect(hub, active, lowPower, compact) {
+    // Draw only while the screen is visible (RESUMED) and the engine is producing audio.
+    LaunchedEffect(hub, active, lowPower, compact, lifecycleOwner) {
         if (!active) return@LaunchedEffect
-        while (isActive) {
-            frame.update(hub)
-            frame.version++
-            delay(if (lowPower) 200L else if (compact) 55L else 33L)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive) {
+                frame.update(hub)
+                frame.version++
+                delay(if (lowPower) 200L else if (compact) 55L else 33L)
+            }
         }
     }
 
@@ -235,8 +242,8 @@ fun VisualizerScreen(hub: EngineHub, state: HubState) {
                     hub = hub,
                     modifier = Modifier.fillMaxWidth().height(330.dp),
                     compact = false,
-                    active = true,
-                    playing = state.playing && !state.bypass,
+                    active = state.playing && !state.bypass,
+                    playing = state.playing,
                     lowPower = light || state.energyMode,
                 )
                 ToggleRow(

@@ -62,7 +62,8 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MixScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
-    var cfg by remember { mutableStateOf(MixConfig()) }
+    // Seeded from the hub (a profile may carry its own MIX config); kept locally while editing.
+    var cfg by remember { mutableStateOf(state.mixConfig) }
     val push: (MixConfig) -> Unit = { next ->
         cfg = next
         hub.updateMixConfig(next)
@@ -71,12 +72,10 @@ fun MixScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
     var addLayerMenuScene by remember { mutableStateOf(-1) }
     val running = state.automation == "MIX"
 
-    LaunchedEffect(state.automation, state.mixScene, state.mixInTransition, state.mixLocked, state.mixPaused) {
-        history = hub.mix.history
-    }
     LaunchedEffect(state.automation) {
+        if (state.automation != "MIX") return@LaunchedEffect
         while (isActive) {
-            if (state.automation == "MIX") history = hub.mix.history
+            history = hub.mix.history
             delay(700)
         }
     }

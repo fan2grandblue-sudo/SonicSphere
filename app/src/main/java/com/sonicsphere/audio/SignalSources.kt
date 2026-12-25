@@ -89,7 +89,7 @@ data class WavData(
  */
 object WavLoader {
 
-    fun load(bytes: ByteArray): WavData? {
+    fun load(bytes: ByteArray, maxFrames: Int = Int.MAX_VALUE): WavData? {
         try {
             if (bytes.size < 12) return null
             if (!tagEquals(bytes, 0, "RIFF") || !tagEquals(bytes, 8, "WAVE")) return null
@@ -140,7 +140,7 @@ object WavLoader {
             val bytesPerSample = bits / 8
             val blockAlign = channels * bytesPerSample
             val frames = (dataSize / blockAlign).toInt()
-            if (frames <= 0) return null
+            if (frames <= 0 || frames > maxFrames) return null
             if (dataOffset.toLong() + frames.toLong() * blockAlign > total) return null
 
             val left = FloatArray(frames)

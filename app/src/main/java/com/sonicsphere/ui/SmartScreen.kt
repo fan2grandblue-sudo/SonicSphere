@@ -43,9 +43,8 @@ import kotlin.math.roundToInt
 @Composable
 fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
     val candidates = remember { ModeId.entries.filter { it in SmartConfig.DEFAULT_PROFILES } }
-    var cfg by remember {
-        mutableStateOf(SmartConfig(enabledProfiles = state.smartEnabledProfiles, sensitivity = state.smartSensitivity))
-    }
+    // Seeded from the hub (a profile may carry its own SMART config); kept locally while editing.
+    var cfg by remember { mutableStateOf(state.smartConfig) }
     val push: (SmartConfig) -> Unit = { next ->
         cfg = next
         hub.updateSmartConfig(next)
@@ -55,12 +54,10 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
     val running = state.automation == "SMART"
     val decision = state.smartDecision
 
-    LaunchedEffect(state.smartDecision?.profile, state.smartDecision?.content, state.smartLocked) {
-        history = hub.smart.history
-    }
     LaunchedEffect(state.automation) {
+        if (state.automation != "SMART") return@LaunchedEffect
         while (isActive) {
-            if (state.automation == "SMART") history = hub.smart.history
+            history = hub.smart.history
             delay(900)
         }
     }
@@ -143,7 +140,7 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
 
             // ------------------------------------------------------------ Lock
             SectionCard(title = "Verrouillage manuel", subtitle = "Gardez la main sur le profil appliqué", accent = SonicColors.Blue) {
-                val effectiveLock = lockChoice ?: decision?.profile ?: ModeId.SPATIAL_3D
+                val effectiveLock = lockChoice ?: decision?.profile ?: state.smartConfig.lockedProfile ?: ModeId.SPATIAL_3D
                 ToggleRow(
                     title = "Verrouiller le profil",
                     subtitle = "Si verrouillé, SMART explique toujours le signal mais conserve le profil choisi ci-dessous.",
@@ -169,14 +166,11 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
             SectionCard(title = "Réglages SMART", subtitle = "Sensibilité, catégories autorisées", accent = SonicColors.Violet) {
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Sensibilité de détection", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
-                    Text("${(state.smartSensitivity * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
+                    Text("${(cfg.sensitivity * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
                 }
                 Slider(
-                    value = state.smartSensitivity.coerceIn(0f, 1f),
-                    onValueChange = { v ->
-                        cfg = cfg.copy(sensitivity = v)
-                        hub.updateSmartConfig(cfg.copy(sensitivity = v))
-                    },
+                    value = cfg.sensitivity.coerceIn(0f, 1f),
+                    onValueChange = { v -> push(cfg.copy(sensitivity = v)) },
                     valueRange = 0f..1f,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -188,7 +182,7 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                 Text("PROFILS QUE SMART PEUT CHOISIR", style = MaterialTheme.typography.labelSmall, color = SonicColors.Blue, fontWeight = FontWeight.SemiBold)
                 MultiChipRow(
                     options = candidates.map { Modes.spec(it).name },
-                    selectedIndices = candidates.mapIndexedNotNull { i, id -> if (id in state.smartEnabledProfiles) i else null }.toSet(),
+                    selectedIndices = candidates.mapIndexedNotNull { i, id -> if (id in cfg.enabledProfiles) i else null }.toSet(),
                     onToggle = { index ->
                         val id = candidates[index]
                         val base = cfg.enabledProfiles
@@ -202,7 +196,7 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     accent = SonicColors.Success,
                 )
                 Text(
-                    "Profils autorisés : ${candidates.count { it in state.smartEnabledProfiles }} / ${candidates.size}",
+                    "Profils autorisés : ${candidates.count { it in cfg.enabledProfiles }} / ${candidates.size}",
                     style = MaterialTheme.typography.bodySmall,
                     color = SonicColors.TextSecondary,
                 )

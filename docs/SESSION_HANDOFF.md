@@ -5,11 +5,12 @@
 **Commit de référence (code + documentation) :** `1af2510f9abbe0e75f5606c33f058a9fa9f80fa0`
 **Branche de travail :** `freebuff/c0736b1944906f2be4bffc88`
 **HEAD :** le commit de référence, suivi du commit qui ajoute ce seul fichier (`git log -1 -- docs/SESSION_HANDOFF.md`).
+**Revue de code du 25/12/2026 :** corrections et simplifications de la couche Android **non commitées** dans l'arbre de travail (voir §4.5 et `git status`).
 **Dépôt distant :** aucun (pas de `remote`, pas de push). Voir « Blocages ».
 
 ## 1. État du dépôt
 
-- Dépôt Git local initialisé dans `/workspace/chats/c0736b1944906f2be4bffc88` ; arbre de travail propre après le commit de référence.
+- Dépôt Git local initialisé dans `/workspace/chats/c0736b1944906f2be4bffc88` ; arbre de travail propre après le commit de référence, puis modifié par la revue de code du 25/12/2026 (§4.5, non commitée).
 - 102 fichiers versionnés dans le commit `1af2510` (code, ressources, tests, documentation, CI, scripts, wrapper Gradle, licence Apache-2.0).
 - Aucun secret versionné : `local.properties` (chemin du SDK), `build/`, `.gradle/`, `*.apk`, `*.jks`, `.env*` sont exclus par `.gitignore`.
 - Commits antérieurs : `75db0e9 Initial cloud project`, `4ab8178 Import cloud project files` (import de l'espace de travail vide).
@@ -63,9 +64,9 @@ GRADLE=$HOME/tools/gradle-8.7/bin/gradle   # ou ./gradlew
 |---|---|
 | `$GRADLE :app:compileDebugKotlin` | `BUILD SUCCESSFUL` |
 | `$GRADLE :app:testDebugUnitTest` | `BUILD SUCCESSFUL` — **135 tests exécutés, 135 réussis, 0 échec, 0 ignoré, 0 erreur** |
-| `$GRADLE :app:lintDebug` | `BUILD SUCCESSFUL` — **0 erreur, 21 avertissements** |
+| `$GRADLE :app:lintDebug` | `BUILD SUCCESSFUL` — **0 erreur, 11 avertissements** |
 | `$GRADLE :app:assembleDebug` | `BUILD SUCCESSFUL` — APK debug généré |
-| `$GRADLE :app:testDebugUnitTest :app:assembleDebug` (exécution finale) | `BUILD SUCCESSFUL` en 10 s (tâches à jour) |
+| `$GRADLE testDebugUnitTest lintDebug assembleDebug` (revue de code du 25/12/2026) | `BUILD SUCCESSFUL` en 39 s — 135 tests, 0 erreur lint, APK debug régénéré |
 
 ### 4.1 Tests unitaires JVM (13 classes, 135 tests)
 
@@ -98,14 +99,13 @@ Rapports : `app/build/reports/tests/testDebugUnitTest/index.html` et XML dans `a
 
 ### 4.2 Lint Android
 
-`app/build/reports/lint-results-debug.txt` : **0 erreur, 21 avertissements**, dont :
+`app/build/reports/lint-results-debug.txt` (revue de code du 25/12/2026) : **0 erreur, 11 avertissements**, dont :
 
-- 5 `UnusedResources` (couleurs et une chaîne de canal non référencées) ;
 - 4 `UnusedAttribute` (`targetCellWidth`/`targetCellHeight` des widgets, API 31+ avec repli sur `minWidth`/`minHeight`) ;
-- 4 `ObsoleteSdkInt` ; 4 `GradleDependency` (versions plus récentes disponibles, non mises à jour volontairement) ;
-- 2 `SmallSp` (textes 10 sp dans les widgets) ; 1 `DiscouragedApi` (`ScheduledExecutorService.scheduleAtFixedRate` dans `EngineHub`) ; 1 `DataExtractionRules` (sauvegarde cloud non configurée).
+- 4 `GradleDependency` (versions plus récentes disponibles, non mises à jour volontairement) ;
+- 2 `SmallSp` (textes 10 sp dans les widgets) ; 1 `DataExtractionRules` (sauvegarde cloud non configurée).
 
-Aucun avertissement bloquant n'a été désactivé.
+Les 5 `UnusedResources` (4 couleurs et 1 chaîne), les 4 `ObsoleteSdkInt` et le `DiscouragedApi` (`scheduleAtFixedRate`) ont été corrigés lors de la revue. Aucun avertissement bloquant n'a été désactivé.
 
 ### 4.3 Performance mesurée (JVM de développement uniquement)
 
@@ -122,14 +122,32 @@ Les valeurs varient selon la charge de la VM (observé entre ≈ 25 × et ≈ 80
 ### 4.4 APK
 
 - Chemin : `app/build/outputs/apk/debug/app-debug.apk`
-- Taille : 26 221 513 octets (≈ 26,2 Mo)
-- SHA-256 : `d12f32ae6770896289dd9a71754f8e075eed20fe3d9b1b83a5f402230eeac10f`
+- Taille : 26 219 165 octets (≈ 26,2 Mo)
+- SHA-256 : `82daf3b59bc07f321553ccbafce78259f6a209e4eac48ef9fb4cf0dd4507da8d`
 - Type : APK **debug** signé avec la clé de debug standard (installation via `adb install -r`, pas de publication). Aucun build release ni signature de distribution n'est configuré.
 - Non installé ni lancé : aucun appareil ou émulateur disponible.
 
+### 4.5 Revue de code de la couche Android (25/12/2026, non commitée)
+
+Revue statique de tout le code, priorité à la couche Android jamais exécutée. **Aucune validation sur appareil n'a été ajoutée** : les corrections sont compilées et couvertes par les 135 tests JVM quand la logique le permet (historiques, chargement WAV), pas exécutées sur Android.
+
+Corrections de risques d'exécution :
+
+- `AudioService` : `startForegroundService()` toujours suivi de `startForeground()` ou `stopSelf()` (consentement de capture manquant, action inconnue, refus de `startForeground()`) ; repli sur le type `mediaPlayback` seul avant d'abandonner ; `onCaptureServiceRefused()` prévient le hub.
+- `EngineHub` : démarrages de service (capture, lecture, overlay) protégés par `try/catch` ; `render()` protégé sur le thread audio ; lecture arrêtée proprement sur échec ; `onServiceDestroyed()` ne joint plus le thread audio depuis le thread principal ; `automation` en `@Volatile`.
+- WAV : import borné à 48 Mo et 6 M trames décodées (≈ 125 s à 48 kHz, `WavLoader.load(bytes, maxFrames)`) pour éviter les `OutOfMemoryError` ; message explicite.
+- `ExternalCapture` : une ancienne session de lecture ne peut plus modifier l'état d'une nouvelle session (`record === rec`).
+- MIX/SMART : historiques protégés par verrou (lecture UI pendant écriture du thread de contrôle).
+- Overlay : l'état `overlayEnabled` du hub est synchronisé au démarrage, à l'échec, à la fermeture et à la destruction ; il n'est plus restauré depuis les préférences au démarrage du processus.
+- Cohérence : WAV et capture externe ne sont plus restaurés silencieusement au redémarrage ; changer de source ou charger un WAV arrête la capture ; la décision SMART est effacée quand SMART s'arrête ; MIX/SMART s'initialisent depuis `mixConfig`/`smartConfig` publiés dans `HubState` ; pas de double snackbar à l'application d'un profil ; visualiseur arrêté en pause, en bypass et hors écran (`repeatOnLifecycle`).
+
+Simplifications : code mort retiré dans `EngineHub` (champs, `shutdown()`, `clearMessage()`, `isSpatialDemo`), factorisation `play`/`pause`/`togglePlay`, fusion d'une branche dupliquée d'`applyProfile`, rafraîchissement des widgets uniquement sur changement d'état (un seul rafraîchissement différé de 300 ms après une action), `scheduleWithFixedDelay` à la place de `scheduleAtFixedRate`, Diagnostic sans double boucle, `LayerEditor` sans paramètre constant, icônes AutoMirrored (0 avertissement Kotlin), préférence d'opacité morte et doublons retirés, 4 couleurs et 1 chaîne inutilisées supprimées.
+
+Résultats de la revue : compilation sans avertissement Kotlin ; **135 tests JVM, 135 réussis** ; lint **0 erreur, 11 avertissements** ; APK debug 26 219 165 octets (`82daf3b5…07da8d`).
+
 ## 5. Ce qui est vérifié / non vérifié
 
-**Vérifié (JVM, hors Android) :** logique DSP et stabilité numérique, bypass, distinctivité des 27 modes, spatialisation et Ambisonics, conflits, MIX, SMART (analyseur, règles, hystérésis, verrouillage), profils (codec v1/v0, magasin), sources internes (synthé de démo, sinusoïde, WAV, rééchantillonnage), télémétrie et spectre, catalogue des modes, compilation Kotlin Android, lint, construction de l'APK debug.
+**Vérifié (JVM, hors Android) :** logique DSP et stabilité numérique, bypass, distinctivité des 27 modes, spatialisation et Ambisonics, conflits, MIX, SMART (analyseur, règles, hystérésis, verrouillage), profils (codec v1/v0, magasin), sources internes (synthé de démo, sinusoïde, WAV, rééchantillonnage), télémétrie et spectre, catalogue des modes, borne `maxFrames` du parseur WAV, compilation Kotlin Android, lint, construction de l'APK debug ; revue statique de la couche Android (sans exécution).
 
 **Non vérifié :** tout ce qui s'exécute sur Android — `AudioTrack`/`AudioRecord`, service de premier plan, notification, focus audio, `AudioPlaybackCapture`/`MediaProjection`, `AudioDeviceCallback`, overlay, widgets, permissions, tous les écrans Compose, comportement tactile, latence réelle, qualité perçue à l'écoute, batterie, mémoire, et le workflow GitHub Actions (jamais exécuté).
 
@@ -174,8 +192,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk   # nécessite un appar
 
 ## 9. Prochaine action précise
 
-1. Créer le dépôt GitHub `SonicSphere` (jeton ou interface web), ajouter `origin`, pousser la branche `main` (créée localement au même commit), vérifier que le workflow CI passe réellement, puis corriger les éventuels écarts entre CI et environnement local.
+1. Commiter la revue de code du 25/12/2026 si elle convient, créer le dépôt GitHub `SonicSphere` (jeton ou interface web), ajouter `origin`, pousser la branche `main` (créée localement au même commit, plus le commit de revue), vérifier que le workflow CI passe réellement, puis corriger les éventuels écarts entre CI et environnement local.
 2. Installer `app-debug.apk` sur un téléphone Android 10+ (idéalement aussi un émulateur API 29 et API 35) et dérouler la checklist de `docs/ROADMAP.md` section P1 : lecture de sources internes, bypass A/B, les 27 modes, MIX longue durée, SMART sur cas réels, changement de sortie audio, focus/appels, overlay, widgets, capture externe, batterie/mémoire. Consigner les mesures réelles dans `docs/TESTING.md`.
-3. Si un défaut apparaît sur appareil, le corriger en priorité ; points connus à surveiller : `scheduleAtFixedRate` dans `EngineHub`, comportement du service de premier plan lancé depuis overlay/widget en arrière-plan, latence/écho de la capture externe, tailles de texte 10 sp des widgets.
+3. Si un défaut apparaît sur appareil, le corriger en priorité ; points connus à surveiller : refus de `startForeground()`/repli de type sur Android 14+, comportement du service de premier plan lancé depuis un widget en arrière-plan, latence/écho de la capture externe, tailles de texte 10 sp des widgets, sortie `AudioTrack` après changement de route.
 4. Seulement après validation sur appareil : configurer une signature de release, créer le tag `v0.1.0-alpha01`, publier l'APK en artefact et rédiger la pre-release.
 5. Ensuite, attaquer `docs/ROADMAP.md` section P2 (reconfiguration de route, HRTF mesuré, éditeur MIX, import de fichiers via SAF, etc.).

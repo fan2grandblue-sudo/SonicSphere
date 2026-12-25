@@ -84,15 +84,15 @@ Automates déterministes, testables avec horloge injectée. Voir `docs/MIX_MODE.
 
 ### `audio` (Android)
 
-- `SignalSource` : `DemoSynthSource` (morceau procédural 120 BPM), `TestToneSource` (sinusoïde), `WavLoader`/`WavSource` (WAV PCM 8/16/24/32 bits et flottant 32 bits, mono→stéréo, rééchantillonnage linéaire vers 48 kHz).
+- `SignalSource` : `DemoSynthSource` (morceau procédural 120 BPM), `TestToneSource` (sinusoïde), `WavLoader`/`WavSource` (WAV PCM 8/16/24/32 bits et flottant 32 bits, mono→stéréo, rééchantillonnage linéaire vers 48 kHz). L'import Android est borné à 48 Mo et 6 M trames décodées (≈ 125 s à 48 kHz) pour éviter les pics mémoire.
 - `DeviceMonitor` : `AudioManager.getDevices(GET_DEVICES_OUTPUTS)` + `AudioDeviceCallback`, classification en `SPEAKER`, `WIRED`, `BLUETOOTH`, `USB`, `UNKNOWN`, libellé à partir des informations réellement exposées par Android.
 - `ExternalCapture` : `AudioRecord` + `AudioPlaybackCaptureConfiguration` (bêta), anneau de 2 s, thread de lecture, statuts `CaptureStatus`.
 
 ### `service` (Android)
 
-- `EngineHub` : singleton initialisé par `SonicApp`. État de contrôle muté uniquement sur le thread `sonic-control`. Publie `state: StateFlow<HubState>` (20 Hz, 5 Hz en mode économie), `profiles: StateFlow<List<Profile>>`. Expose `engine.telemetry`, `copySpectrum()`, `copySources()` pour le visualiseur.
+- `EngineHub` : singleton initialisé par `SonicApp`. État de contrôle muté uniquement sur le thread `sonic-control` ; le tick est planifié avec `scheduleWithFixedDelay` (pas de rattrapage massif après mise en cache du processus). Publie `state: StateFlow<HubState>` (20 Hz, 5 Hz en mode économie), `profiles: StateFlow<List<Profile>>`. `HubState` porte aussi les configurations MIX/SMART courantes (`mixConfig`, `smartConfig`). Les historiques MIX et SMART sont lus par l'UI sous verrou, car le thread de contrôle les écrit. Expose `engine.telemetry`, `copySpectrum()`, `copySources()` pour le visualiseur.
 - `PlaybackThread` (interne à `EngineHub`) : priorité `THREAD_PRIORITY_URGENT_AUDIO`, boucle source → `smart.analyze` (entrée pré-DSP, seulement en mode SMART) → `engine.render` → `AudioTrack.write` (blocage). Format : PCM flottant 32 bits si disponible, sinon PCM 16 bits. `AudioAttributes` : `USAGE_MEDIA`, `CONTENT_TYPE_MUSIC`, `CAPTURE_POLICY_BY_NONE` (le traitement n'est jamais recapturé par lui-même). Demande `PERFORMANCE_MODE_LOW_LATENCY` si l'option est active. En cas d'erreur d'écriture, la piste est recréée.
-- `AudioService` : service de premier plan. `START` → type `mediaPlayback`. `START_CAPTURE` → passe d'abord en premier plan avec `mediaPlayback|mediaProjection`, puis appelle `EngineHub.onCaptureServiceReady()` qui crée le `MediaProjection` (ordre imposé par Android 14+). Notification avec actions Pause/Lecture, Bypass, Arrêter.
+- `AudioService` : service de premier plan. `START` → type `mediaPlayback`. `START_CAPTURE` → passe d'abord en premier plan avec `mediaPlayback|mediaProjection`, puis appelle `EngineHub.onCaptureServiceReady()` qui crée le `MediaProjection` (ordre imposé par Android 14+). Notification avec actions Pause/Lecture, Bypass, Arrêter. Si `startForeground()` est refusé, le service revient au type `mediaPlayback` seul quand c'était possible, sinon il s'arrête (`stopSelf()`) et prévient le hub : `startForegroundService()` n'est jamais laissé sans `startForeground()` ni arrêt.
 
 ### `overlay`, `widget`, `ui`
 
@@ -130,7 +130,7 @@ Voir `docs/OVERLAY_AND_WIDGET.md`. Les écrans Compose lisent `EngineHub.state` 
 
 - Le changement de périphérique de sortie est détecté par `DeviceMonitor` (ajout/retrait) et par la recréation de la piste en cas d'erreur d'écriture ; il n'y a pas encore de reconfiguration planifiée par `AudioRouting` sur le thread de contrôle (à valider sur appareil).
 - `SignalAnalyzer.analyze()` et `SmartEngine.reset()` peuvent s'exécuter concurrencent sur deux threads ; les structures sont des primitives `@Volatile` et des tableaux à double tampon, sans corruption possible, mais la réinitialisation pendant l'analyse n'est pas atomique (impacte au pire une fenêtre d'analyse).
-- L'interface et le hub ne sont liés que par le singleton `EngineHub` ; si le processus est tué, l'état de lecture est perdu (les profils et réglages persistent).
+- L'interface et le hub ne sont liés que par le singleton `EngineHub` ; si le processus est tué, l'état de lecture est perdu (les profils et réglages persistent ; l'état actif de l'overlay et la source WAV ne sont pas restaurés).
 - Aucune mesure CPU/latence sur téléphone n'a été effectuée. Le pourcentage CPU affiché est `temps moyen de render() / durée du bloc audio`, mesuré par `System.nanoTime()`.
 
 ## 6. Sécurité et confidentialité

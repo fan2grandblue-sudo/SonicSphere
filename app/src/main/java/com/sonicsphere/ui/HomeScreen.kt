@@ -227,7 +227,7 @@ fun HomeScreen(
                     hub = hub,
                     modifier = Modifier.fillMaxWidth().height(200.dp),
                     compact = true,
-                    active = state.playing || state.serviceRunning,
+                    active = state.playing,
                     playing = state.playing,
                     lowPower = state.energyMode,
                 )

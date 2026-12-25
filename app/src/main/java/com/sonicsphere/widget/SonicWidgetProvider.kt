@@ -287,11 +287,10 @@ abstract class SonicWidgetProviderBase : AppWidgetProvider() {
             WidgetActions.ACTION_MIX,
             WidgetActions.ACTION_SMART,
             WidgetActions.ACTION_APPLY_FAVORITE -> {
-                // Immediate refresh + delayed refresh (hub applies changes on its control thread).
+                // The hub applies the action on its control thread: one refresh shortly after is enough.
                 val pending = goAsync()
                 try {
                     WidgetRenderer.handleAction(context, intent)
-                    WidgetRenderer.updateAll(context)
                 } catch (t: Throwable) {
                     // Never crash the launcher process because of a widget click.
                 }
@@ -302,7 +301,7 @@ abstract class SonicWidgetProviderBase : AppWidgetProvider() {
                     } finally {
                         try { pending.finish() } catch (_: Throwable) {}
                     }
-                }, 450L)
+                }, 300L)
             }
             WidgetActions.ACTION_REFRESH -> {
                 if (WidgetRefreshGate.allow(System.currentTimeMillis())) {

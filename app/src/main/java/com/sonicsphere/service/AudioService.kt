@@ -13,7 +13,6 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import com.sonicsphere.R
 import com.sonicsphere.ui.MainActivity
 
@@ -77,15 +76,13 @@ class AudioService : Service() {
         }
         when (action) {
             ACTION_START -> {
-                startAsForeground(listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK))
+                if (!startAsForeground(listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK))) stopSelf()
             }
             ACTION_TOGGLE_PLAY -> {
-                ensureForeground(hub)
-                hub.togglePlay()
+                if (ensureForeground()) hub.togglePlay() else stopSelf()
             }
             ACTION_TOGGLE_BYPASS -> {
-                ensureForeground(hub)
-                hub.toggleBypass()
+                if (ensureForeground()) hub.toggleBypass() else stopSelf()
             }
             ACTION_START_CAPTURE -> {
                 val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
@@ -96,21 +93,22 @@ class AudioService : Service() {
                     intent?.getParcelableExtra(EXTRA_RESULT_DATA)
                 }
                 if (data == null) {
-                    hub.stopExternalCapture()
+                    hub.onCaptureServiceRefused()
+                    stopSelf()
                     return START_NOT_STICKY
                 }
-                try {
-                    // On Android 14+ the mediaProjection FGS must be running BEFORE getMediaProjection().
-                    startAsForeground(
-                        listOf(
-                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
-                        )
+                // On Android 14+ the mediaProjection FGS must be running BEFORE getMediaProjection().
+                val started = startAsForeground(
+                    listOf(
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
                     )
+                )
+                if (started) {
                     hub.onCaptureServiceReady(resultCode, data)
-                } catch (t: Throwable) {
-                    Log.e(TAG, "capture FGS start failed", t)
-                    hub.stopExternalCapture()
+                } else {
+                    hub.onCaptureServiceRefused()
+                    stopSelf()
                 }
             }
             ACTION_STOP -> {
@@ -119,18 +117,21 @@ class AudioService : Service() {
                 stopForegroundCompat()
                 stopSelf()
             }
+            // Unknown action: never leave startForegroundService() without startForeground() or stopSelf().
+            else -> stopSelf()
         }
         return START_NOT_STICKY
     }
 
-    private fun ensureForeground(hub: EngineHub) {
-        if (runningInstance != null && foregroundStarted) return
-        startAsForeground(listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK))
-    }
-
     private var foregroundStarted = false
 
-    private fun startAsForeground(types: List<Int>) {
+    private fun ensureForeground(): Boolean {
+        if (foregroundStarted) return true
+        return startAsForeground(listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK))
+    }
+
+    /** Promotes the service to foreground with [types]. Returns false when Android refuses. */
+    private fun startAsForeground(types: List<Int>): Boolean {
         val state = hub?.state?.value
         val playing = state?.playing ?: false
         val notif = buildNotification(state?.activeModeName ?: "Sonic Sphere", state?.bypass ?: false, playing)
@@ -139,14 +140,22 @@ class AudioService : Service() {
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notif, mask)
             foregroundStarted = true
+            return true
         } catch (t: Throwable) {
-            Log.e(TAG, "startForeground failed", t)
-            // Fall back to a plain foreground notification without type mask.
-            try {
-                startForeground(NOTIFICATION_ID, notif)
-                foregroundStarted = true
-            } catch (_: Throwable) {}
+            Log.e(TAG, "startForeground failed (types=$mask)", t)
         }
+        // On Android 14+, a mask that includes mediaProjection is refused without a fresh consent:
+        // fall back to the mediaPlayback type alone so the service is still legitimately foreground.
+        if (mask != ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) {
+            try {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                foregroundStarted = true
+                return true
+            } catch (t: Throwable) {
+                Log.e(TAG, "fallback startForeground failed", t)
+            }
+        }
+        return false
     }
 
     private fun stopForegroundCompat() {
@@ -157,14 +166,12 @@ class AudioService : Service() {
     }
 
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (nm.getNotificationChannel(CHANNEL_ID) == null) {
-                val ch = NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel_engine), NotificationManager.IMPORTANCE_LOW)
-                ch.description = "Moteur audio Sonic Sphere en cours d'exécution"
-                ch.setShowBadge(false)
-                nm.createNotificationChannel(ch)
-            }
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+            val ch = NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel_engine), NotificationManager.IMPORTANCE_LOW)
+            ch.description = "Moteur audio Sonic Sphere en cours d'exécution"
+            ch.setShowBadge(false)
+            nm.createNotificationChannel(ch)
         }
     }
 
@@ -207,11 +214,6 @@ class AudioService : Service() {
         if (foregroundStarted) stopForegroundCompat()
         hub?.onServiceDestroyed()
         super.onDestroy()
-    }
-
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        // Keep playing if the user only swiped the activity away while audio is running.
-        super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

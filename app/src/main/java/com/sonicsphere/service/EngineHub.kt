@@ -105,8 +105,6 @@ data class HubState(
     val mixLocked: Boolean = false,
     val smartLocked: Boolean = false,
     val smartDecision: SmartDecision? = null,
-    val smartEnabledProfiles: Set<ModeId> = SmartConfig.DEFAULT_PROFILES,
-    val smartSensitivity: Float = 0.5f,
     val levels: Levels = Levels(),
     val output: OutputInfo = OutputInfo(),
     val cpuPercent: Float = 0f,
@@ -119,10 +117,10 @@ data class HubState(
     val overlayEnabled: Boolean = false,
     val activeProfileId: String? = null,
     val activeProfileName: String? = null,
+    val mixConfig: MixConfig = MixConfig(),
+    val smartConfig: SmartConfig = SmartConfig(),
     val message: String = "",
-) {
-    val isSpatialDemo: Boolean get() = activeMode == ModeId.SPATIAL_3D
-}
+)
 
 /** Diagnostics snapshot for the Diagnostic screen. */
 data class DiagnosticsInfo(
@@ -163,7 +161,9 @@ class EngineHub private constructor(private val appContext: Context) {
         private const val TAG = "SonicHub"
         private const val PREFS = "sonic_sphere_prefs"
         private const val KEY_PROFILES = "profiles_json_v1"
-        private const val KEY_STATE = "hub_state_v1"
+        private const val MAX_WAV_BYTES = 48 * 1024 * 1024
+        /** Maximum decoded stereo frames kept in memory (~125 s at 48 kHz; two float arrays = 48 MB). */
+        private const val MAX_WAV_FRAMES = 6_000_000
 
         @Volatile private var instance: EngineHub? = null
 
@@ -204,7 +204,8 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     // ------------------------------------------------------------------ control state (control thread only)
-    private var automation: String = "NONE" // NONE | MIX | SMART
+    // Read by the audio thread (SMART analysis gate), hence @Volatile.
+    @Volatile private var automation: String = "NONE" // NONE | MIX | SMART
     private var activeMode: ModeId = ModeId.SPATIAL_3D
     private var customLayers: List<LayerConfig> = defaultCustomLayers()
     private var masterIntensity: Float = 1f
@@ -226,16 +227,12 @@ class EngineHub private constructor(private val appContext: Context) {
 
     private var lastStaticSig: String = ""
     private var lastMixFrame: com.sonicsphere.core.mix.MixFrame? = null
-    private var lastMixSig: String = ""
     private var lastSmartSig: String = ""
     private var lastLayersForConflicts: List<LayerConfig>? = null
     private var conflicts: List<Conflict> = emptyList()
     private var effectiveLayers: List<LayerConfig> = emptyList()
     private var beatPulse: Float = 0f
-    private var lastTransientSeen: Long = 0L
     private var lastStateEmitMs: Long = 0L
-    private var lastDecision: SmartDecision? = null
-    private var lastAnalyzerRms: Float = -90f
 
     // ------------------------------------------------------------------ playback state (shared with audio thread)
     @Volatile private var playing: Boolean = false
@@ -257,9 +254,7 @@ class EngineHub private constructor(private val appContext: Context) {
     private var mediaProjection: MediaProjection? = null
     private var demoSynth: DemoSynthSource? = null
     private var testTone: TestToneSource? = null
-    private var wavSource: WavSource? = null
-    private var wavData: com.sonicsphere.audio.WavData? = null
-    private var wavResampled: com.sonicsphere.audio.WavSource? = null
+    private var wavResampled: WavSource? = null
 
     private var audioFocusRequest: AudioFocusRequest? = null
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -282,15 +277,17 @@ class EngineHub private constructor(private val appContext: Context) {
             captureMessage = "Permission micro (RECORD_AUDIO) requise pour la capture externe."
         }
         buildInternalSource()
-        control.scheduleAtFixedRate({ safeTick() }, 0, 50, TimeUnit.MILLISECONDS)
+        control.scheduleWithFixedDelay({ safeTick() }, 0, 50, TimeUnit.MILLISECONDS)
     }
 
     private fun loadSettings() {
         energyMode = prefs.getBoolean("energy_mode", false)
         preferLowLatency = prefs.getBoolean("prefer_low_latency", true)
-        overlayEnabled = prefs.getBoolean("overlay_enabled", false)
+        // The overlay service is not restarted with the process: its live state always starts as disabled.
+        overlayEnabled = false
         sourceKind = runCatching { SourceKind.valueOf(prefs.getString("source_kind", SourceKind.DEMO_SYNTH.name) ?: SourceKind.DEMO_SYNTH.name) }.getOrDefault(SourceKind.DEMO_SYNTH)
-        if (sourceKind == SourceKind.EXTERNAL_CAPTURE) sourceKind = SourceKind.DEMO_SYNTH
+        // Capture needs a fresh consent and a WAV must be re-imported: never restore them silently.
+        if (sourceKind == SourceKind.EXTERNAL_CAPTURE || sourceKind == SourceKind.WAV_FILE) sourceKind = SourceKind.DEMO_SYNTH
         testToneHz = prefs.getFloat("test_tone_hz", 440f).coerceIn(40f, 4000f)
         masterIntensity = prefs.getFloat("master_intensity", 1f).coerceIn(0f, 1.5f)
         masterGainDb = prefs.getFloat("master_gain_db", 0f).coerceIn(-12f, 12f)
@@ -306,7 +303,6 @@ class EngineHub private constructor(private val appContext: Context) {
         prefs.edit()
             .putBoolean("energy_mode", energyMode)
             .putBoolean("prefer_low_latency", preferLowLatency)
-            .putBoolean("overlay_enabled", overlayEnabled)
             .putString("source_kind", sourceKind.name)
             .putFloat("test_tone_hz", testToneHz)
             .putFloat("master_intensity", masterIntensity)
@@ -405,9 +401,8 @@ class EngineHub private constructor(private val appContext: Context) {
                 val profileSpec = Modes.spec(decision.profile)
                 val base = if (decision.profile == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(profileSpec, route)
                 val layers = if (decision.freezeMotion) freezeMotion(base) else base
-                val frozen = if (decision.freezeMotion) layers else layers
-                val params = compileParams(frozen, false, "SMART · ${profileSpec.name}")
-                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|${layersSignature(decision.profile, frozen, false)}"
+                val params = compileParams(layers, false, "SMART · ${profileSpec.name}")
+                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|${layersSignature(decision.profile, layers, false)}"
                 if (sig != lastSmartSig) {
                     lastSmartSig = sig
                     // Decision intensity scales the layers through masterIntensity-independent mixing.
@@ -421,7 +416,6 @@ class EngineHub private constructor(private val appContext: Context) {
                 stateBypass = false
                 displayName = "SMART · ${profileSpec.name}"
                 updateConflictsIfNeeded(layers)
-                lastDecision = decision
                 // Rhythm pulse for 8D sync.
                 val m = smart.analyzer.current()
                 if (m.transient && m.tempoConfidence > 0.35f) beatPulse = 1f
@@ -459,24 +453,17 @@ class EngineHub private constructor(private val appContext: Context) {
             lastServiceUpdateMs = now
             AudioService.updateNotificationIfRunning(appContext, displayName, stateBypass, playing)
         }
-        // Widgets are refreshed by AudioService/Widget provider through a debounced broadcast.
-        maybeRefreshWidgets(displayName, stateBypass, route)
+        // Widgets refresh on significant state changes; the provider also applies its own rate limit.
+        maybeRefreshWidgets(displayName, stateBypass)
     }
 
     private var lastWidgetKey: String = ""
-    private var lastWidgetPushMs: Long = 0L
 
-    private fun maybeRefreshWidgets(displayName: String, stateBypass: Boolean, route: OutputRoute) {
+    private fun maybeRefreshWidgets(displayName: String, stateBypass: Boolean) {
         val key = "$displayName|$stateBypass|$playing|$automation|${sourceKind.name}|${captureStatus.name}|$activeMode|${(masterIntensity * 10).toInt()}"
-        val now = nowMs()
-        if (key != lastWidgetKey || now - lastWidgetPushMs > 15_000L) {
-            if (key != lastWidgetKey) {
-                lastWidgetKey = key
-                lastWidgetPushMs = now
-                SonicWidgetRefresh.request(appContext)
-            } else {
-                lastWidgetPushMs = now
-            }
+        if (key != lastWidgetKey) {
+            lastWidgetKey = key
+            SonicWidgetRefresh.request(appContext)
         }
     }
 
@@ -486,7 +473,6 @@ class EngineHub private constructor(private val appContext: Context) {
         val cpu = if (t.avgBlockNanos > 0f) (t.avgBlockNanos / (blockSeconds * 1_000_000_000f) * 100f).coerceIn(0f, 400f) else 0f
         val layers = effectiveLayers
         val mixFrameInfo = if (automation == "MIX") lastMixFrame else null
-        val smartCfg = smartConfig
         val output = OutputInfo(
             route = route,
             label = if (outputOverride != null) "${route.label} (forcée)" else currentRouteLabel,
@@ -517,10 +503,8 @@ class EngineHub private constructor(private val appContext: Context) {
             mixProgress = mixFrameInfo?.transitionProgress ?: 0f,
             mixPaused = mixFrameInfo?.paused ?: false,
             mixLocked = mixFrameInfo?.locked ?: false,
-            smartLocked = smartCfg.locked,
+            smartLocked = smartConfig.locked,
             smartDecision = smartDecision,
-            smartEnabledProfiles = smartCfg.enabledProfiles,
-            smartSensitivity = smartCfg.sensitivity,
             levels = Levels(t.outPeak, t.outRms, t.limiterGrDb, t.compressorGrDb, t.correlation),
             output = output,
             cpuPercent = cpu,
@@ -533,49 +517,52 @@ class EngineHub private constructor(private val appContext: Context) {
             overlayEnabled = overlayEnabled,
             activeProfileId = activeProfileId,
             activeProfileName = activeProfileName,
+            mixConfig = mixConfig,
+            smartConfig = smartConfig,
             message = message,
         )
     }
 
-    private fun clearMessage() { message = "" }
-
     // ------------------------------------------------------------------ playback control
 
-    /** Starts the foreground service (needed before playback or capture). */
-    private fun ensureService() {
-        if (serviceRunning) return
+    /** Starts the foreground service (needed before playback or capture). Returns false when Android refuses it. */
+    private fun ensureService(): Boolean {
+        if (serviceRunning) return true
         val intent = Intent(appContext, AudioService::class.java).setAction(AudioService.ACTION_START)
-        try {
+        return try {
             ContextCompat.startForegroundService(appContext, intent)
+            true
         } catch (t: Throwable) {
             Log.w(TAG, "foreground service start refused", t)
             message = "Android a refusé le démarrage du service en arrière-plan. Ouvrez l'application et relancez la lecture."
+            false
         }
     }
 
-    fun play() {
-        post {
-            if (playing) return@post
-            ensureService()
-            playing = true
-            requestAudioFocus()
-            startPlaybackThread()
+    fun play() = post { startPlayback() }
+
+    fun pausePlayback() = post { stopPlayback() }
+
+    fun togglePlay() = post { if (playing) stopPlayback() else startPlayback() }
+
+    private fun startPlayback() {
+        if (playing) return
+        if (!ensureService()) {
             tick()
+            return
         }
+        playing = true
+        requestAudioFocus()
+        startPlaybackThread()
+        tick()
     }
 
-    fun pausePlayback() {
-        post {
-            if (!playing) return@post
-            playing = false
-            stopPlaybackThread()
-            abandonAudioFocus()
-            tick()
-        }
-    }
-
-    fun togglePlay() {
-        post { if (playing) { playing = false; stopPlaybackThread(); abandonAudioFocus(); tick() } else { ensureService(); playing = true; requestAudioFocus(); startPlaybackThread(); tick() } }
+    private fun stopPlayback() {
+        if (!playing) return
+        playing = false
+        stopPlaybackThread()
+        abandonAudioFocus()
+        tick()
     }
 
     fun setBypass(value: Boolean) {
@@ -590,6 +577,7 @@ class EngineHub private constructor(private val appContext: Context) {
         post {
             automation = "NONE"
             mix.stop()
+            smartDecision = null
             activeMode = id
             activeProfileId = null
             activeProfileName = null
@@ -635,9 +623,9 @@ class EngineHub private constructor(private val appContext: Context) {
     fun startMix() {
         post {
             automation = "MIX"
+            smartDecision = null
             mix.updateConfig(mixConfig)
             mix.start(nowMs())
-            lastMixSig = ""
             tick()
         }
     }
@@ -662,7 +650,6 @@ class EngineHub private constructor(private val appContext: Context) {
         post {
             mixConfig = cfg
             mix.updateConfig(cfg)
-            if (automation == "MIX") { lastMixSig = "" }
             tick()
         }
     }
@@ -680,7 +667,16 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     fun stopSmart() {
-        post { if (automation == "SMART") { automation = "NONE"; lastStaticSig = ""; beatPulse = 0f; engine.beatPulse = 0f }; tick() }
+        post {
+            if (automation == "SMART") {
+                automation = "NONE"
+                smartDecision = null
+                lastStaticSig = ""
+                beatPulse = 0f
+                engine.beatPulse = 0f
+            }
+            tick()
+        }
     }
 
     fun updateSmartConfig(cfg: SmartConfig) {
@@ -712,14 +708,13 @@ class EngineHub private constructor(private val appContext: Context) {
         post {
             automation = "NONE"
             mix.stop()
+            smartDecision = null
             activeProfileId = profile.id
             activeProfileName = profile.name
             activeMode = profile.modeId
             masterIntensity = profile.masterIntensity.coerceIn(0f, 1.5f)
             masterGainDb = profile.masterGainDb.coerceIn(-24f, 12f)
-            if (profile.id.startsWith("mode_") && profile.layers.isEmpty() && profile.modeId != ModeId.CUSTOM) {
-                bypass = profile.modeId == ModeId.ORIGINAL
-            } else if (profile.id.startsWith("mode_")) {
+            if (profile.id.startsWith("mode_")) {
                 bypass = profile.modeId == ModeId.ORIGINAL
             } else {
                 customLayers = profile.layers
@@ -811,6 +806,7 @@ class EngineHub private constructor(private val appContext: Context) {
                 message = "La capture externe demande un consentement (bouton Démarrer la capture)."
                 tick(); return@post
             }
+            if (sourceKind == SourceKind.EXTERNAL_CAPTURE) stopExternalCapture()
             sourceKind = kind
             captureStatus = if (capture == null) initialCaptureStatus() else captureStatus
             buildInternalSource()
@@ -833,7 +829,7 @@ class EngineHub private constructor(private val appContext: Context) {
             var ok = false
             var msg = ""
             try {
-                val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
+                var bytes: ByteArray? = appContext.contentResolver.openInputStream(uri)?.use { input ->
                     val buf = java.io.ByteArrayOutputStream()
                     val chunk = ByteArray(64 * 1024)
                     var total = 0
@@ -841,7 +837,7 @@ class EngineHub private constructor(private val appContext: Context) {
                         val n = input.read(chunk)
                         if (n < 0) break
                         total += n
-                        if (total > 120 * 1024 * 1024) throw IllegalStateException("Fichier WAV trop volumineux (max 120 Mo)")
+                        if (total > MAX_WAV_BYTES) throw IllegalStateException("Fichier WAV trop volumineux (max 48 Mo)")
                         buf.write(chunk, 0, n)
                     }
                     buf.toByteArray()
@@ -849,24 +845,30 @@ class EngineHub private constructor(private val appContext: Context) {
                 if (bytes == null) {
                     msg = "Impossible d'ouvrir le fichier."
                 } else {
-                    val data = WavLoader.load(bytes)
+                    val data = WavLoader.load(bytes, MAX_WAV_FRAMES)
+                    bytes = null // let the raw file buffer be collected before a possible resample
                     if (data == null) {
-                        msg = "Format WAV non pris en charge (PCM 8/16/24/32 bits ou flottant 32 bits attendu)."
+                        msg = "Format WAV non pris en charge ou fichier trop long (max 125 s ; PCM 8/16/24/32 bits ou flottant 32 bits attendu)."
                     } else {
-                        val res = if (data.sampleRate == SAMPLE_RATE) data else WavLoader.resample(data, SAMPLE_RATE)
-                        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "audio.wav"
-                        post {
-                            wavData = res
-                            wavResampled = WavSource(res, loop = true)
-                            wavName = name
-                            sourceKind = SourceKind.WAV_FILE
-                            buildInternalSource()
-                            saveSettings()
-                            message = "WAV chargé : $name (${"%.1f".format(res.durationSec)} s)"
-                            tick()
+                        val outFrames = data.frames.toLong() * SAMPLE_RATE / data.sampleRate
+                        if (outFrames > MAX_WAV_FRAMES) {
+                            msg = "Fichier WAV trop long après rééchantillonnage à 48 kHz (max 125 s)."
+                        } else {
+                            val res = if (data.sampleRate == SAMPLE_RATE) data else WavLoader.resample(data, SAMPLE_RATE)
+                            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "audio.wav"
+                            post {
+                                if (capture != null) stopExternalCapture()
+                                wavResampled = WavSource(res, loop = true)
+                                wavName = name
+                                sourceKind = SourceKind.WAV_FILE
+                                buildInternalSource()
+                                saveSettings()
+                                message = "WAV chargé : $name (${"%.1f".format(res.durationSec)} s)"
+                                tick()
+                            }
+                            ok = true
+                            msg = name
                         }
-                        ok = true
-                        msg = name
                     }
                 }
             } catch (t: Throwable) {
@@ -894,7 +896,14 @@ class EngineHub private constructor(private val appContext: Context) {
             .setAction(AudioService.ACTION_START_CAPTURE)
             .putExtra(AudioService.EXTRA_RESULT_CODE, resultCode)
             .putExtra(AudioService.EXTRA_RESULT_DATA, data)
-        ContextCompat.startForegroundService(appContext, intent)
+        try {
+            ContextCompat.startForegroundService(appContext, intent)
+        } catch (t: Throwable) {
+            Log.w(TAG, "capture service start refused", t)
+            captureStatus = CaptureStatus.ERROR
+            captureMessage = "Android a refusé de démarrer la capture (service en arrière-plan bloqué)."
+            post { tick() }
+        }
     }
 
     /** Called on the main thread by [AudioService] once the FGS is foreground with mediaProjection type. */
@@ -936,8 +945,7 @@ class EngineHub private constructor(private val appContext: Context) {
             post {
                 sourceKind = SourceKind.EXTERNAL_CAPTURE
                 sourceKindVolatile = sourceKind
-                if (!playing) {
-                    ensureService()
+                if (!playing && ensureService()) {
                     playing = true
                     requestAudioFocus()
                     startPlaybackThread()
@@ -994,13 +1002,19 @@ class EngineHub private constructor(private val appContext: Context) {
 
     fun setOverlayEnabled(enabled: Boolean) {
         post {
-            overlayEnabled = enabled
-            saveSettings()
             val intent = Intent(appContext, com.sonicsphere.overlay.OverlayService::class.java)
             if (enabled) {
                 intent.action = com.sonicsphere.overlay.OverlayService.ACTION_SHOW
-                try { appContext.startService(intent) } catch (t: Throwable) { Log.w(TAG, "overlay start failed", t) }
+                overlayEnabled = try {
+                    appContext.startService(intent)
+                    true
+                } catch (t: Throwable) {
+                    Log.w(TAG, "overlay start failed", t)
+                    message = "Android a refusé d'afficher l'overlay."
+                    false
+                }
             } else {
+                overlayEnabled = false
                 intent.action = com.sonicsphere.overlay.OverlayService.ACTION_HIDE
                 try { appContext.startService(intent) } catch (_: Throwable) {}
             }
@@ -1052,16 +1066,27 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     fun onServiceDestroyed() {
-        serviceRunning = false
-        if (playing) {
-            playing = false
-            stopPlaybackThread()
-            abandonAudioFocus()
+        // Stop playback on the control thread: joining the audio thread must not block the main thread.
+        post {
+            serviceRunning = false
+            if (playing) {
+                playing = false
+                stopPlaybackThread()
+                abandonAudioFocus()
+                tick()
+            }
         }
     }
 
     /** Service calls this after startForeground() with mediaProjection type. */
     fun onCaptureServiceReady(resultCode: Int, data: Intent) = beginCaptureInternal(resultCode, data)
+
+    /** Service calls this when Android refused the capture foreground service or its consent data. */
+    fun onCaptureServiceRefused() {
+        captureStatus = CaptureStatus.ERROR
+        captureMessage = "Android a refusé de démarrer le service de capture."
+        post { tick() }
+    }
 
     // ------------------------------------------------------------------ audio focus
     private fun requestAudioFocus() {
@@ -1123,7 +1148,6 @@ class EngineHub private constructor(private val appContext: Context) {
     private inner class PlaybackThread : Thread("sonic-playback") {
         @Volatile var running = true
         private var source: SignalSource? = null
-        private var handle: TrackHandle? = null
 
         override fun run() {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -1137,13 +1161,13 @@ class EngineHub private constructor(private val appContext: Context) {
             if (first == null) {
                 post {
                     playing = false
+                    abandonAudioFocus()
                     message = "Impossible d'ouvrir la sortie audio."
                     tick()
                 }
                 return
             }
             var t: TrackHandle = first
-            handle = first
             try { t.track.play() } catch (e: Throwable) {
                 Log.e(TAG, "AudioTrack.play failed", e)
             }
@@ -1176,7 +1200,20 @@ class EngineHub private constructor(private val appContext: Context) {
                 }
 
                 // 3. DSP ---------------------------------------------------------
-                engine.render(inL, inR, outL, outR, BLOCK_FRAMES)
+                try {
+                    engine.render(inL, inR, outL, outR, BLOCK_FRAMES)
+                } catch (e: Throwable) {
+                    Log.e(TAG, "DSP render failed", e)
+                    post {
+                        if (playing) {
+                            playing = false
+                            abandonAudioFocus()
+                            message = "Erreur interne du moteur audio : lecture arrêtée."
+                            tick()
+                        }
+                    }
+                    break
+                }
 
                 // 4. Output ------------------------------------------------------
                 try {
@@ -1187,7 +1224,7 @@ class EngineHub private constructor(private val appContext: Context) {
                         t.releaseQuietly()
                         val nt = createTrack()
                         if (nt != null) {
-                            t = nt; handle = nt
+                            t = nt
                             try { nt.track.play() } catch (_: Throwable) {}
                         } else {
                             Thread.sleep(50)
@@ -1198,7 +1235,6 @@ class EngineHub private constructor(private val appContext: Context) {
                 }
             }
             t.releaseQuietly()
-            handle = null
         }
 
         private fun createTrack(): TrackHandle? {
@@ -1238,7 +1274,7 @@ class EngineHub private constructor(private val appContext: Context) {
                     // Estimated output latency: AudioTrack buffer duration (not an end-to-end measurement).
                     trackLatencyMs = framesTarget.toFloat() / sampleRate * 1000f
                     trackLowLatencyGranted = try {
-                        if (preferLowLatency && android.os.Build.VERSION.SDK_INT >= 29) tr.performanceMode == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY else false
+                        preferLowLatency && tr.performanceMode == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY
                     } catch (_: Throwable) { false }
                     return TrackHandle(tr, encoding)
                 } catch (t: Throwable) {
@@ -1268,14 +1304,6 @@ class EngineHub private constructor(private val appContext: Context) {
         fun releaseQuietly() {
             try { track.pause(); track.flush(); track.release() } catch (_: Throwable) {}
         }
-    }
-
-    fun shutdown() {
-        try {
-            mainHandler.post { stopCaptureInternal() }
-            post { playing = false; stopPlaybackThread(); abandonAudioFocus() }
-            deviceMonitor.stop()
-        } catch (_: Throwable) {}
     }
 }
 

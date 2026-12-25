@@ -8,7 +8,6 @@ import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -36,12 +35,9 @@ fun describeAvailability(context: Context): String = buildAvailabilityNote(conte
 
 private fun buildAvailabilityNote(context: Context): String {
     val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-    val androidOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     return buildString {
         append("Capture audio d'autres applications (AudioPlaybackCapture) : ")
-        append("Android 10+ requis (")
-        append(if (androidOk) "OK sur cet appareil" else "non pris en charge ici")
-        append("), permission micro RECORD_AUDIO ")
+        append("permission micro RECORD_AUDIO ")
         append(if (granted) "accordée" else "NON accordée")
         append(", consentement utilisateur obligatoire à chaque session. ")
         append("Les applications sources peuvent refuser la capture (policy ou allowAudioPlaybackCapture=false) ; ")
@@ -65,9 +61,6 @@ class ExternalCapture(private val context: Context) {
     companion object {
         /** Ring capacity in frames (~2 s at 48 kHz). */
         private const val CAPACITY = 2 * 48000
-
-        /** Same note as the top-level [describeAvailability]. */
-        fun describeAvailability(context: Context): String = buildAvailabilityNote(context)
     }
 
     private val ringL = FloatArray(CAPACITY)
@@ -131,10 +124,6 @@ class ExternalCapture(private val context: Context) {
             count = 0
         }
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            notifyStatus(CaptureStatus.UNSUPPORTED, "La capture de lecture nécessite Android 10 ou plus récent.")
-            return false
-        }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             notifyStatus(CaptureStatus.NEEDS_PERMISSION, "Permission micro (RECORD_AUDIO) requise pour la capture externe.")
             return false
@@ -311,7 +300,8 @@ class ExternalCapture(private val context: Context) {
         val fl = FloatArray(chunkShorts / 2)
         val fr = FloatArray(chunkShorts / 2)
         try {
-            while (!stopRequested && active) {
+            // `record === rec` ends this loop as soon as a newer session replaces it.
+            while (!stopRequested && active && record === rec) {
                 val n = try {
                     rec.read(shorts, 0, chunkShorts)
                 } catch (t: Throwable) {
@@ -343,9 +333,11 @@ class ExternalCapture(private val context: Context) {
         } catch (t: Throwable) {
             if (!stopRequested) failFromReader("Capture interrompue : ${t.message?.take(60) ?: t.javaClass.simpleName}")
         } finally {
-            active = false
-            // Release here: the reader thread is the normal owner of the record.
-            if (record === rec) record = null
+            // Only touch shared state when this thread still owns the current session.
+            if (record === rec) {
+                active = false
+                record = null
+            }
             releaseQuietly(rec)
         }
     }

@@ -420,15 +420,19 @@ class SmartEngine(val sampleRate: Int = 48000) {
     private var candidateSinceMs: Long = 0L
     private var lastSwitchMs: Long = -1_000_000L
     private val switchTimes = ArrayDeque<Long>()
+    // Guarded because the UI reads the history while the control thread writes it.
+    private val historyLock = Any()
     private val _history = ArrayDeque<SmartEvent>()
-    val history: List<SmartEvent> get() = _history.toList()
+    val history: List<SmartEvent> get() = synchronized(historyLock) { _history.toList() }
 
     /** Audio thread: feed the signal that is actually being processed. */
     fun analyze(l: FloatArray, r: FloatArray, frames: Int) = analyzer.analyze(l, r, frames)
 
     fun updateConfig(cfg: SmartConfig) {
         config = cfg
-        while (_history.size > cfg.historyLimit) _history.removeFirst()
+        synchronized(historyLock) {
+            while (_history.size > cfg.historyLimit) _history.removeFirst()
+        }
     }
 
     fun reset() {
@@ -438,11 +442,11 @@ class SmartEngine(val sampleRate: Int = 48000) {
         candidateSinceMs = 0L
         lastSwitchMs = -1_000_000L
         switchTimes.clear()
-        _history.clear()
+        synchronized(historyLock) { _history.clear() }
     }
 
     /** Clears the local history only. */
-    fun clearHistory() { _history.clear() }
+    fun clearHistory() { synchronized(historyLock) { _history.clear() } }
 
     /** Current decision, or a neutral one before the first tick. */
     fun current(): SmartDecision = currentDecision ?: SmartDecision(
@@ -574,8 +578,10 @@ class SmartEngine(val sampleRate: Int = 48000) {
     }
 
     private fun addEvent(label: String, d: SmartDecision, nowMs: Long) {
-        _history.addLast(SmartEvent(nowMs, d.profile, d.content, "$label : ${d.reason}", d.confidence))
-        while (_history.size > config.historyLimit) _history.removeFirst()
+        synchronized(historyLock) {
+            _history.addLast(SmartEvent(nowMs, d.profile, d.content, "$label : ${d.reason}", d.confidence))
+            while (_history.size > config.historyLimit) _history.removeFirst()
+        }
     }
 
     // -----------------------------------------------------------------------

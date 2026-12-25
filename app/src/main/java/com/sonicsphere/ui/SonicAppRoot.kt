@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 /** All destinations of the application: 5 main tabs + 3 secondary screens. */
 enum class AppScreen(val title: String, val subtitle: String, val icon: ImageVector, val isMainTab: Boolean) {
     HOME("Accueil", "Moteur & lecture", Icons.Default.Home, true),
-    MODES("Modes", "Catalogue & CUSTOM", Icons.Default.List, true),
+    MODES("Modes", "Catalogue & CUSTOM", Icons.AutoMirrored.Filled.List, true),
     MIX("MIX", "Automatisation par règles", Icons.Default.Build, true),
     SMART("SMART", "Analyse locale du signal", Icons.Default.Star, true),
     PROFILES("Profils", "Favoris, import, export", Icons.Default.Favorite, true),
@@ -55,6 +55,8 @@ enum class AppScreen(val title: String, val subtitle: String, val icon: ImageVec
     SETTINGS("Réglages", "Sortie, sources, permissions", Icons.Default.Settings, false),
     DIAGNOSTICS("Diagnostic", "Capacités & mesures", Icons.Default.Info, false),
 }
+
+private val SecondaryScreens = listOf(AppScreen.VISUALIZER, AppScreen.SETTINGS, AppScreen.DIAGNOSTICS)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,8 +103,7 @@ fun SonicAppRoot() {
                     }
                 },
                 actions = {
-                    val secondary = listOf(AppScreen.VISUALIZER, AppScreen.SETTINGS, AppScreen.DIAGNOSTICS)
-                    for (dest in secondary) {
+                    for (dest in SecondaryScreens) {
                         IconButton(onClick = { screenName = dest.name }) {
                             Icon(
                                 imageVector = dest.icon,
