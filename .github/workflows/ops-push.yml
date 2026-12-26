@@ -1,0 +1,37 @@
+name: Ops Push v071
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout main (ops files)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply v0.7.1 patches on v0.7.0-alpha01 and push branch and tag
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ops
+          cp ops/v071.part* /tmp/ops/
+          git fetch origin 'refs/heads/v0.7.0-alpha01:refs/remotes/origin/v0.7.0-alpha01'
+          git config user.name 'Freebuff'
+          git config user.email 'noreply@freebuff.com'
+          git checkout -B v0.7.1-alpha01 origin/v0.7.0-alpha01
+          cat /tmp/ops/v071.part* | tr -d '\n' | base64 -d | xz -dc > /tmp/v071.patch
+          echo '616d61aaad9df9609b269410e5010eb364ae7f62ba6b2de8ef14e68fd7a4e35a  /tmp/v071.patch' | sha256sum -c -
+          git am /tmp/v071.patch
+          git log --oneline -5
+          git push origin v0.7.1-alpha01
+          if git ls-remote --exit-code --tags origin refs/tags/v0.7.1-alpha01 >/dev/null 2>&1; then
+            echo 'tag already exists'
+          else
+            git tag -a v0.7.1-alpha01 -m 'Sonic Sphere v0.7.1-alpha01' HEAD
+            git push origin refs/tags/v0.7.1-alpha01
+          fi
