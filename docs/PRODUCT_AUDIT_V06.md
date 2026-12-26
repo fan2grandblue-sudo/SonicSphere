@@ -86,7 +86,7 @@ playback, quality/stability, persistence, tests and limits.
 | M1 — Core correctness | P0 | `AutomationStack` (pure plan builder), EngineHub MIX/SMART/bypass/quick-layer fixes, audio-thread-safe SMART reset, truthful mode/preset label, JVM tests (`AutomationStackTest`, `SmartEngineTest` additions) | Done |
 | M2 — Product completeness | P1 | Always-visible music bar with empty-state import call-to-action, settings routing on the 4 pages via `bridge.js`, end-of-queue Play fix (+ `MusicSnapshotTest`), widget status with real track title, version bump 0.6.0-alpha01 / 8 | Done |
 | M3 — Validation | P0/P1 | Full JVM suite, lint, debug + release builds, APK checks, emulator: fresh install, upgrade from v0.5.1.1, import, playback, background, persistence, widget, 0 crash / 0 ANR | Done (see §6) |
-| M4 — Release & docs | P1 | This audit, release notes, README, CHANGELOG, targeted doc updates, commit, pre-release `v0.6.0-alpha01` with signed APK + SHA-256, previous releases untouched | Done after publication checks (§11) |
+| M4 — Release & docs | P1 | This audit, release notes, README, CHANGELOG, targeted doc updates, commit, pre-release `v0.6.0-alpha01` with signed APK + SHA-256, previous releases untouched | Done; publication verified (§11) |
 | Not started | P2 | Overlay / routing / advanced spatial work — P0 and P1 gaps above were cleared first; the remaining P2 gaps are HTML-owner items or BLOCKED by Android | Deferred by design |
 
 No P2 feature work was started while P0 items were open. P2 items already present (widgets, overlay)
@@ -375,3 +375,19 @@ What prevents calling it fully complete:
 Verdict: **the P0 and P1 product gaps identified are closed and verified to the extent possible
 without audio hardware; the product is functionally coherent and honest for an alpha release, with
 audible and hardware validation as the main outstanding work.**
+
+---
+
+## 11. Release publication — VERIFIED
+
+Checked on 26/12/2026 after publication of `v0.6.0-alpha01`:
+
+| Check | Result | Status |
+|---|---|---|
+| Branch `v0.6.0-alpha01`, `main` and tag `v0.6.0-alpha01` on GitHub | All three at commit `a0680d6` (`git ls-remote`) | VERIFIED |
+| Release metadata (GitHub API) | id `498695592`, tag `v0.6.0-alpha01`, `prerelease=true`, `draft=false`, published 2026-12-26T17:52:35Z; assets `SonicSphere.apk` 27 339 117 bytes and `SonicSphere.apk.sha256` 82 bytes | VERIFIED |
+| Anonymous download of the release APK | Byte-identical to the local signed build (`cmp` OK); SHA-256 `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3`; GitHub asset digest `sha256:f285900bb85a58d3…` | VERIFIED |
+| `.sha256` asset | Contains the same hash (`f285900b…  SonicSphere.apk`) | VERIFIED |
+| Previous releases preserved | `v0.1.0-alpha01`, `v0.2.0-alpha01`, `v0.3.0-alpha01`, `v0.4.0-alpha01`, `v0.5.0-alpha01`, `v0.5.1-alpha01`, `v0.5.1.1-alpha01` still listed with unchanged ids and asset sizes; tags unchanged | VERIFIED |
+| "Latest release" (non-prerelease) | Still `v0.5.0-alpha01` (the new release is a pre-release, as intended) | VERIFIED |
+| Temporary publication workflow | Removed: `main` has no `.github/workflows/ops-push.yml` | VERIFIED |
