@@ -40,6 +40,7 @@ import com.sonicsphere.core.mix.MixConfig
 import com.sonicsphere.core.mix.MixEngine
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
+import com.sonicsphere.core.studio.StudioState
 import com.sonicsphere.core.profiles.ImportResult
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.core.profiles.ProfileCodec
@@ -144,6 +145,7 @@ data class HubState(
     val abStoredA: Boolean = false,
     val abStoredB: Boolean = false,
     val abActiveSlot: String = "",
+    val studio: StudioState = StudioState(),
     val message: String = "",
 )
 
@@ -268,6 +270,9 @@ class EngineHub private constructor(private val appContext: Context) {
     private var abA: List<LayerConfig>? = null
     private var abB: List<LayerConfig>? = null
     private var abActiveSlot: String = ""
+    private var abABypass: Boolean = false
+    private var abBBypass: Boolean = false
+    private var studio: StudioState = StudioState()
     private var outputOverride: OutputRoute? = null
     private var preferLowLatency: Boolean = true
     private var message: String = ""
@@ -368,6 +373,9 @@ class EngineHub private constructor(private val appContext: Context) {
         tutorialSeen = prefs.getBoolean("tutorial_seen", false)
         prefs.getString("ab_a", null)?.let { stored -> ProfileCodec.decodeLayers(stored)?.let { l -> if (l.isNotEmpty()) abA = l } }
         prefs.getString("ab_b", null)?.let { stored -> ProfileCodec.decodeLayers(stored)?.let { l -> if (l.isNotEmpty()) abB = l } }
+        abABypass = prefs.getBoolean("ab_a_bypass", false)
+        abBBypass = prefs.getBoolean("ab_b_bypass", false)
+        studio = StudioState.decode(prefs.getString("studio_state", null))
         abActiveSlot = ""
         sourceKindVolatile = sourceKind
     }
@@ -395,6 +403,9 @@ class EngineHub private constructor(private val appContext: Context) {
             .putBoolean("tutorial_seen", tutorialSeen)
             .putString("ab_a", abA?.let { ProfileCodec.encodeLayers(it) })
             .putString("ab_b", abB?.let { ProfileCodec.encodeLayers(it) })
+            .putBoolean("ab_a_bypass", abABypass)
+            .putBoolean("ab_b_bypass", abBBypass)
+            .putString("studio_state", studio.encode())
             .apply()
     }
 
@@ -634,6 +645,7 @@ class EngineHub private constructor(private val appContext: Context) {
             abStoredA = abA != null,
             abStoredB = abB != null,
             abActiveSlot = abActiveSlot,
+            studio = studio,
             message = message,
         )
     }
@@ -1353,9 +1365,16 @@ class EngineHub private constructor(private val appContext: Context) {
             val snapshot = effectiveLayers.ifEmpty {
                 if (activeMode == ModeId.CUSTOM) customLayers else staticLayersFor(activeMode, effectiveRoute())
             }.map { it.copy() }
-            if (slot == "A") abA = snapshot else abB = snapshot
+            if (slot == "A") {
+                abA = snapshot
+                abABypass = bypass
+            } else {
+                abB = snapshot
+                abBBypass = bypass
+            }
             saveSettings()
-            message = "Empreinte $slot mémorisée (${snapshot.size} couche${if (snapshot.size > 1) "s" else ""})"
+            val kind = if (bypass) "original (Bypass)" else "${snapshot.size} couche${if (snapshot.size > 1) "s" else ""}"
+            message = "Empreinte $slot mémorisée : $kind"
             tick()
         }
     }
@@ -1376,17 +1395,32 @@ class EngineHub private constructor(private val appContext: Context) {
             smartDecision = null
             activeMode = ModeId.CUSTOM
             activeProfileId = null
-            activeProfileName = "Comparaison $slot"
-            bypass = false
+            val replayBypass = if (slot == "A") abABypass else abBBypass
+            activeProfileName = if (replayBypass) "Comparaison $slot (original)" else "Comparaison $slot"
+            bypass = replayBypass
             abActiveSlot = slot
             lastStaticSig = ""
             saveSettings()
-            message = "Écoute de l'empreinte $slot"
+            message = if (replayBypass) "Écoute de l'empreinte $slot : original (Bypass)" else "Écoute de l'empreinte $slot"
             tick()
         }
     }
 
     // ------------------------------------------------------------------ studio
+    /**
+     * Saves the Studio session (auto-save) so the tab and the app restart find the same
+     * controls. Does not touch the engine until [applyStudio] is called.
+     */
+    fun setStudio(next: StudioState) {
+        post {
+            val clean = next.sanitized()
+            if (clean == studio) return@post
+            studio = clean
+            saveSettings()
+            tick()
+        }
+    }
+
     /**
      * Applies Studio layers as CUSTOM and optionally saves them as a profile.
      * Done entirely on the control thread so the snapshot is consistent.
@@ -1433,6 +1467,7 @@ class EngineHub private constructor(private val appContext: Context) {
             defaultVisualizer = "sonic_core"
             visualMode = "detailed"
             testToneHz = 440f
+            studio = StudioState()
             applyHeadTrackingLocked()
             saveSettings()
             lastStaticSig = ""

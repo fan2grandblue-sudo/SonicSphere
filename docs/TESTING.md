@@ -88,12 +88,12 @@ Sinusoïdes (60 Hz, 440 Hz, 1 kHz, 8 kHz, balayages), bruit blanc déterministe,
 - Ajouter des tests instrumentés (service, lecture `AudioTrack`, capture) dès qu'un appareil ou un émulateur est disponible, et une validation manuelle guidée (checklist dans `docs/SESSION_HANDOFF.md`).
 - Consigner séparément échecs préexistants, nouveaux échecs et tests non exécutés.
 
-## 7. v0.3.0-alpha01 — tests ajoutés et tests sur émulateur (25/12/2026)
+## 7. v0.3.0-alpha01 — tests ajoutés et tests sur émulateur (25/12/2026, re-validé le 26/12/2026)
 
-### 7.1 Tests JVM (19 classes, 183 tests, 0 échec)
+### 7.1 Tests JVM (19 classes, 185 tests, 0 échec)
 
 - `core/spatial/HeadTrackingTest` : zone morte, sensibilité, lissage, bornes ±75°/±35°, recentrage, wrap ±180°, disponibilité des méthodes, `effectiveMethod` (PHONE_SENSOR seulement si capteur décrit, jamais CAMERA/NATIVE).
-- `core/studio/StudioPresetTest` : EQ 10 bandes, bornes ±9 dB, préréglages, Bass Engine (Boost/Enhance/Adaptive + saturation bornée), Clarté (Voix/Dialogues), `toLayers()`, `sanitized()`, `summary()`.
+- `core/studio/StudioPresetTest` : EQ 10 bandes, bornes ±9 dB, préréglages, Bass Engine (Boost/Enhance/Adaptive + saturation bornée), Clarté (Voix/Dialogues), `toLayers()`, `sanitized()`, `summary()`, encodage/décodage de la session Studio (aller-retour, séparateur décimal indépendant de la locale, repli sur Studio neutre pour toute donnée invalide, bornage au décodage).
 - `core/help/HelpContentTest` : 14 fiches, 7 champs non vides, étapes Découvrir.
 - `core/engine/EngineCoreV03Test` : `setHeadPose` modifie réellement le rendu spatial (azimut/élévation, rotation Ambisonics), `copyWaveform` sans allocation sur le thread audio, `waveSeq`.
 - `core/profiles/ProfilesTest` : 48 profils intégrés (29 modes + 10 audio + 4 démos + 5 casques), formules DSP des profils audio, `audioProfiles()`.
@@ -103,3 +103,16 @@ Sinusoïdes (60 Hz, 440 Hz, 1 kHz, 8 kHz, balayages), bruit blanc déterministe,
 Voir le détail dans `docs/SESSION_HANDOFF.md` §12.3 et les captures `docs/screenshots/v0.3/`. Couverts : installation/lancement, 7 onglets, lecture réelle, Studio (EQ, CUSTOM, A/B), visualiseurs Waveform/Spectrum, Head Tracking par capteur de rotation (injection `adb emu sensor set`), recentrage, arrêt du capteur en pause, overlay (panneau, Pause, ✕, glissement, position, masquage 1 min, retour app, retrait de permission, arrière-plan 75 s).
 
 Non couverts (pas d'appareil physique) : casques filaire/Bluetooth, routes audio et interruptions d'appel, latence/CPU/batterie réelles, widgets, capture externe, redémarrage du téléphone, Android 10–14.
+
+### 7.3 Correctifs d'audit — re-validation sur émulateur (26/12/2026)
+
+Build final : 185 tests JVM, 0 échec ; lint 0 erreur, 11 avertissements ; APK Release 19 379 414 octets, SHA-256 `6da7daa11141f749f8c1418a534eb050962c9e533bb23c980a0c8f51066ef9cf`, v2, zipalign OK. Scénarios rejoués sur l'émulateur Android 15 (données applicatives effacées au départ) :
+
+- Studio : « Basses » → Appliquer (CUSTOM) → Accueil → Studio : bandes toujours à +4,0/+3,5/+2,5/+1,0/0/0/+0,5/+1,0/+1,5/+2,0 ; fermeture forcée + relance : bandes et Bypass toujours là.
+- A/B : « Mémoriser B » avec Bypass actif → Bypass coupé → « Écouter B » : message « Écoute de l'empreinte B : original (Bypass) », Accueil « Comparaison B (original) » et « Bypass actif ».
+- Accueil : la tuile « Guide » ouvre « Guide des fonctionnalités » (liste de fiches).
+- Modes : « Binaural / Headphone 3D » → « Appliquer ce mode » → Accueil « Binaural / Headphone 3D », 2 couches, SMART arrêté, lecture poursuivie.
+- Lecture + SMART : « Démarrer SMART » pendant la lecture → « Décision en cours : 4D Motion », « Contenu estimé : Musique rythmée », confiance 90 %, intensité 75 %, « ≈ 117 BPM (confiance 94 %) » ; Accueil « SMART · 4D Motion ».
+- Écran MIX ouvert (règles, tempo, courbe, durées) ; écran Découvrir ouvert ; écran Diagnostic ouvert (API 35, 48 kHz, bloc 256, PCM flottant 32 bits, service démarré, lecture en cours, 151 965 blocs, CPU 1,8 %, 0,096 ms/bloc, source Démo synthé, sortie Haut-parleur intégré).
+- Visualiseur : Particle Field, Orbital et Neural vus à l'écran en lecture (captures `47` à `49`).
+- Paramètres : texte du mode économie d'énergie corrigé ; réinitialisation → Studio revient à « Plat » 0,0, Accueil « Mode seul » 2 couches, Bypass inactif, empreintes « A prête · B prête » conservées ; lecture arrêtée (« En veille ») ; aucun crash `com.sonicsphere` dans logcat.

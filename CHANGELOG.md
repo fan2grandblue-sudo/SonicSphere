@@ -5,7 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.3.0-alpha01] - 2026-12-25
 
-**Expansion majeure.** APK **Release signé** (schéma v2) : `SonicSphere.apk`, `19 363 030` octets, SHA-256 `9827e9578c7d9926e84660667b25ef3598246f49ea3ff24c98d24e8ca2756e4d`. 183 tests JVM réussis, 0 échec. Voir `docs/releases/v0.3.0-alpha01.md` et le rapport final.
+**Expansion majeure.** APK **Release signé** (schéma v2) : `SonicSphere.apk`, `19 379 414` octets, SHA-256 `6da7daa11141f749f8c1418a534eb050962c9e533bb23c980a0c8f51066ef9cf`. 185 tests JVM réussis, 0 échec. Voir `docs/releases/v0.3.0-alpha01.md` et le rapport final.
 
 ### Ajouté
 
@@ -23,11 +23,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 - `EngineCore` : export sans allocation d'une forme d'onde décimée (256 points, ~800 Hz) et pose d'orientation appliquée sans recompiler le plan ; le bypass vrai reste inchangé.
 - Overlay : vérifié sur émulateur Android 15 (panneau, Pause, MIX, SMART, ✕, glissement, position mémorisée, masquage 1 min, retour dans l'app, 75 s en arrière-plan). **Corrigé** : le retrait de la permission « Afficher par-dessus les autres applications » pendant l'utilisation ferme maintenant proprement l'overlay et remet le réglage à l'arrêt (écoute de l'AppOp `SYSTEM_ALERT_WINDOW`) ; le bouton retour système ramène à l'Accueil depuis les écrans secondaires et les autres onglets.
-- Tests : 183 tests (dont `HeadTrackingTest`, `StudioPresetTest`, `HelpContentTest`, `EngineCoreV03Test`).
+- **Correctifs d'audit (26/12/2026)** : session Studio possédée et sauvegardée automatiquement par `EngineHub` (`studio_state`) — l'onglet Studio et l'application retrouvent les mêmes réglages (plus de désynchronisation avec le mode CUSTOM) ; la comparaison A/B mémorise et restaure aussi l'état Bypass (« Original (Bypass) », « Comparaison X (original) ») ; la tuile « Guide » de l'Accueil ouvre le Guide (et non Découvrir) ; fiche overlay du Guide corrigée (service non-foreground et limite associée) ; mode économie d'énergie reformulé ; intelligibilité des dialogues affichée en % (valeur 0–1 du moteur) ; réinitialisation des paramètres : le Studio revient aussi à Plat 0,0 tandis que profils et empreintes A/B sont conservés ; visualiseurs : plus aucune allocation de sous-tableau par image (`bandAvg`).
+- Docs : affirmations de tests alignées sur les vérifications réelles ; ajout des captures Particle Field, Orbital, Neural (`docs/screenshots/v0.3/47` à `49`).
+- Tests : 185 tests (dont `HeadTrackingTest`, `StudioPresetTest`, `HelpContentTest`, `EngineCoreV03Test`), incluant l'aller-retour d'encodage de la session Studio et le rejet des données invalides.
 
 ### Limites
 
-- Suivi de tête natif et caméra non implémentés ; aucun traitement audio système global ; pas de validation sur téléphone physique.
+- Suivi de tête natif et caméra non implémentés ; aucun traitement audio système global ; pas de validation sur téléphone physique ; accès rapide aux modes récents et historique des profils non implémentés (Phase 4 partielle).
 
 ## [0.2.0-alpha01] - 2026-12-25
 

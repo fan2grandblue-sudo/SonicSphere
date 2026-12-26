@@ -8,8 +8,8 @@
 **Téléchargement direct (APK Release signé) :**  
 👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · `19 363 030` octets · paquet `com.sonicsphere` · version **`0.3.0-alpha01`** (versionCode 3)  
-SHA-256 : `9827e9578c7d9926e84660667b25ef3598246f49ea3ff24c98d24e8ca2756e4d` (fichier `SonicSphere.apk.sha256` joint à la release)
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · `19 379 414` octets · paquet `com.sonicsphere` · version **`0.3.0-alpha01`** (versionCode 3)  
+SHA-256 : `6da7daa11141f749f8c1418a534eb050962c9e533bb23c980a0c8f51066ef9cf` (fichier `SonicSphere.apk.sha256` joint à la release)
 
 **Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, 29 modes, MIX, SMART, Auto EQ), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
 
@@ -22,7 +22,7 @@ SHA-256 : `9827e9578c7d9926e84660667b25ef3598246f49ea3ff24c98d24e8ca2756e4d` (fi
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
 4. Au premier lancement, suivez le tutoriel, puis appuyez sur **Play** sur l'écran d'accueil pour lancer la démo interne (aucune permission nécessaire).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit égaler `9827e9578c7d9926e84660667b25ef3598246f49ea3ff24c98d24e8ca2756e4d`.
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit égaler `6da7daa11141f749f8c1418a534eb050962c9e533bb23c980a0c8f51066ef9cf`.
 
 ## Nouveautés v0.3
 
@@ -37,7 +37,7 @@ Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signat
 
 ## Validation de cette version
 
-- **Validation réelle du 25/12/2026** : `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` → **183 tests JVM, 0 échec**, lint 0 erreur (11 avertissements), APK Release signé 19 363 030 octets (SHA-256 ci-dessus, signature v2, zipalign OK). **Émulateur Android 15** : installation, lancement, 7 onglets, lecture réelle (« Moteur actif »), Studio (EQ 10 bandes réelles, préréglage Basses appliqué → mode CUSTOM), A/B, visualiseurs Waveform et Spectrum alimentés par le signal réel, Head Tracking par capteurs (capteur de rotation actif à 50 Hz, lacet/tangage réels, recentrage, capteur arrêté en pause), overlay (activation, panneau, Pause, ✕, position mémorisée, retrait de permission → fermeture propre, 75 s en arrière-plan). Téléchargement anonyme du lien stable, SHA-256 et installation vérifiés après publication.
+- **Validation réelle (26/12/2026, build final après correctifs d'audit)** : `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` → **185 tests JVM, 0 échec**, lint 0 erreur (11 avertissements), APK Release signé 19 379 414 octets (SHA-256 ci-dessus, signature v2, zipalign OK). **Émulateur Android 15** : installation, lancement, 7 onglets, lecture réelle (« Moteur actif »), Studio (EQ 10 bandes réelles, préréglage Basses appliqué → mode CUSTOM, réglages conservés après changement d'onglet et après fermeture/relance), A/B avec Bypass mémorisé/restauré, Modes (Binaural / Headphone 3D appliqué), SMART en lecture réelle (4D Motion, « Musique rythmée », confiance 90 %, ≈117 BPM), écran MIX, visualiseurs Waveform, Spectrum, Particle Field, Orbital et Neural alimentés par le signal réel, Head Tracking par capteurs (capteur de rotation actif à 50 Hz, lacet/tangage réels, recentrage, capteur arrêté en pause), Découvrir, Guide, Diagnostic (API 35, 48 kHz, bloc 256, CPU 1,8 %), réinitialisation (Studio → Plat 0,0 ; empreintes A/B conservées), overlay (activation, panneau, Pause, ✕, position mémorisée, retrait de permission → fermeture propre, 75 s en arrière-plan). Téléchargement anonyme du lien stable, SHA-256 et installation vérifiés après publication.
 - **Non testé faute d'appareil physique** : casques filaire/Bluetooth, changements de route, appels et interruptions, latence et consommation réelles, redémarrage du téléphone. Head Tracking natif et caméra : non implémentés (affichés indisponibles). Détails : [docs/releases/v0.3.0-alpha01.md](docs/releases/v0.3.0-alpha01.md).
 
 Détails : [docs/releases/v0.3.0-alpha01.md](docs/releases/v0.3.0-alpha01.md) · [docs/FEATURE_AUDIT.md](docs/FEATURE_AUDIT.md) · [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md) · [CHANGELOG.md](CHANGELOG.md).
@@ -47,9 +47,13 @@ Détails : [docs/releases/v0.3.0-alpha01.md](docs/releases/v0.3.0-alpha01.md) ·
 | Fonctionnalité | Statut | Remarque |
 |---|---|---|
 | Moteur DSP (22 blocs, 29 modes, MIX, SMART, Auto EQ) | TERMINÉE ET TESTÉE (JVM) | Tests sur signaux synthétiques ; écoute réelle non faite |
-| Sonic Core + 5 autres visualiseurs | COMPILÉE, TESTÉE SUR ÉMULATEUR | Données réelles uniquement ; fluidité sur téléphone non mesurée |
-| Studio (EQ, Bass Engine, Clarté, A/B) | TERMINÉE ET TESTÉE (JVM + ÉMULATEUR) | Couches réelles appliquées en mode CUSTOM ; UI et application testées sur émulateur Android 15 |
+| Sonic Core + 5 autres visualiseurs | TESTÉE SUR ÉMULATEUR | Les 6 rendus vus à l'écran avec le signal réel ; fluidité sur téléphone non mesurée |
+| Studio (EQ, Bass Engine, Clarté, A/B) | TERMINÉE ET TESTÉE (JVM + ÉMULATEUR) | Couches réelles appliquées en mode CUSTOM ; session Studio sauvegardée automatiquement (onglet + relance) ; A/B avec Bypass vérifié sur émulateur Android 15 |
 | 10 profils audio (Music…Neutral) | TERMINÉE ET TESTÉE (JVM) | 48 profils intégrés au total (29 modes + 10 audio + 4 démos + 5 casque) |
+| MIX / SMART (écrans, automatisation) | TESTÉE JVM + ÉMULATEUR | SMART lancé pendant la lecture : décision 4D Motion, contenu « Musique rythmée », confiance 90 %, ≈117 BPM ; écran MIX ouvert (règles, tempo, transitions) |
+| Modes (catalogue, application) | TESTÉE JVM + ÉMULATEUR | Mode « Binaural / Headphone 3D » appliqué depuis l'onglet Modes → Accueil « Binaural / Headphone 3D », 2 couches ; DSP couvert par les tests JVM |
+| Découvrir, Guide 14 fiches, Diagnostic | TESTÉE JVM + ÉMULATEUR (écrans ouverts) | Guide ouvert depuis la tuile « Guide » de l'Accueil ; Découvrir et Diagnostic (valeurs réelles) ouverts depuis Paramètres ; contenu des 14 fiches vérifié par `HelpContentTest` |
+| Accès rapide aux modes récents / historique des profils | NON IMPLÉMENTÉ | Absents de cette version (Phase 4 partielle) |
 | Head Tracking par capteurs du téléphone | PARTIELLE, HONNÊTE, TESTÉE SUR ÉMULATEUR | Approximation de l'orientation (vecteur de rotation, lissage, recentrage) ; pas un suivi de tête. Lacet/tangage réels vérifiés par injection de capteurs émulés |
 | Head Tracking natif / caméra | NON RÉALISABLE ICI | Non implémenté ; listé indisponible dans l'application |
 | Overlay flottant | TESTÉ SUR ÉMULATEUR | Voir rapport ; restrictions Android documentées |

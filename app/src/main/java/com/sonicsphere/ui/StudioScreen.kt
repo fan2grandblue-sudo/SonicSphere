@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +53,12 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun StudioScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
-    var studio by remember { mutableStateOf(StudioState()) }
+    // Session Studio possédée et persistée par EngineHub (sauvegarde automatique) :
+    // le tab retrouve les mêmes réglages et l'application redémarre avec eux.
+    var studio by remember(state.studio) { mutableStateOf(state.studio) }
+    LaunchedEffect(studio) {
+        if (studio != state.studio) hub.setStudio(studio)
+    }
     var saveDialog by remember { mutableStateOf(false) }
     var saveName by remember { mutableStateOf("Mon réglage Studio") }
 
@@ -235,7 +241,7 @@ fun StudioScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                 if (studio.clarityMode != ClarityMode.OFF) {
                     StudioSlider(
                         label = if (studio.clarityMode == ClarityMode.VOCAL) "Présence vocale" else "Intelligibilité",
-                        valueText = "%.1f dB".format(studio.clarityPresence),
+                        valueText = if (studio.clarityMode == ClarityMode.VOCAL) "%.1f dB".format(studio.clarityPresence) else "${((studio.clarityPresence / StudioState.MAX_CLARITY_PRESENCE_DB).coerceIn(0f, 1f) * 100).roundToInt()} %",
                         value = studio.clarityPresence,
                         range = 0f..StudioState.MAX_CLARITY_PRESENCE_DB,
                         onChange = { studio = studio.copy(clarityPresence = it) },

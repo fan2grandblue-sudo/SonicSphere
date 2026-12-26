@@ -167,7 +167,7 @@ object HelpContent {
             id = "overlay",
             name = "Overlay flottant",
             description = "Bulle compacte déplaçable et panneau de contrôle affichés au-dessus des autres applications.",
-            howItWorks = "Un service de premier plan (type spécial « application overlay ») ajoute une vue système avec la permission « Afficher par-dessus les autres applications ». La position est mémorisée ; le panneau indique l'état réel (lecture, mode, Bypass, MIX, SMART) et propose lecture, bypass, MIX, SMART, intensité et favoris.",
+            howItWorks = "Un service Android lancé par l'application (sans service de premier plan dédié) ajoute une vue système avec la permission « Afficher par-dessus les autres applications ». La position est mémorisée ; le panneau indique l'état réel (lecture, mode, Bypass, MIX, SMART) et propose lecture, bypass, MIX, SMART, intensité et favoris. Si la permission est retirée pendant l'utilisation, l'overlay se ferme proprement.",
             purpose = "Changer de mode ou mettre en pause pendant qu'une autre application est au premier plan.",
             parameters = listOf("Activer / désactiver", "Déplacer la bulle", "Réduire / étendre", "Masquer 60 s", "Ouvrir Sonic Sphere"),
             compatibility = "Android 10 à 16. La permission est accordée dans les réglages système ; sans elle, l'overlay reste désactivé.",
@@ -175,6 +175,7 @@ object HelpContent {
                 "Android peut masquer les overlays sur les écrans sensibles (banque, paiement, réglages de permission).",
                 "Le système peut refuser un démarrage de service depuis l'arrière-plan ; passez par l'application.",
                 "L'overlay ne traite aucun son : il pilote uniquement le moteur de Sonic Sphere.",
+                "Le service n'est pas un service de premier plan : il reste actif en arrière-plan tant que le moteur audio tourne ; si le moteur est arrêté complètement, Android peut arrêter l'overlay en arrière-plan (rouvrez l'application pour le réafficher).",
             ),
         ),
         HelpTopic(

@@ -102,6 +102,25 @@ data class StudioState(
         return out.mapIndexed { i, l -> l.copy(order = i) }
     }
 
+    /**
+     * Stable one-line encoding used by EngineHub to save the Studio session
+     * automatically (restored when the Studio tab is reopened or the app restarts).
+     */
+    fun encode(): String {
+        val s = sanitized()
+        return "1;" +
+            (if (s.eqEnabled) "1" else "0") + ";" +
+            s.eqBands.joinToString(",") { fmt(it) } + ";" +
+            s.bassMode.name + ";" +
+            fmt(s.bassIntensity) + ";" +
+            fmt(s.bassDepth) + ";" +
+            fmt(s.bassHarmonics) + ";" +
+            s.clarityMode.name + ";" +
+            fmt(s.clarityIntensity) + ";" +
+            fmt(s.clarityPresence) + ";" +
+            fmt(s.clarityDeharsh)
+    }
+
     /** Short human-readable summary of what is active. */
     fun summary(): String {
         val parts = ArrayList<String>()
@@ -118,7 +137,32 @@ data class StudioState(
         const val MAX_CLARITY_PRESENCE_DB = 6f
         val EQ_FREQS: List<String> = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
 
+        private fun fmt(v: Float): String = String.format(java.util.Locale.US, "%.3f", v)
+
         private fun safe(v: Float, lo: Float, hi: Float, fallback: Float): Float =
             if (v.isNaN()) fallback else v.coerceIn(lo, hi)
+
+        /** Decodes [encode] output; any malformed value falls back to a fresh neutral Studio. */
+        fun decode(raw: String?): StudioState {
+            if (raw.isNullOrBlank()) return StudioState()
+            val p = raw.split(';')
+            if (p.size != 11 || p[0] != "1") return StudioState()
+            val bands = p[2].split(',').mapNotNull { it.trim().toFloatOrNull() }
+            if (bands.size != EQ_BANDS) return StudioState()
+            val bass = BassMode.entries.firstOrNull { it.name == p[3] } ?: return StudioState()
+            val clarity = ClarityMode.entries.firstOrNull { it.name == p[7] } ?: return StudioState()
+            return StudioState(
+                eqBands = bands,
+                eqEnabled = p[1] == "1",
+                bassMode = bass,
+                bassIntensity = p[4].toFloatOrNull() ?: 0.7f,
+                bassDepth = p[5].toFloatOrNull() ?: 6f,
+                bassHarmonics = p[6].toFloatOrNull() ?: 0.35f,
+                clarityMode = clarity,
+                clarityIntensity = p[8].toFloatOrNull() ?: 0.6f,
+                clarityPresence = p[9].toFloatOrNull() ?: 3.5f,
+                clarityDeharsh = p[10].toFloatOrNull() ?: 0.6f,
+            ).sanitized()
+        }
     }
 }

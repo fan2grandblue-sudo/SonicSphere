@@ -254,7 +254,7 @@ fun HomeScreen(
                 QuickTile(if (mixOn) "MIX actif" else "MIX", Icons.Default.Build, if (mixOn) SonicColors.Violet else SonicColors.TextSecondary, Modifier.weight(1f)) { onNavigate(AppScreen.MIX) }
                 QuickTile(if (smartOn) "SMART actif" else "SMART", Icons.Default.Star, if (smartOn) SonicColors.Success else SonicColors.TextSecondary, Modifier.weight(1f)) { onNavigate(AppScreen.SMART) }
                 QuickTile("Visualiseur", Icons.Default.Star, SonicColors.Cyan, Modifier.weight(1f)) { onNavigate(AppScreen.VISUALIZER) }
-                QuickTile("Guide", Icons.Default.Favorite, SonicColors.TextSecondary, Modifier.weight(1f)) { onNavigate(AppScreen.DISCOVER) }
+                QuickTile("Guide", Icons.Default.Favorite, SonicColors.TextSecondary, Modifier.weight(1f)) { onNavigate(AppScreen.GUIDE) }
             }
 
             // ------------------------------------------------------------ Collapsible quick settings

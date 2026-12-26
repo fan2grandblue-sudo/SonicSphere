@@ -128,4 +128,51 @@ class StudioPresetTest {
         assertTrue(EqPresets.presets.any { it.first == "Nuit" })
         assertFalse(EqPresets.presets.map { it.first }.distinct().size != EqPresets.presets.size)
     }
+
+    @Test
+    fun studioSessionRoundTripsThroughEncodeDecode() {
+        val original = StudioState(
+            eqBands = listOf(4f, 3.5f, 2.5f, 1f, 0f, 0f, 0.5f, 1f, 1.5f, 2f),
+            eqEnabled = true,
+            bassMode = BassMode.ENHANCE,
+            bassIntensity = 0.65f,
+            bassDepth = 5.5f,
+            bassHarmonics = 0.4f,
+            clarityMode = ClarityMode.DIALOGUE,
+            clarityIntensity = 0.8f,
+            clarityPresence = 2.4f,
+            clarityDeharsh = 0.55f,
+        )
+        val decoded = StudioState.decode(original.encode())
+        assertEquals(original.sanitized().eqBands, decoded.eqBands)
+        assertEquals(original.eqEnabled, decoded.eqEnabled)
+        assertEquals(original.bassMode, decoded.bassMode)
+        assertEquals(original.bassIntensity, decoded.bassIntensity, 0.001f)
+        assertEquals(original.bassDepth, decoded.bassDepth, 0.001f)
+        assertEquals(original.bassHarmonics, decoded.bassHarmonics, 0.001f)
+        assertEquals(original.clarityMode, decoded.clarityMode)
+        assertEquals(original.clarityIntensity, decoded.clarityIntensity, 0.001f)
+        assertEquals(original.clarityPresence, decoded.clarityPresence, 0.001f)
+        assertEquals(original.clarityDeharsh, decoded.clarityDeharsh, 0.001f)
+        // Encoding uses a dot decimal separator regardless of the device locale.
+        assertTrue(original.encode().contains("0.650"))
+    }
+
+    @Test
+    fun malformedStudioSessionFallsBackToNeutralStudio() {
+        assertEquals(StudioState(), StudioState.decode(null))
+        assertEquals(StudioState(), StudioState.decode(""))
+        assertEquals(StudioState(), StudioState.decode("1;1;1,2,3"))
+        assertEquals(StudioState(), StudioState.decode("9;1;" + List(10) { "0.000" }.joinToString(",") + ";OFF;0.700;6.000;0.350;OFF;0.600;3.500;0.600"))
+        assertEquals(StudioState(), StudioState.decode("1;1;" + List(10) { "0.000" }.joinToString(",") + ";INCONNU;0.700;6.000;0.350;OFF;0.600;3.500;0.600"))
+        // Out-of-range values are clamped on decode, never trusted as-is.
+        val clamped = StudioState.decode("1;0;" + List(10) { "99.000" }.joinToString(",") + ";BOOST;5.000;99.000;-3.000;VOCAL;5.000;99.000;-1.000")
+        assertTrue(clamped.eqBands.all { it == StudioState.MAX_EQ_GAIN_DB })
+        assertFalse(clamped.eqEnabled)
+        assertEquals(1f, clamped.bassIntensity, 0f)
+        assertEquals(StudioState.MAX_BASS_DB, clamped.bassDepth, 0f)
+        assertEquals(0f, clamped.bassHarmonics, 0f)
+        assertEquals(StudioState.MAX_CLARITY_PRESENCE_DB, clamped.clarityPresence, 0f)
+        assertEquals(0f, clamped.clarityDeharsh, 0f)
+    }
 }

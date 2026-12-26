@@ -225,9 +225,9 @@ private fun DrawScope.drawSonicCore(frame: VisualFrame, time: Float, peak: Float
     val baseR = min(w, h) * 0.27f
     val spec = frame.spectrum
     val live = if (calm) 0f else 1f
-    val bass = spec.copyOfRange(0, 6).average().toFloat() * live
-    val mid = spec.copyOfRange(10, 28).average().toFloat() * live
-    val high = spec.copyOfRange(34, 48).average().toFloat() * live
+    val bass = bandAvg(spec, 0, 6) * live
+    val mid = bandAvg(spec, 10, 28) * live
+    val high = bandAvg(spec, 34, 48) * live
     val energy = ((rms * 0.6f + peak * 0.4f) * live).coerceIn(0f, 1f)
     val breathe = 1f + 0.035f * sin(time * 1.3f) * (0.4f + energy)
     val radius = baseR * breathe * (1f + 0.10f * bass)
@@ -493,6 +493,21 @@ private fun DrawScope.drawSpectrum(frame: VisualFrame, time: Float, rms: Float, 
     drawLine(primary.copy(alpha = 0.18f + 0.25f * rms), Offset(scanX, top - 8.dp.toPx()), Offset(scanX, bottom), strokeWidth = 1.dp.toPx())
 }
 
+// ---------------------------------------------------------------------------- Shared helpers
+
+/** Average of spec[from until to] without allocating a sub-array on each frame. */
+private fun bandAvg(spec: FloatArray, from: Int, to: Int): Float {
+    var sum = 0f
+    var n = 0
+    var i = from
+    while (i < to && i < spec.size) {
+        sum += spec[i]
+        n++
+        i++
+    }
+    return if (n == 0) 0f else sum / n
+}
+
 // ---------------------------------------------------------------------------- Particle Field
 
 private class ParticleSeed(val count: Int) {
@@ -543,7 +558,7 @@ private fun DrawScope.drawOrbital(frame: VisualFrame, time: Float, rms: Float, l
     val c = Offset(size.width / 2f, size.height / 2f)
     val baseR = min(size.width, size.height) * 0.25f
     val spec = frame.spectrum
-    val bass = spec.copyOfRange(0, 6).average().toFloat()
+    val bass = bandAvg(spec, 0, 6)
     val energy = (rms * 0.5f + bass * 0.5f).coerceIn(0f, 1f)
 
     // Star core.

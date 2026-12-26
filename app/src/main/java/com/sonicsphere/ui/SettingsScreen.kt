@@ -116,7 +116,7 @@ fun SettingsScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit, on
             SectionCard(title = "Performance & batterie", subtitle = "Le DSP audio n'est jamais dégradé", accent = SonicColors.Cyan) {
                 ToggleRow(
                     title = "Mode économie d'énergie",
-                    subtitle = "Réduit la fréquence de publication de l'état (5 Hz), allège les visualiseurs et arrête le capteur d'orientation hors lecture. Le DSP reste identique.",
+                    subtitle = "Réduit la fréquence de publication de l'état (5 Hz) et allège les visualiseurs. Le capteur d'orientation reste arrêté hors lecture. Le DSP reste identique.",
                     checked = state.energyMode,
                     onCheckedChange = { hub.setEnergyMode(it) },
                 )
