@@ -1,28 +1,37 @@
 # Sonic Sphere
 
-## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)
+## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.5.1.1-alpha01/SonicSphere.apk)
 
-[![Dernière version](https://img.shields.io/github/v/release/fan2grandblue-sudo/SonicSphere?label=version&color=38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.5.1.1--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.5.1.1-alpha01)
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
 
 **Téléchargement direct (APK Release signé) :**  
-👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** 👈
+👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.5.1.1-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.5.1.1-alpha01/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · `27 337 949` octets · paquet `com.sonicsphere` · version **`0.5.1-alpha01`** (versionCode 6)  
-SHA-256 : `f9000f17df4c8c1d584bc1470e8543321663d5afc40b8487e1a843887b8271da` (fichier `SonicSphere.apk.sha256` joint à la release)
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · `27 337 949` octets · paquet `com.sonicsphere` · version **`0.5.1.1-alpha01`** (versionCode 7)  
+SHA-256 : `38894bfa236d4e7bc64611dd66a31f7d1076ab1b6946efd8cac0cd393bfefcb9` (fichier `SonicSphere.apk.sha256` joint à la release)
+
+> Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.5.1.1-alpha01`.
 
 **Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, 29 modes, MIX, SMART, Auto EQ), un **lecteur de musique local** (import sans copie, file d'attente, lecture en arrière-plan avec MediaSession et notification, A/B fiable, SMART sur PCM réel), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
 
-**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.5.1-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées).
+**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.5.1.1-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.5.1.1-alpha01) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées).
 
 ## Installer sur Android
 
-1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
+1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.5.1.1-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
 2. Ouvrez le fichier téléchargé. Si Android le demande, autorisez l'installation depuis cette source.
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
 4. Au premier lancement, suivez le tutoriel, puis appuyez sur **Play** sur l'écran d'accueil pour lancer la démo interne (aucune permission nécessaire). Pour jouer vos fichiers : appui long sur le logo → **Musique locale (lecteur)** → **Importer** (aucune copie des fichiers).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit égaler `f9000f17df4c8c1d584bc1470e8543321663d5afc40b8487e1a843887b8271da`.
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit égaler `38894bfa236d4e7bc64611dd66a31f7d1076ab1b6946efd8cac0cd393bfefcb9`.
+
+## Nouveautés v0.5.1.1
+
+- **Media3 1.9.3 → 1.9.5** (Apache-2.0) sur les deux modules (`media3-exoplayer`, `media3-session`) : audit des artefacts officiels (`minCompileSdk=35`, AGP ≥ 1.0.0, mêmes dépendances que 1.9.3, aucun changement d'API) ; 1.9.4 = correctif GL des effets, 1.9.5 = horodatage `AudioTrack` lors d'une transition de piste en lecture offload (non utilisée par Sonic Sphere). 1.10+ toujours exclu (`compileSdk 36` requis) ; 1.11.x non utilisé. Aucun code, aucune page HTML, aucune architecture modifiés.
+- **Métadonnées de release corrigées** : `v0.5.1-alpha01` passe en **pré-release** (`prerelease=true`, même nom, même tag `560963be`, même description, mêmes assets) ; `v0.5.0-alpha01` inchangée. Nouvelle release **`v0.5.1.1-alpha01`** (pré-release), nouvelle branche `v0.5.1.1-alpha01`, `main` au même commit.
+- **Intégrité** : versionCode 6 → **7**, versionName `0.5.1.1-alpha01`, nouvel APK Release signé (v2, zipalign OK) `27 337 949` octets, SHA-256 `38894bfa236d4e7bc64611dd66a31f7d1076ab1b6946efd8cac0cd393bfefcb9`, fichier `SonicSphere.apk.sha256` joint ; l'APK v0.5.1 d'origine n'est pas modifié.
+- **Validation** : **245 tests JVM, 0 échec, 0 ignoré** (27 suites, inchangées) ; lint 0 erreur (14 avertissements) ; `assembleDebug` et `assembleRelease` OK ; émulateur Android 15 (APK Release installé en mise à jour de v0.5.1) : import M4A/OGG/FLAC/MP3, décodage AAC/FLAC/MP3/Vorbis/WAV, MP3 3:30, seek 0:38 → 2:44, pause/reprise, avance de file 1/5 → 5/5, répétition (non/fichier/morceau), aléa, arrière-plan + écran éteint, notification (pause/play/suivant), MediaSession, appel entrant simulé (pause puis reprise), fichier supprimé → piste suivante, A/B (TRAITÉ ↔ ORIGINAL, « A/B égalisé » ⚖), mode 360 → 8D et Spatial Widener en lecture, SMART sur PCM réel, 0 crash / 0 ANR. **Non vérifié** : écoute réelle (émulateur sans audio), mesures Pixel 6a, casque/Bluetooth, appels réels. Détails : [docs/releases/v0.5.1.1-alpha01.md](docs/releases/v0.5.1.1-alpha01.md).
 
 ## Nouveautés v0.5.1
 
@@ -64,6 +73,7 @@ Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signat
 
 ## Validation de cette version
 
+- **Validation v0.5.1.1 (26/12/2026, build final)** : `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` → **245 tests JVM, 0 échec, 0 ignoré** (27 suites), lint 0 erreur (14 avertissements), APK Release signé 27 337 949 octets (SHA-256 `38894bfa236d4e7bc64611dd66a31f7d1076ab1b6946efd8cac0cd393bfefcb9`, v2, zipalign OK, non debuggable). **Émulateur Android 15** (sans audio, APK Release installé en mise à jour de la v0.5.1 sur versionCode 7) : import SAF M4A/OGG/FLAC/MP3, décodeurs `c2.android.aac.decoder`, `c2.android.flac.decoder`, `c2.android.mp3.decoder`, `c2.android.vorbis.decoder`, MP3 CC0 3:30 (44 100 Hz · 2 canaux), seek 0:38 → 2:44, pause/reprise (MediaSession + notification), avance de file 1/5 → 5/5, répétition non/fichier/morceau, aléa (3/5 → 2/5), écran éteint + arrière-plan (PLAYING), boutons notification pause/play/suivant, appel entrant simulé (PAUSED puis reprise), fichier supprimé → piste suivante (0 crash), A/B « B · TRAITÉ » (`48 KHZ · LIVE`) ↔ « A · ORIGINAL » (`48 KHZ · BYPASS`), « A/B égalisé » (badge ⚖), 360 → 8D et Spatial Widener en lecture, SMART sur PCM réel (« Dialogue / Podcast », voix, confiance 95 %, intensité 74 %, « SMART · 3D Spatial »), 0 crash / 0 ANR. **Non vérifié** : écoute réelle, mesures Pixel 6a, casque/Bluetooth, appels réels, écran verrouillé réel. Détails : [docs/releases/v0.5.1.1-alpha01.md](docs/releases/v0.5.1.1-alpha01.md).
 - **Validation v0.5.1 (26/12/2026, build final)** : `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` → **245 tests JVM, 0 échec, 0 ignoré** (27 suites), lint 0 erreur (14 avertissements), APK Release signé 27 337 949 octets (SHA-256 ci-dessus, v2, zipalign OK, non debuggable). **Émulateur Android 15** (sans audio, APK Release installé en mise à jour de la v0.5.0) : MP3 CC0 de 3:30 importé par SAF (métadonnées + pochette), décodé par `c2.android.mp3.decoder`, format « 44100 Hz · 2 canaux · PCM 16 bits », lecture, seek, pause/reprise, avance et fin de file, A/B « B · TRAITÉ » ↔ « A · ORIGINAL » et « A/B égalisé » (badge ⚖), 8D → 360 en lecture, SMART sur PCM réel (décision « 3D Spatial · Musique calme · 80 % »), lecture en arrière-plan 15 s et écran éteint 12 s (session PLAYING, service au premier plan, notification), touches média pause/play/next, appel entrant simulé (PAUSED sur perte de focus, reprise après annulation), fichier supprimé → erreur rattrapée et morceau suivant lu, 0 crash / 0 ANR. **Non vérifié** : 15 tests d'écoute, mesures Pixel 6a, casque/Bluetooth, appels réels, écran verrouillé réel. Détails : [docs/releases/v0.5.1-alpha01.md](docs/releases/v0.5.1-alpha01.md).
 - **Validation v0.5 (26/12/2026, build final)** : `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` → **231 tests JVM, 0 échec, 0 ignoré**, lint 0 erreur (14 avertissements bénins), APK Release signé 27 124 937 octets (SHA-256 ci-dessus, signature v2, zipalign OK, non debuggable). **Émulateur Android 15** (audio désactivé) avec APK debug puis APK Release : import SAF de 8 morceaux (MP3/M4A/OGG/FLAC) sans copie, métadonnées réelles, lecture décodée (`c2.android.mp3.decoder`) affichée « DSP : 48000 Hz · 2 canaux · PCM 16 bits », auto-avance dans la file, pause/reprise, précédent/suivant, aléa, répétition file, A/B égalisé, seek, 3D→8D pendant la lecture, BPM réel 119, mini-lecteur sur Home, notification média (id 4102, 3 actions) visible, **lecture en arrière-plan 25 s** (session PLAYING, service au premier plan, ~19 % d'un cœur, 319 Mo RSS), relance avec état restauré, fichier supprimé → erreur journalisée sans crash et passage au morceau suivant. **Non testé faute de Pixel 6a physique** : latence, écoute au casque, batterie réelle, boutons casque/Bluetooth, écran verrouillé, appels. Détails : [docs/releases/v0.5.0-alpha01.md](docs/releases/v0.5.0-alpha01.md).
 - **Validation v0.4 (26/12/2026, build final)** : `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` → **199 tests JVM, 0 échec**, lint 0 erreur (11 avertissements), APK Release signé 21 031 070 octets (SHA-256 ci-dessus, signature v2, zipalign OK). **Émulateur Android 15** (APK debug puis APK Release 0.4.0-alpha01 installé et lancé, 0 crash) : Accueil hors-ligne (`48 KHZ · STANDBY`, `3D Spatial`, `+0.0 dB`, `2 WAVES`), Power ON → lecture réelle et **117 BPM mesuré** (générateur interne), BASS +2 dB → `LOW END +2.0 dB` / `5 WAVES`, PRESET → `Music`, page Modes (état réel `CUSTOM`), Studio (EQ 60 Hz `+1`, Sub-Harmonic Bass `ON`, A/B → `A · ORIGINAL`), Presets (Cinema → `ACTIVE`, `CINEMA`, cartes fictives retirées), Visualiseur (`Harmonic Plasma`, FPS mesuré 7–11 sur émulateur logiciel), Paramètres (Ambre → `AMBER TITANIUM`, English → libellés traduits, retour → Accueil ambre conservé), Widget 4×2 dans le même WebView, tiroir Outils par appui long sur le logo. **Non testé** : appareil physique, Musicolet, casques Bluetooth, latence/CPU réels ; bascule visuelle d'un style du visualiseur non confirmée par capture. Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md).
@@ -77,7 +87,7 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 | Fonctionnalité | Statut | Remarque |
 |---|---|---|
 | Lecteur de musique local (import SAF sans copie, bibliothèque, file, seek, aléa, répétition, persistance) | TESTÉE JVM + ÉMULATEUR | 8 morceaux importés et lus sur émulateur Android 15 ; erreurs de fichier gérées ; pas d'écoute réelle (émulateur sans audio) |
-| Chaîne DSP sur musique réelle (décodeur → PCM → EngineCore → 48 kHz stéréo PCM16) | TESTÉE JVM + ÉMULATEUR | 245 tests JVM (v0.5.1) mesurés sur 7 pistes réelles et un MP3 CC0 de 3:30 ; format négocié et décodeur `c2.android.mp3.decoder` vérifiés sur émulateur ; écoute réelle non faite |
+| Chaîne DSP sur musique réelle (décodeur → PCM → EngineCore → 48 kHz stéréo PCM16) | TESTÉE JVM + ÉMULATEUR | 245 tests JVM (inchangés en v0.5.1.1, Media3 1.9.5) mesurés sur 7 pistes réelles et un MP3 CC0 de 3:30 ; format négocié et décodeur `c2.android.mp3.decoder` vérifiés sur émulateur ; écoute réelle non faite |
 | Lecture en arrière-plan, MediaSession, notification | TESTÉE SUR ÉMULATEUR | Session PLAYING 25 s après touche Accueil, service au premier plan, notification visible ; écran verrouillé, casque et interruptions non testés (pas de matériel) |
 | A/B fiable (A bit-exact aligné 64 trames, mode égalisé séparé) | TESTÉE JVM + ÉMULATEUR | Fondu de changement de plan 4 ms (saut max 0,01–0,02 FS sur sinusoïde), écart égalisé ≤ 0,27 dB ; bascule A/B, badge « ⚖ » et chemin ORIGINAL égalisé vérifiés (JVM + émulateur) ; écoute réelle non faite |
 | SMART sur PCM réel (tempo, confiance, décision) | TESTÉE JVM + ÉMULATEUR | BPM affiché seulement si confiance ≥ 0,60 (119 réel sur émulateur) ; limites d'octave documentées |
@@ -113,9 +123,10 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 
 ## Documentation
 
-- [docs/releases/v0.5.1-alpha01.md](docs/releases/v0.5.1-alpha01.md) — notes de release v0.5.1 (validation MP3, Media3 1.9.3, stabilisation)
+- [docs/releases/v0.5.1.1-alpha01.md](docs/releases/v0.5.1.1-alpha01.md) — notes de release v0.5.1.1 (correction métadonnées, audit Media3 1.9.5, régressions)
+- [docs/releases/v0.5.1-alpha01.md](docs/releases/v0.5.1-alpha01.md) — notes de release v0.5.1 (validation MP3, Media3 1.9.3, stabilisation ; historique)
 - [docs/DSP_MUSIC_VALIDATION_V051.md](docs/DSP_MUSIC_VALIDATION_V051.md) — validation audio v0.5.1 (statuts, mesures, limites)
-- [docs/MEDIA3_OSS_AUDIT_V051.md](docs/MEDIA3_OSS_AUDIT_V051.md) — audit Media3 1.5.1 → 1.9.3 et licences
+- [docs/MEDIA3_OSS_AUDIT_V051.md](docs/MEDIA3_OSS_AUDIT_V051.md) — audit Media3 1.5.1 → 1.9.5 et licences (corrigé en v0.5.1.1)
 - [docs/releases/v0.5.0-alpha01.md](docs/releases/v0.5.0-alpha01.md) — notes de release v0.5 (lecteur, A/B, SMART, validation)
 - [docs/MUSIC_PLAYER.md](docs/MUSIC_PLAYER.md) — architecture du lecteur, pipeline DSP, A/B, SMART, performances
 - [docs/DSP_MUSIC_VALIDATION_V05.md](docs/DSP_MUSIC_VALIDATION_V05.md) — mesures sur 7 pistes réelles

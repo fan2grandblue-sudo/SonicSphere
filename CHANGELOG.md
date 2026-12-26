@@ -3,6 +3,30 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.5.1.1-alpha01] - 2026-12-26
+
+**CORRECTION DES MÉTADONNÉES DE RELEASE & AUDIT DE COMPATIBILITÉ MEDIA3 1.9.5.** APK **Release signé** : `SonicSphere.apk`, `27 337 949` octets, SHA-256 `38894bfa236d4e7bc64611dd66a31f7d1076ab1b6946efd8cac0cd393bfefcb9` (fichier `SonicSphere.apk.sha256` joint). **245 tests JVM réussis, 0 échec, 0 ignoré** (27 suites, inchangées) ; lint 0 erreur (14 avertissements). Validation sur émulateur Android 15 sans sortie audio ; **aucun Pixel 6a physique : écoute réelle et mesures matérielles non vérifiées**. Voir `docs/releases/v0.5.1.1-alpha01.md` et `docs/MEDIA3_OSS_AUDIT_V051.md`.
+
+### Modifié
+
+- **Media3 1.9.3 → 1.9.5** (Apache-2.0) : `androidx.media3:media3-exoplayer` et `androidx.media3:media3-session` passent ensemble en 1.9.5. Audit des artefacts officiels : `minCompileSdk=35`, `minAndroidGradlePluginVersion=1.0.0`, désucrage désactivé, dépendances identiques à 1.9.3 (kotlin-stdlib 2.0.20, core 1.8.0, collection 1.2.0, annotation 1.6.0, exifinterface 1.3.6, media 1.7.0), aucun changement d'API. Notes : 1.9.4 = correctif GL `GL_DRAW_BUFFER`/`GL_READ_BUFFER` des effets ; 1.9.5 = horodatage `AudioTrack` lors d'une transition de piste en lecture offload consécutive (Sonic Sphere n'utilise pas l'offload). Aucun code source, aucune page HTML, aucune architecture DSP modifiés ; aucune migration nécessaire. 1.10+ toujours exclu (`compileSdk 36` requis) ; 1.11.x non utilisé.
+- `versionCode` 6 → **7**, `versionName` `0.5.1-alpha01` → **`0.5.1.1-alpha01`** ; `NOTICE` (Media3 1.9.5), `docs/MEDIA3_OSS_AUDIT_V051.md`, `docs/MUSIC_PLAYER.md`, `README.md`, `docs/releases/v0.5.1.1-alpha01.md`.
+
+### Corrigé
+
+- **Métadonnées GitHub** : la release `v0.5.1-alpha01` (id 498455187) passe de `prerelease=false` à **`prerelease=true`** par édition de métadonnées (nom, tag `560963be`, description et assets — APK `27 337 949` octets, SHA-256 `f9000f17df4c8c1d584bc1470e8543321663d5afc40b8487e1a843887b8271da` — conservés ; release non supprimée ni recréée). `v0.5.0-alpha01` inchangée.
+- **Audit Media3** : `docs/MEDIA3_OSS_AUDIT_V051.md` affirmait à tort que 1.9.3 était la dernière stable compatible ; 1.9.4 et 1.9.5 ont été ajoutées, la décision corrigée en 1.9.5.
+- **Conséquence** : la « dernière release » GitHub (hors pré-release) redevient `v0.5.0-alpha01` ; les liens de téléchargement du README pointent désormais sur le tag explicite `v0.5.1.1-alpha01`.
+
+### Ajouté
+
+- Nouvelle release **`v0.5.1.1-alpha01`** (pré-release) avec nouvel APK Release signé (v2, zipalign, non debuggable), branche `v0.5.1.1-alpha01` créée depuis `560963be`, `main` avancé au même commit. L'APK v0.5.1 d'origine n'est jamais écrasé.
+
+### Validation
+
+- **Vérifié** : 245 tests JVM (0 échec, 0 ignoré, 27 suites) ; lint 0 erreur (14 avertissements) ; `assembleDebug` + `assembleRelease` ; APK v2, zipalign, versionCode 7 ; émulateur Android 15 (APK Release en mise à jour de v0.5.1) : import SAF M4A/OGG/FLAC/MP3, décodeurs AAC/FLAC/MP3/Vorbis (`c2.android.*`), WAV, MP3 CC0 3:30 « 44 100 Hz · 2 canaux · PCM 16 bits », seek 0:38 → 2:44, pause/reprise (MediaSession + notification), avance de file 1/5 → 5/5, répétition non/fichier/morceau, aléa (3/5 → 2/5, non séquentiel), arrière-plan + écran éteint (PLAYING), notification pause/play/suivant, appel entrant simulé (PAUSED puis reprise), fichier supprimé → piste suivante sans crash (`ERROR_CODE_IO_FILE_NOT_FOUND`), A/B « B · TRAITÉ » ↔ « A · ORIGINAL » + « A/B égalisé » (⚖), 360 → 8D et Spatial Widener en lecture, SMART sur PCM réel, 0 crash / 0 ANR.
+- **Non vérifié** : écoute réelle (émulateur sans audio) ; mesures Pixel 6a (CPU, batterie, latence, underruns, thermique) ; casque/Bluetooth et débranchement ; appels réels ; écran verrouillé réel ; correctif offload 1.9.5 (offload non utilisé).
+
 ## [0.5.1-alpha01] - 2026-12-26
 
 **VALIDATION AUDIO SUR APPAREIL RÉEL, QUALITÉ DSP ET STABILISATION.** APK **Release signé** : `SonicSphere.apk`, `27 337 949` octets, SHA-256 `f9000f17df4c8c1d584bc1470e8543321663d5afc40b8487e1a843887b8271da`. **245 tests JVM réussis, 0 échec, 0 ignoré** (27 suites) ; lint 0 erreur (14 avertissements). Validation sur émulateur Android 15 sans sortie audio ; **aucun Pixel 6a physique : écoute réelle et mesures matérielles non vérifiées**. Voir `docs/releases/v0.5.1-alpha01.md`, `docs/DSP_MUSIC_VALIDATION_V051.md`, `docs/MEDIA3_OSS_AUDIT_V051.md`.

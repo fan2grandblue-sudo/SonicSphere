@@ -1,8 +1,8 @@
 # Lecteur de musique local et pipeline DSP — Sonic Sphere v0.5 / v0.5.1
 
 Ce document décrit l'architecture réelle du lecteur de musique locale introduit en v0.5.0-alpha01
-(mis à jour en v0.5.1-alpha01 : Media3 1.9.3, fondu de changement de plan, récupération d'erreur,
-seuil de confiance SMART sur voix seule ; voir §10)
+(mis à jour en v0.5.1-alpha01 : fondu de changement de plan, récupération d'erreur, seuil de
+confiance SMART sur voix seule ; Media3 1.9.5 en v0.5.1.1-alpha01 ; voir §10)
 (`com.sonicsphere.music.*`, `com.sonicsphere.core.music.*`, `MusicSheet.kt`). Aucune page HTML
 supplémentaire n'a été créée : la bibliothèque s'ouvre dans un panneau Compose déjà dans la même
 fenêtre (`ModalBottomSheet`), accessible depuis le tiroir « Outils » (appui long sur le logo), et
@@ -12,7 +12,7 @@ un mini-lecteur est injecté par `bridge.js` sur `home.html` sans modifier le fi
 
 ```
 Fichier local (URI SAF, sans copie)
-  → Media3 ExoPlayer 1.9.3 (décodeur Android : MP3, AAC/M4A, FLAC, OGG Vorbis, Opus, WAV…)
+  → Media3 ExoPlayer 1.9.5 (décodeur Android : MP3, AAC/M4A, FLAC, OGG Vorbis, Opus, WAV…)
   → PCM brut du décodeur (entier 16 bits ou flottant, mono ou stéréo, 8–384 kHz)
   → DspAudioProcessor (BaseAudioProcessor, maillon de la chaîne custom du DefaultAudioSink)
   → PcmDspStage :
@@ -90,7 +90,7 @@ Fichier local (URI SAF, sans copie)
 
 ## 5. Lecture en arrière-plan, MediaSession, notification
 
-- `MusicService` étend `MediaSessionService` (Media3 1.9.3), déclaré dans le manifeste avec
+- `MusicService` étend `MediaSessionService` (Media3 1.9.5), déclaré dans le manifeste avec
   `foregroundServiceType="mediaPlayback"` et l'intent-filter
   `androidx.media3.session.MediaSessionService`.
 - `ExoPlayer` configuré avec :
@@ -203,8 +203,9 @@ Fichier local (URI SAF, sans copie)
 
 ## 10. Mise à jour v0.5.1-alpha01
 
-- **Media3 1.5.1 → 1.9.3** (Apache-2.0) : dernière version stable compatible `compileSdk 35`
-  (1.10+ exigent `compileSdk 36`). Migrations : `onFlush(StreamMetadata)` dans
+- **Media3 1.5.1 → 1.9.3** (Apache-2.0) en v0.5.1, puis **1.9.5** en v0.5.1.1 : dernière version
+  stable compatible `compileSdk 35` (1.10+ exigent `compileSdk 36`). Migrations (faites en v0.5.1) :
+  `onFlush(StreamMetadata)` dans
   `DspAudioProcessor`, `setEnableAudioOutputPlaybackParameters(false)` dans
   `MusicRenderersFactory`. Détail : `docs/MEDIA3_OSS_AUDIT_V051.md`.
 - **Fondu de changement de plan** dans `EngineCore.render()` (`applySwapFade`, `needsSwapFade`,
