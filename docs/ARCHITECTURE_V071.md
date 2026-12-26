@@ -36,13 +36,19 @@ Two independent states live in `EngineHub`:
 | Base spatial mode | `activeMode: ModeId` | 3D/4D/8D/16D/360, a tonal mode, CUSTOM… chosen by the user |
 | Automation | `automation: "NONE" \| "MIX" \| "SMART"` | which engine drives the effective layers |
 
-`core/engine/SpatialSelection.kt` is the pure rule used by every spatial selection:
+`core/engine/SpatialSelection.kt` is the pure rule module for spatial selection and automation:
 
 - `select(state, mode)` returns `State(mode, normalizeAutomation(state.automation))`.
-  SMART + 3D → SMART + 8D, MIX + 4D → MIX + 16D, NONE + 3D → NONE + 360.
-- `cycle(state)` = widget MODE button (`QuickControls.nextSpatialMode` + `select`).
-- `startAutomation` / `stopAutomation` change only the automation field.
-- `restore(automation, modeName)` is the restart rule (unknown values → NONE / 3D).
+  SMART + 3D → SMART + 8D, MIX + 4D → MIX + 16D, NONE + 3D → NONE + 360. Used in production
+  by `EngineHub.selectMode` and `EngineHub.setCustomLayers`.
+- `cycle(state)` = pure helper for a MODE-button cycle (next spatial mode + `select`), covered
+  by tests; the widget MODE button computes the next mode and calls `EngineHub.selectMode`,
+  which goes through `select`.
+- `startAutomation` / `stopAutomation` = pure helpers that change only the automation field,
+  covered by tests; production sets `automation` in its own MIX/SMART start and stop paths.
+- `restore(automation, modeName)` = pure restart rule (unknown values → NONE / 3D), covered by
+  tests; `EngineHub.loadSettings` validates the saved `automation` with `normalizeAutomation`
+  and restores `active_mode` separately.
 
 Call sites: `EngineHub.selectMode` (widget 4×2, overlay chips, Modes screen, Plasma bridge),
 `EngineHub.setCustomLayers` (CUSTOM keeps the automation). `applyProfile` and `finishAutoEq` still
@@ -55,8 +61,10 @@ Engine consequences:
   stored and displayed, and becomes effective when MIX stops.
 - `SMART` tick signature depends on the SMART decision, not on `activeMode`; same result.
 - `NONE` tick signature uses `activeMode.name`: the engine recompiles once, as expected.
-- `saveSettings()` persists `active_mode` and `automation`; the restore path is covered by
-  `SpatialSelectionTest.stateRestoredAfterProcessRestartMatchesTheSavedSelection`.
+- `saveSettings()` persists `active_mode` and `automation`; the pure restart rule is covered by
+  `SpatialSelectionTest.stateRestoredAfterProcessRestartMatchesTheSavedSelection`. JVM tests do
+  not instantiate `EngineHub` (Android dependencies): the `loadSettings` → `normalizeAutomation`
+  wiring is checked by code reading and compilation, not by an executed test.
 
 UI: the overlay chip highlight and the Modes list "base" badge now follow `activeMode` in every
 automation state. The overlay mode line and the 4×2 widget show

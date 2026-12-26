@@ -50,16 +50,19 @@ Scénarios couverts par `SpatialSelectionTest` et `AutomationPersistenceTest` (J
 | MIX + 4D → MIX + 16D | automation reste MIX, mode de base = 16D |
 | NONE + 3D → NONE + 360 | automation reste NONE, mode = 360 |
 | Changements successifs rapides (5+) | automation inchangée à chaque étape |
-| Changement depuis le widget (cycle) | même règle, automation préservée |
+| Changement depuis le widget (cycle) | règle pure `cycle` / `select` : automation préservée |
 | Changement depuis l'overlay (sélection directe) | même règle, automation préservée |
 | Restauration après redémarrage | mode de base, automation et état runtime restaurés |
 | Synchronisation UI / état moteur | l'état publié et la règle moteur restent cohérents |
 | `setCustomLayers` sous MIX/SMART | automation préservée, bypass non réinitialisé |
 | Entrées invalides (mode inconnu, automation inconnue) | normalisées vers 3D / NONE |
 
-Note : ces tests valident la règle et l'état persisté. L'exécution réelle du widget et de
-l'overlay sur appareil/émulateur n'a pas été refaite dans cette session (NOT VERIFIED pour le
-rendu ; le code du widget et de l'overlay appelle la même fonction `EngineHub.selectMode`).
+Note : ces tests valident la règle pure (`SpatialSelection`) et l'état persisté (codecs). Aucun
+test JVM n'instancie `EngineHub` (dépendances Android) : le câblage `EngineHub.selectMode` /
+`setCustomLayers` → `SpatialSelection.select` et `loadSettings` → `normalizeAutomation` est
+vérifié par lecture du code et par compilation, pas par un test exécuté. L'exécution réelle du
+widget et de l'overlay sur appareil/émulateur n'a pas été refaite dans cette session (NOT
+VERIFIED pour le rendu ; leurs actions appellent toutes `EngineHub.selectMode`).
 
 ## 4. P1 — validation DSP et spatialisation
 
