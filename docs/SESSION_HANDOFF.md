@@ -1,5 +1,23 @@
 # Passation de session — Sonic Sphere
 
+> **Mise à jour 26/12/2026 — version `0.6.0-alpha01` (versionCode 8), branche `v0.6.0-alpha01` depuis
+> `v0.5.1.1-alpha01` (`42e66a5`)** : mission « product completion » (P0/P1). Corrections : A/B et
+> couches rapides actifs en SMART/MIX (`core/engine/AutomationStack.kt`), reset SMART sûr pour le
+> thread audio, libellés SMART/MIX réels, barre musique toujours visible, bouton Paramètres routé
+> sur 4 pages via `bridge.js`, Lecture après fin de file (`MusicSnapshot.isActive`, relance au
+> premier morceau), statut widget avec le titre lu. **259 tests JVM / 29 suites, 0 échec, 0 ignoré** ;
+> lint 0 erreur (14 avertissements, 5 informations) ; `assembleDebug` + `assembleRelease` OK ; APK
+> Release signé `27 339 117` octets, SHA-256
+> `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3` ; validation émulateur Android 15
+> (installation neuve + mise à jour depuis v0.5.1.1, import 9 morceaux, lecture, modes, SMART, A/B
+> sous SMART, arrière-plan, MediaSession, redémarrage, widget 4×2, file terminée → Lecture relance,
+> 0 crash / 0 ANR sur l'APK Release). **Non vérifié** : écoute réelle (émulateur sans audio), appareil
+> physique, casque/Bluetooth, appels réels, verrouillage réel. Rapport complet :
+> **[docs/PRODUCT_AUDIT_V06.md](PRODUCT_AUDIT_V06.md)** · notes :
+> [docs/releases/v0.6.0-alpha01.md](releases/v0.6.0-alpha01.md). Les sections ci-dessous restent
+> l'historique des versions précédentes.
+
+
 > **Mise à jour 25/12/2026 — version `0.2.0-alpha01`** : les sections 1 à 10 décrivent l'état historique de `0.1.0-alpha01` (conservé). L'état courant (audit fonctionnel, ajouts, APK Release signé, publication) est décrit dans la **section 11**, qui prévaut en cas de divergence.
 
 **Date :** 25 décembre 2026

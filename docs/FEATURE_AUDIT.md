@@ -1,5 +1,18 @@
 # Audit fonctionnel — Sonic Sphere 0.2.0-alpha01 (25/12/2026)
 
+> **Mise à jour 26/12/2026 — v0.6.0-alpha01 (mission « product completion »)** : ce document décrit
+> l'audit historique v0.2. L'audit complet et à jour (classement par fonctionnalité, écarts P0/P1/P2,
+> corrections, limites, validation) se trouve dans **[docs/PRODUCT_AUDIT_V06.md](PRODUCT_AUDIT_V06.md)**.
+> Résumé v0.6.0 : A/B et couches rapides (Bass/Clarity/Space) désormais appliqués aussi en SMART et
+> MIX (`AutomationStack`) ; reset SMART sûr pour le thread audio (`resetAnalysis`) ; libellés
+> SMART/MIX réels dans l'interface Plasma ; barre musique toujours visible sur l'accueil (état vide
+> « Importer de la musique ») ; bouton Paramètres des pages Modes/Studio/Presets/Visualiseur routé
+> vers `settings.html` par `bridge.js` (aucune page HTML modifiée) ; après la fin de la file,
+> Lecture relance depuis le premier morceau (`MusicSnapshot.isActive`) ; statut du widget avec le
+> titre réellement lu ; version `0.6.0-alpha01` (versionCode 8) ; 259 tests JVM / 29 suites,
+> 0 échec ; lint 0 erreur (14 avertissements). Écoute réelle et appareil physique : **non vérifiés**.
+
+
 Objectif : vérifier chaque fonctionnalité demandée contre le code réel, corriger les oublis réalisables sans casser l'architecture existante, produire un APK Release installable et le publier sur GitHub.
 
 Méthode : lecture du code (`core/`, `service/`, `overlay/`, `widget/`, `ui/`), exécution des tests JVM, `lintDebug`, `assembleDebug`, `assembleRelease`, inspection statique de l'APK (`aapt`, `apksigner`, `zipalign`, `sha256sum`). **Aucun appareil ni émulateur Android n'était disponible** : toute fonction Android n'est donc pas validée à l'exécution.

@@ -3,6 +3,38 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.6.0-alpha01] - 2026-12-26
+
+**MISSION « PRODUCT COMPLETION » — CORRECTIONS FONCTIONNELLES P0/P1, AUDIT COMPLET ET VALIDATION.** APK **Release signé** : `SonicSphere.apk`, `27 339 117` octets, SHA-256 `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3` (fichier `SonicSphere.apk.sha256` joint), versionCode 8. **259 tests JVM réussis, 0 échec, 0 ignoré** (29 suites) ; lint 0 erreur (14 avertissements, 5 informations). Validation sur émulateur Android 15 sans sortie audio (installation neuve + mise à jour depuis v0.5.1.1) ; **aucun appareil physique ni écoute réelle : non vérifiés**. Rapport complet : `docs/PRODUCT_AUDIT_V06.md` · notes : `docs/releases/v0.6.0-alpha01.md`.
+
+### Corrigé
+
+- **A/B ignoré en SMART et MIX (P0)** : `EngineHub` passait un bypass codé en dur à `false` (`compileParams(..., false, ...)`, `stateBypass = false`) dans les branches MIX et SMART. Le bouton A/B changeait d'apparence sans changer l'audio (constaté en direct sur la v0.5.1.1 : la pastille Studio restait « B · TRAITÉ »). Nouveau `core/engine/AutomationStack.kt` (pur Kotlin : `Plan`, `withQuickLayers`, `freezeMotion`, `scaleForIntensity`, `mixPlan`, `smartPlan`) ; `EngineHub` compile `plan.engineLayers` avec `plan.bypass` et pose `stateBypass = plan.bypass`. Vérifié sur émulateur (APK Release, SMART actif) : `B · TRAITÉ` (`48 KHZ · LIVE`) ⇄ `A · ORIGINAL` (`48 KHZ · BYPASS`).
+- **Couches rapides Bass/Clarity/Space ignorées en SMART et MIX** : ajoutées au plan réel par `AutomationStack.withQuickLayers`, mises à l'échelle par l'intensité SMART. Vérifié JVM (+ émulateur : `LOW END +2.0 dB`, `SPACE 20%` sous SMART).
+- **Reset SMART non sûr pour le thread audio** : `PcmDspStage.configure()/reset()` appelaient `SmartEngine.reset()` (décision, candidat, minuterie et historique modifiés depuis le thread audio à chaque seek/changement de piste). `SignalAnalyzer.reset()` ne pose plus qu'un drapeau `@Volatile resetRequested` + `published.valid = false` ; les buffers sont vidés au début d'`analyze()` ; `SmartEngine.resetAnalysis()` ne réinitialise que la fenêtre d'analyse.
+- **Titres SMART/MIX mensongers** : `PlasmaScreen.buildPlasmaStateJson` envoie le profil réellement appliqué par SMART (`SMART · <profil>`) ou `MIX · <scène>`, et `presetLabel` = `SMART` / `MIX`.
+- **Premier lancement sans point d'entrée musique** : la barre musique de l'accueil était masquée bibliothèque vide (et le tutoriel n'existe que dans l'ancien écran Compose). `bridge.js` affiche désormais toujours la barre : « Importer de la musique — Appuyer pour importer ».
+- **Bouton Paramètres mort** sur Modes / Studio / Presets / Visualiseur (`<button aria-label="Settings">` sans action) : `bridge.js` intercepte le clic et navigue vers `settings.html` via `SonicBridge.nav` — aucune page HTML modifiée.
+- **Lecture après la fin de la file** : Media3 conserve `playWhenReady = true` à `STATE_ENDED` ; `togglePlay`, `musicPlayPause`, `togglePlayPause` appelaient `pause()` au lieu de relancer. Nouveau `MusicSnapshot.isActive` ; `play()` après `STATE_ENDED` repart du premier morceau (`seekTo(0, 0)`) ; `musicPreparing` exclut l'état terminé. Vérifié sur émulateur (APK Release) : après « Wide Stereo » → `STOPPED`, un appui sur Lecture (mini-lecteur ou widget 4×2) → `PLAYING` sur « Acoustic Sketch » (1/9).
+- **Play principal** : `requestPlay()` reprend la musique locale quand `musicPreferred` est vrai (dernière source choisie), sinon le générateur de démo.
+- **Statut du widget** : « En lecture · <titre> » avec le titre réellement lu (`ow_widget_status_playing_music`, `ow_widget_music_fallback`) au lieu d'une mention de démo.
+
+### Ajouté
+
+- `AutomationStackTest` (6 tests), `MusicSnapshotTest` (6 tests), `SmartEngineTest` (+2 : reset audio-thread, concurrence analyse/reset).
+- `docs/PRODUCT_AUDIT_V06.md` (audit complet, plan, OSS, fichiers, résultats, limites, validations matérielles restantes, installation, changements HTML recommandés), `docs/releases/v0.6.0-alpha01.md`.
+
+### Modifié
+
+- `versionCode` 7 → **8**, `versionName` `0.5.1.1-alpha01` → **`0.6.0-alpha01`**.
+- `EngineHub.kt`, `SmartEngine.kt`, `PcmDspStage.kt`, `MusicController.kt`, `PlasmaScreen.kt`, `SonicWidgetProvider.kt`, `overlay_widget_strings.xml`, `bridge.js` ; `README.md`, `docs/FEATURE_AUDIT.md`, `docs/SESSION_HANDOFF.md`, `docs/MUSIC_PLAYER.md`, `docs/TESTING.md` (encarts v0.6.0).
+- Aucune page HTML modifiée, aucune Activity/WebView/fenêtre ajoutée, aucune dépendance ni permission changée (Media3 1.9.5 conservé).
+
+### Validation
+
+- **Vérifié** : 259 tests JVM (0 échec, 0 ignoré, 29 suites) ; lint 0 erreur (14 avertissements, 5 informations) ; `assembleDebug` + `assembleRelease` ; APK v2, zipalign, versionCode 8, non debuggable. Émulateur Android 15 (APK Release) : installation neuve (barre d'import visible, import SAF 9 morceaux + 2 rejetés avec message, lecture `44100 Hz · 2 canaux · PCM 16 bits`, répétition/aléa, 8D/360, SMART, A/B sous SMART, Paramètres depuis Modes/Studio, arrière-plan, MediaSession pause/play, redémarrage, fichier supprimé, widget 4×2 statut/Pause/Play/relance, file terminée → Lecture relance, 0 crash / 0 ANR) et mise à jour depuis v0.5.1.1-alpha01. Session debug : couches rapides sous SMART, arrière-plan, pause/play MediaSession, redémarrage avec reprise de la musique locale, fichier supprimé (1 ANR observé sur l'APK debug sous charge Gradle + automatisation adb, non reproduit sur l'APK Release).
+- **Non vérifié** : écoute réelle (émulateur sans audio) ; mesures Pixel 6a (CPU, batterie, latence, underruns, thermique) ; casque/Bluetooth ; appels réels ; écran verrouillé réel ; overlay ; MIX lancé/arrêté de bout en bout sur l'APK Release ; widget 2×1 sur le lanceur.
+
 ## [0.5.1.1-alpha01] - 2026-12-26
 
 **CORRECTION DES MÉTADONNÉES DE RELEASE & AUDIT DE COMPATIBILITÉ MEDIA3 1.9.5.** APK **Release signé** : `SonicSphere.apk`, `27 337 949` octets, SHA-256 `38894bfa236d4e7bc64611dd66a31f7d1076ab1b6946efd8cac0cd393bfefcb9` (fichier `SonicSphere.apk.sha256` joint). **245 tests JVM réussis, 0 échec, 0 ignoré** (27 suites, inchangées) ; lint 0 erreur (14 avertissements). Validation sur émulateur Android 15 sans sortie audio ; **aucun Pixel 6a physique : écoute réelle et mesures matérielles non vérifiées**. Voir `docs/releases/v0.5.1.1-alpha01.md` et `docs/MEDIA3_OSS_AUDIT_V051.md`.

@@ -1,4 +1,20 @@
-# Lecteur de musique local et pipeline DSP — Sonic Sphere v0.5 / v0.5.1
+# Lecteur de musique local et pipeline DSP — Sonic Sphere v0.5 / v0.5.1 / v0.6
+
+> **Mise à jour v0.6.0-alpha01** : (1) `MusicSnapshot.isActive` (`playing || (playWhenReady && !ended)`) —
+> Media3 conserve `playWhenReady = true` à `STATE_ENDED` ; avant, le bouton Lecture du widget et
+> celui du mini-lecteur appelaient `pause()` après la fin de la file. Désormais `togglePlay`,
+> `musicPlayPause`, `togglePlayPause` et `musicPreparing` utilisent `isActive`, et `play()` après
+> `STATE_ENDED` repart du **premier morceau** de la file (`seekTo(0, 0)`). Vérifié sur émulateur
+> (APK Release) : file terminée sur « Wide Stereo » → `STOPPED` → un appui sur Lecture (mini-lecteur
+> ou widget 4×2) → `PLAYING` sur « Acoustic Sketch » (1/9). (2) En SMART et MIX, les couches rapides
+> de l'accueil (Bass/Clarity/Space) sont ajoutées au plan réel (`AutomationStack`) et le drapeau A/B
+> est transmis à `EngineCore` (`stateBypass = plan.bypass`) : l'A/B fonctionne dans tous les modes.
+> (3) `PcmDspStage.configure()/reset()` appellent `smart.resetAnalysis()` (réinitialisation de la
+> fenêtre d'analyse sûre pour le thread audio) au lieu de `SmartEngine.reset()`. (4) `requestPlay()`
+> route le bouton Play principal vers la musique locale si `musicPreferred` est vrai, sinon vers le
+> générateur de démo. Tests : `MusicSnapshotTest` (6), `AutomationStackTest` (6), `SmartEngineTest`
+> (+2) → 259 tests JVM / 29 suites.
+
 
 Ce document décrit l'architecture réelle du lecteur de musique locale introduit en v0.5.0-alpha01
 (mis à jour en v0.5.1-alpha01 : fondu de changement de plan, récupération d'erreur, seuil de

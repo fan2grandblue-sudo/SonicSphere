@@ -1,5 +1,8 @@
 # Tests et validation
 
+> **Mise à jour v0.6.0-alpha01 (26/12/2026)** : `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` → **259 tests JVM, 0 échec, 0 ignoré, 29 suites** (nouveaux : `AutomationStackTest` 6, `MusicSnapshotTest` 6, `SmartEngineTest` +2) ; lint **0 erreur, 14 avertissements, 5 informations** ; APK Release signé `27 339 117` octets, SHA-256 `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3`. Validation émulateur Android 15 (sans audio) : voir `docs/PRODUCT_AUDIT_V06.md` §6.2. **Non vérifié** : écoute réelle, appareil physique, casque/Bluetooth. Les sections ci-dessous décrivent la stratégie générale et l'historique.
+
+
 ## 1. Stratégie
 
 Le projet sépare deux niveaux :
