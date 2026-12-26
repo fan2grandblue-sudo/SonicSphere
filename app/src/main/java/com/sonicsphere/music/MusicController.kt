@@ -19,6 +19,7 @@ import androidx.media3.session.SessionToken
 import androidx.annotation.OptIn
 import com.google.common.util.concurrent.ListenableFuture
 import com.sonicsphere.core.music.MusicLibrary
+import com.sonicsphere.core.music.PlaybackErrorPolicy
 import com.sonicsphere.core.music.PlaybackQueue
 import com.sonicsphere.core.music.RepeatMode
 import com.sonicsphere.core.music.Track
@@ -114,6 +115,7 @@ class MusicController(
     private var savedPositionMs = 0L
     private var pendingPlay = false
     private var lastMarkedPlayId: String? = null
+    private val errorTracker = PlaybackErrorPolicy.Tracker()
     private var errorMsg = ""
     private var importBusy = false
     private var importMsg = ""
@@ -169,8 +171,29 @@ class MusicController(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            errorMsg = describeError(error)
-            Log.w(TAG, "playback error: ${error.errorCodeName}", error)
+            // A deleted / unreadable file or a decoder failure must not stop the whole queue:
+            // remember the failing item and continue with the next track that did not fail yet.
+            val c = ctrl
+            val queueIds: List<String> = if (c != null && c.mediaItemCount > 0) {
+                (0 until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }
+            } else emptyList()
+            val index = if (c != null && c.mediaItemCount > 0) c.currentMediaItemIndex else -1
+            val wantedToPlay = c?.playWhenReady == true || _snapshot.playWhenReady || _snapshot.playing
+            val fallback = if (c != null && wantedToPlay && index in queueIds.indices) {
+                errorTracker.onError(queueIds, index, repeat)
+            } else null
+            Log.w(TAG, "playback error: ${error.errorCodeName} at index $index, next=$fallback", error)
+            if (c != null && fallback != null) {
+                val failedTitle = _library.track(queueIds.getOrNull(index) ?: "")?.title ?: "morceau"
+                errorMsg = "« $failedTitle » illisible — morceau suivant."
+                c.seekTo(fallback, 0L)
+                c.prepare()
+                c.play()
+            } else if (wantedToPlay && index in queueIds.indices && errorTracker.failedCount >= queueIds.size) {
+                errorMsg = "Aucun morceau lisible dans la file."
+            } else {
+                errorMsg = describeError(error)
+            }
             refresh()
             onChanged()
         }
@@ -431,6 +454,7 @@ class MusicController(
         c.setShuffleModeEnabled(false)
         c.setRepeatMode(repeat.exo)
         c.setMediaItems(items, plan.index, savedPositionMs.coerceAtLeast(0L))
+        errorTracker.reset()
         queueRev++
     }
 
@@ -459,6 +483,7 @@ class MusicController(
             return@onMain
         }
         errorMsg = ""
+        errorTracker.reset()
         if (c.playbackState == Player.STATE_ENDED) c.seekTo(c.currentMediaItemIndex.coerceAtLeast(0), 0L)
         if (c.playbackState == Player.STATE_IDLE || c.playerError != null) c.prepare()
         c.play()
@@ -512,6 +537,7 @@ class MusicController(
         val items = plan.ids.mapNotNull { id -> lib.track(id)?.let { toMediaItem(it) } }
         if (items.isEmpty()) return
         errorMsg = ""
+        errorTracker.reset()
         savedTrackId = startId
         savedPositionMs = positionMs.coerceAtLeast(0L)
         lastMarkedPlayId = null
@@ -528,6 +554,8 @@ class MusicController(
         val c = ctrl ?: return@onMain
         val n = c.mediaItemCount
         if (n <= 0) return@onMain
+        errorTracker.reset()
+        errorMsg = ""
         val idx = c.currentMediaItemIndex.coerceIn(0, n - 1)
         if (repeat == RepeatMode.OFF && idx == n - 1) {
             c.seekTo(idx, 0L)
@@ -543,6 +571,8 @@ class MusicController(
         val c = ctrl ?: return@onMain
         val n = c.mediaItemCount
         if (n <= 0) return@onMain
+        errorTracker.reset()
+        errorMsg = ""
         val idx = c.currentMediaItemIndex.coerceIn(0, n - 1)
         val pos = c.currentPosition.coerceAtLeast(0L)
         val target = if (pos > 3000L) idx else PlaybackQueue.previousIndex(idx, n, repeat, pos)
@@ -641,6 +671,7 @@ class MusicController(
         if (index < 0 || index >= c.mediaItemCount) return@onMain
         val id = c.getMediaItemAt(index).mediaId
         c.removeMediaItem(index)
+        errorTracker.forget(id)
         baseQueueIds = baseQueueIds - id
         if (c.mediaItemCount == 0) {
             c.stop()
@@ -661,6 +692,8 @@ class MusicController(
         savedTrackId = null
         savedPositionMs = 0L
         lastMarkedPlayId = null
+        errorTracker.reset()
+        errorMsg = ""
         queueRev++
         saveSessionNow(); refresh(); onChanged()
     }
@@ -727,6 +760,7 @@ class MusicController(
             }
         }
         baseQueueIds = baseQueueIds - trackId
+        errorTracker.forget(trackId)
         if (savedTrackId == trackId) savedTrackId = null
         queueRev++
         reader.deleteArtwork(trackId)

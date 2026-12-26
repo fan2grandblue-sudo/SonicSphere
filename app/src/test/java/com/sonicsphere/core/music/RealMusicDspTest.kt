@@ -453,11 +453,17 @@ class RealMusicDspTest {
                 "vocal_focus_48k_mono.wav" -> {
                     assertTrue("vocal mid ratio ${m.midRatio}", m.midRatio > 0.9f)
                     assertTrue("vocal voice score ${m.voiceScore}", m.voiceScore > 0.8f)
+                    // v0.5.1: syllable rhythm of a solo voice is not a musical beat: no BPM is shown.
+                    assertTrue("vocal-only tempo confidence must stay low (${m.tempoConfidence})", m.tempoConfidence < 0.6f)
+                    assertFalse("vocal-only must not show a BPM", shown)
                 }
                 "acoustic_44k.wav" -> {
                     assertTrue("acoustic voice-band content (voice score ${m.voiceScore})", m.voiceScore > 0.5f)
-                    // The plucked eighth notes give the double-time period (90 BPM material → ~180 onsets/min).
-                    assertTrue("acoustic onset periodicity ≈ 180/min (${m.tempoBpm})", m.tempoBpm in 172f..188f)
+                    // The plucked eighth notes give the double-time onset rate (90 BPM material ≈ 180 onsets/min).
+                    // Without a low-frequency pulse this rate is kept as a weak measurement and never shown as BPM.
+                    assertTrue("acoustic onset rate ≈ 180/min (${m.tempoBpm})", m.tempoBpm in 172f..188f)
+                    assertTrue("acoustic without bass pulse must not show a BPM (conf ${m.tempoConfidence})", m.tempoConfidence < 0.6f)
+                    assertFalse("acoustic BPM hidden", shown)
                 }
                 "orchestral_44k.wav" -> {
                     assertTrue("orchestral centroid ${m.spectralCentroidHz}", m.spectralCentroidHz < 400f)

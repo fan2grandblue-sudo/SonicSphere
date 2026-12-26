@@ -36,8 +36,8 @@ android {
         applicationId = "com.sonicsphere"
         minSdk = 29
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0-alpha01"
+        versionCode = 6
+        versionName = "0.5.1-alpha01"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -121,8 +121,8 @@ dependencies {
 
     // v0.5 music player: decoding/transport (Media3 ExoPlayer, Apache-2.0) and media session.
     // The DSP itself remains the original Kotlin EngineCore, inserted as an ExoPlayer AudioProcessor.
-    implementation("androidx.media3:media3-exoplayer:1.5.1")
-    implementation("androidx.media3:media3-session:1.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.9.3")
+    implementation("androidx.media3:media3-session:1.9.3")
 
     // Unit tests run on the JVM; org.json is provided by Android at runtime
     // and by this artifact in JVM tests.

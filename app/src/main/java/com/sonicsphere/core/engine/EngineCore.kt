@@ -237,6 +237,16 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private var masterGainCoeff = 0.002f
     private var bypassBlend = 0f
     private var bypassCoeff = 0.02f
+    // Short output fade (4 ms out, 4 ms in) around a processing-path change (mode/profile, bypass,
+    // loudness-matched A/B). A new plan never starts on a discontinuous sample value: this removes
+    // the clicks that an instant plan swap produced when effects are added or removed.
+    // No allocation on the audio thread.
+    private val swapFadeStep = 1f / (sampleRate * 0.004f).coerceAtLeast(32f)
+    private var queuedPlan: CompiledPlan? = null
+    private var fadeOutActive = false
+    private var swapFade = 1f
+    private var fadeInHold = 0
+    private var hasRendered = false
     // Loudness-matched A/B state (only used when the plan enables it).
     private var matchRmsDry = 0f
     private var matchRmsWet = 0f
@@ -290,8 +300,52 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         bypassBlend = if (plan.bypass) 1f else 0f
         matchRmsDry = 0f; matchRmsWet = 0f; matchGainDry = 1f; matchGainWet = 1f
         telemetry.loudnessMatchGain = 1f
+        queuedPlan = null
+        fadeOutActive = false
+        swapFade = 1f
+        fadeInHold = 0
+        hasRendered = false
         timeSec = 0f
     }
+
+    /** True when moving from [old] to [new] changes which effects produce the output. */
+    private fun needsSwapFade(old: CompiledPlan, new: CompiledPlan): Boolean =
+        old.bypass != new.bypass || old.loudnessMatch != new.loudnessMatch ||
+            old.activeTypes != new.activeTypes || old.spatial.size != new.spatial.size
+
+    /** Applies the 4 ms swap fade to one block and swaps the queued plan once fully faded out. */
+    private fun applySwapFade(n: Int, outL: FloatArray, outR: FloatArray) {
+        if (!fadeOutActive && swapFade >= 1f && fadeInHold == 0) return
+        var reachedZero = false
+        for (i in 0 until n) {
+            if (fadeOutActive) {
+                swapFade -= swapFadeStep
+                if (swapFade <= 0f) { swapFade = 0f; reachedZero = true }
+                if (swapFade < 1f) { outL[i] *= swapFade; outR[i] *= swapFade }
+            } else if (fadeInHold > 0) {
+                // Let the cleared limiter look-ahead fill with the new plan before fading in.
+                fadeInHold--
+                outL[i] = 0f; outR[i] = 0f
+            } else {
+                swapFade += swapFadeStep
+                if (swapFade > 1f) swapFade = 1f
+                if (swapFade < 1f) { outL[i] *= swapFade; outR[i] *= swapFade }
+            }
+        }
+        if (reachedZero) {
+            fadeOutActive = false
+            val next = queuedPlan
+            if (next != null) {
+                queuedPlan = null
+                plan = next
+                applyPlan(next)
+                // Drop the old plan's look-ahead tail so it cannot interleave with the new plan.
+                limiter.reset()
+                fadeInHold = limiter.lookahead
+            }
+        }
+    }
+
 
     /**
      * Applies an orientation offset from head tracking. [yawDeg] and [pitchDeg]
@@ -554,8 +608,18 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         val pending = pendingPlan
         if (pending != null) {
             pendingPlan = null
-            plan = pending
-            applyPlan(pending)
+            if (fadeOutActive) {
+                // Another request arrived during the fade-out: the latest plan wins.
+                queuedPlan = pending
+            } else if (hasRendered && needsSwapFade(plan, pending)) {
+                // Fade the current output out first; the new plan is applied and faded in at zero.
+                queuedPlan = pending
+                fadeOutActive = true
+            } else {
+                plan = pending
+                applyPlan(pending)
+                queuedPlan = null
+            }
         }
         val pl = plan
 
@@ -575,6 +639,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         if (pl.bypass && bypassBlend > 0.995f && !pl.loudnessMatch) {
             telemetry.loudnessMatchGain = 1f
             for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
+            applySwapFade(n, outL, outR)
             publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)
             finishBlock(n, t0)
             return
@@ -857,6 +922,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 outL[i] = l; outR[i] = r
             }
         }
+        applySwapFade(n, outL, outR)
         telemetry.loudnessMatchGain = if (pl.loudnessMatch) (if (pl.bypass) dryGain else wetGain) else 1f
 
         publishMetersAndSpectrum(n, outL, outR, limGr, compGr, dryBypass = false)
@@ -963,6 +1029,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     }
 
     private fun finishBlock(n: Int, startNanos: Long) {
+        hasRendered = true
         val blockNanos = System.nanoTime() - startNanos
         avgBlockNanos = if (avgBlockNanos == 0f) blockNanos.toFloat() else avgBlockNanos * 0.9f + blockNanos * 0.1f
         telemetry.lastBlockNanos = blockNanos

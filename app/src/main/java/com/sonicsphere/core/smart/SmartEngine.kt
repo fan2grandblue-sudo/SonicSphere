@@ -371,7 +371,13 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
                 for (i in 0 until count) if (abs(tempoIntervals[i] - median) <= median * 0.2f) close++
                 val consistency = close.toFloat() / count
                 tempoBpm = bpm
-                tempoConfidence = DspMath.clamp(0.5f * regularity + 0.5f * consistency, 0f, 1f) * DspMath.clamp(onsetCount / 5f, 0.3f, 1f)
+                var confidence = DspMath.clamp(0.5f * regularity + 0.5f * consistency, 0f, 1f) * DspMath.clamp(onsetCount / 5f, 0.3f, 1f)
+                // Voice-dominant material without a low-frequency pulse (speech, a cappella, solo
+                // voice, midrange-only passages): syllables and strums create periodic onsets but
+                // no reliable musical beat. Keep the estimate as a weak measurement only so the
+                // UI never shows an invented BPM for this content (confidence stays below 0.60).
+                if (voiceScore >= 0.70f && lowRatio < 0.10f) confidence *= 0.35f
+                tempoConfidence = confidence
             }
         }
 

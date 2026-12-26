@@ -3,6 +3,34 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.5.1-alpha01] - 2026-12-26
+
+**VALIDATION AUDIO SUR APPAREIL RÉEL, QUALITÉ DSP ET STABILISATION.** APK **Release signé** : `SonicSphere.apk`, `27 337 949` octets, SHA-256 `f9000f17df4c8c1d584bc1470e8543321663d5afc40b8487e1a843887b8271da`. **245 tests JVM réussis, 0 échec, 0 ignoré** (27 suites) ; lint 0 erreur (14 avertissements). Validation sur émulateur Android 15 sans sortie audio ; **aucun Pixel 6a physique : écoute réelle et mesures matérielles non vérifiées**. Voir `docs/releases/v0.5.1-alpha01.md`, `docs/DSP_MUSIC_VALIDATION_V051.md`, `docs/MEDIA3_OSS_AUDIT_V051.md`.
+
+### Ajouté
+
+- **Récupération d'erreur de lecture** (`PlaybackErrorPolicy`, `MusicController`) : un fichier supprimé/illisible ou une erreur de décodeur n'arrête plus la file ; le morceau en échec est mémorisé et la lecture continue sur le morceau suivant non défaillant (sans boucle infinie ; arrêt propre si tout échoue ; toute action explicite de l'utilisateur réinitialise). Vérifié sur émulateur : MP3 supprimé → message, erreur `ERROR_CODE_IO_FILE_NOT_FOUND`, lecture du morceau suivant.
+- **Fondu de changement de plan DSP** (`EngineCore`) : 4 ms de fondu sortant, application du nouveau plan à zéro, remise à zéro de l'avance du limiteur (64 trames), 4 ms de fondu entrant ; aucun clic aux changements de mode / bypass / A/B. Pas maximal sur sinusoïde : 0,01–0,02 FS contre 0,07–0,19 FS sans fondu. Sans allocation sur le thread audio.
+- Tests de régression `V051RegressionTest` (7) : session 120 s, 40 cycles reset/seek/format, flush pause-reprise, A/B rapides + égalisé, fondu de plan, empilement DSP extrême + limiteur, confiance SMART. `PlaybackErrorPolicyTest` (7).
+
+### Modifié
+
+- **Media3 1.5.1 → 1.9.3** (Apache-2.0, dernière stable compatible `compileSdk 35` ; 1.10+ exigent `compileSdk 36`) : index/seek MP3, `AudioProcessor` conscient du seek, correctifs session/notification et récupération d'erreur ; migrations `onFlush(StreamMetadata)` et `setEnableAudioOutputPlaybackParameters(false)` ; aucune dépendance supplémentaire.
+- **SMART** : la confiance de tempo est réduite (×0,35) pour une voix seule sans énergie basse ; voix 180,07 BPM → 0,25 et acoustique 179,90 → 0,34 (BPM masqué) ; électronique 128,02 / 0,74 et basses 100,02 / 0,74 inchangés.
+- **A/B** : le chemin ORIGINAL transmet désormais `abLoudnessMatch` (A/B égalisé conservé en A) ; A bit-exact aligné 64 trames, un seul flux, bascule en fondu court.
+- `NOTICE`, `docs/MUSIC_PLAYER.md`, `README.md` mis à jour.
+
+### Validation
+
+- **Vérifié** : 245 tests JVM ; lint 0 erreur ; APK Release signé v2, zipalign OK ; émulateur Android 15 : import SAF du MP3 de référence CC0 (3:30, métadonnées + pochette, `c2.android.mp3.decoder`, 44 100 Hz → DSP 48 kHz), lecture, seek, pause/reprise, avance de file, fin de file, A/B (Studio ORIGINAL ↔ TRAITÉ, A/B égalisé), 8D→360 en lecture, lecture en arrière-plan, écran éteint, notification, touches média, appel entrant simulé (pause sur perte de focus, reprise), fichier supprimé → piste suivante, SMART sur PCM réel, 0 crash.
+- **Non vérifié** : 15 tests d'écoute sur appareil physique (émulateur sans audio) ; piste YouTube fournie (anti-robot + droits tiers, non utilisée) ; mesures Pixel 6a (CPU, batterie, latence, underruns, thermique, WebView) ; casque/Bluetooth et débranchement ; appels réels ; écran verrouillé réel. Détail : `docs/releases/v0.5.1-alpha01.md`.
+
+### Limites
+
+- Pas de Pixel 6a physique : les mesures de performance et l'écoute réelle restent en attente ; les chiffres émulateur (CPU ≈ 48–71 % d'un cœur, RSS ≈ 267 Mo) ne sont pas représentatifs.
+- L'illustration de la notification (URI `file://` du stockage privé) n'est pas lisible par SystemUI (journal ENOENT) ; la pochette s'affiche dans l'application (problème cosmétique préexistant).
+- SMART : ambiguïté d'octave réduite (BPM masqué) sans être résolue ; traitement des applications tierces toujours non supporté.
+
 ## [0.5.0-alpha01] - 2026-12-26
 
 **REAL MUSIC PLAYBACK, DSP QUALITY AND PERFORMANCE.** APK **Release signé** : `SonicSphere.apk`, `27 124 937` octets, SHA-256 `79b49781a320d2c1597c3a54415045363f3ed995e80eda491a7c8288de20d03f`. **231 tests JVM réussis, 0 échec, 0 ignoré** ; lint 0 erreur (14 avertissements). Voir `docs/releases/v0.5.0-alpha01.md`, `docs/MUSIC_PLAYER.md`, `docs/DSP_MUSIC_VALIDATION_V05.md` et `docs/OPEN_SOURCE_RESEARCH_V05.md`.

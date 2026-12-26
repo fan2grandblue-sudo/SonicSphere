@@ -1,6 +1,8 @@
-# Lecteur de musique local et pipeline DSP — Sonic Sphere v0.5
+# Lecteur de musique local et pipeline DSP — Sonic Sphere v0.5 / v0.5.1
 
 Ce document décrit l'architecture réelle du lecteur de musique locale introduit en v0.5.0-alpha01
+(mis à jour en v0.5.1-alpha01 : Media3 1.9.3, fondu de changement de plan, récupération d'erreur,
+seuil de confiance SMART sur voix seule ; voir §10)
 (`com.sonicsphere.music.*`, `com.sonicsphere.core.music.*`, `MusicSheet.kt`). Aucune page HTML
 supplémentaire n'a été créée : la bibliothèque s'ouvre dans un panneau Compose déjà dans la même
 fenêtre (`ModalBottomSheet`), accessible depuis le tiroir « Outils » (appui long sur le logo), et
@@ -10,7 +12,7 @@ un mini-lecteur est injecté par `bridge.js` sur `home.html` sans modifier le fi
 
 ```
 Fichier local (URI SAF, sans copie)
-  → Media3 ExoPlayer 1.5.1 (décodeur Android : MP3, AAC/M4A, FLAC, OGG Vorbis, Opus, WAV…)
+  → Media3 ExoPlayer 1.9.3 (décodeur Android : MP3, AAC/M4A, FLAC, OGG Vorbis, Opus, WAV…)
   → PCM brut du décodeur (entier 16 bits ou flottant, mono ou stéréo, 8–384 kHz)
   → DspAudioProcessor (BaseAudioProcessor, maillon de la chaîne custom du DefaultAudioSink)
   → PcmDspStage :
@@ -50,6 +52,15 @@ Fichier local (URI SAF, sans copie)
   Android 15 : MP3, M4A/AAC, OGG Vorbis, FLAC). Un fichier supprimé ou illisible déclenche une
   erreur `Player.STATE_IDLE`/`PlaybackException`, est signalé et le lecteur passe au morceau
   suivant sans planter (vérifié sur émulateur avec un fichier supprimé après import).
+- **Récupération d'erreur (v0.5.1)** : `MusicController.onPlayerError` s'appuie sur
+  `PlaybackErrorPolicy.Tracker` (Kotlin pur, `core/music/PlaybackErrorPolicy.kt`). Le morceau en
+  échec est mémorisé ; la lecture reprend sur le premier élément suivant de la file qui n'a pas
+  encore échoué (`repeat ALL` boucle sur la file, `repeat ONE` ne réessaie pas le même fichier en
+  boucle, `repeat OFF` s'arrête en fin de file). Si tous les morceaux échouent, le lecteur
+  s'arrête proprement. Toute action explicite (lecture, suivant, précédent, nouvelle file,
+  retrait) réinitialise la mémoire d'échec. Message affiché : « « titre » illisible — morceau
+  suivant. » Vérifié sur émulateur : MP3 supprimé → `ERROR_CODE_IO_FILE_NOT_FOUND`, piste
+  suivante lue jusqu'au bout, aucun crash.
 
 ## 3. Bibliothèque (`MusicLibrary`, `MusicController`)
 
@@ -79,7 +90,7 @@ Fichier local (URI SAF, sans copie)
 
 ## 5. Lecture en arrière-plan, MediaSession, notification
 
-- `MusicService` étend `MediaSessionService` (Media3 1.5.1), déclaré dans le manifeste avec
+- `MusicService` étend `MediaSessionService` (Media3 1.9.3), déclaré dans le manifeste avec
   `foregroundServiceType="mediaPlayback"` et l'intent-filter
   `androidx.media3.session.MediaSessionService`.
 - `ExoPlayer` configuré avec :
@@ -113,8 +124,17 @@ Fichier local (URI SAF, sans copie)
   aligné en temps sur B. Sans cet alignement, basculer A↔B décalait la forme d'onde de 1,33 ms.
 - Le contournement est celui d'`EngineCore` (`EngineParams.bypass`) : une fois le fondu terminé,
   la sortie est la copie exacte de l'entrée (hors délai d'alignement) ; le passage A↔B est un
-  fondu croisé court (constante 0,02 par échantillon, ~5 ms), suivi d'une rampe d'alignement de
-  32 échantillons. Mesure JVM : plus grand saut d'échantillon aux bascules = 0,01 FS.
+  fondu croisé court, suivi d'une rampe d'alignement de 32 échantillons.
+- **Fondu de changement de plan (v0.5.1)** : quand un nouveau plan change réellement le chemin de
+  traitement (bypass, mode spatial, types d'effets, A/B égalisé), `EngineCore` baisse la sortie
+  à zéro en 4 ms (192 trames à 48 kHz), applique le nouveau plan à zéro, remet à zéro l'avance du
+  limiteur (64 trames, pour que l'ancien plan ne se mélange pas au nouveau), puis remonte en
+  4 ms. Sans allocation sur le thread audio. Mesures JVM sur sinusoïde 220 Hz (raccord sans fondu
+  → avec fondu) : 8D→360 0,07 → 0,02 FS ; 8D→bypass 0,07 → 0,01 FS ; 360→8D+widener 0,19 →
+  0,01 FS. Le saut important de l'ancienne bascule instantanée est donc supprimé.
+- **A/B égalisé en mode ORIGINAL (v0.5.1)** : `EngineHub` transmet désormais `abLoudnessMatch` au
+  chemin ORIGINAL ; auparavant, passer en A avec « A/B égalisé » actif perdait l'appariement de
+  niveau.
 - **Mode séparé de validation « A/B égalisé »** (`abLoudnessMatch`, désactivé par défaut, bascule
   « A/B égalisé » dans le panneau Musique et le mini-lecteur) : les deux chemins restent rendus en
   parallèle ; leur RMS glissant (400 ms) est comparé et chaque côté reçoit un gain lent (80 ms)
@@ -134,6 +154,10 @@ Fichier local (URI SAF, sans copie)
   cohérence de phase des onsets, tempo + confiance, silence, signal faible, écrêtage.
 - BPM affiché uniquement si `tempoConfidence ≥ 0,60` (seuil EngineHub et bridge) ; sinon
   `LIVE` / `STANDBY` / `BYPASS`. L'ancien 124 BPM codé en dur n'est plus utilisé.
+- **Voix seule (v0.5.1)** : quand le contenu est dominé par la voix (`voiceScore ≥ 0,70`) sans
+  énergie basse (`lowRatio < 0,10`), la confiance de tempo est multipliée par 0,35. Résultats :
+  voix 180,07 BPM → confiance 0,25 (masqué) ; acoustique 179,90 → 0,34 (masqué) ; électronique
+  128,02 BPM / 0,74 et basses 100,02 / 0,74 inchangés ; dynamique 120,40 / 0,74 inchangé.
 - Automatisation (`SmartEngine.tick`, toutes les ~400 ms) : règles pondérées → profil candidat,
   hystérésis (maintien 1,2 s, séjour minimal 4,5 s, anti-oscillation), intensité adaptative
   bornée 0,2–1, gel du mouvement sur silence, réduction d'intensité sur écrêtage. Les réglages
@@ -141,11 +165,12 @@ Fichier local (URI SAF, sans copie)
   lorsque le mode d'automatisation SMART est actif.
 - Résultats mesurés (tables complètes dans `docs/DSP_MUSIC_VALIDATION_V05.md`) : électronique
   128,02 BPM (confiance 0,74), basses 100,02 (0,74), acoustique 179,90 = double temps de 90
-  (0,98), orchestral 127,63 mais confiance 0,27 → BPM masqué, large stéréo 119,97 (0,98),
-  dynamique 120,40 (0,74).
-- Limites connues : ambiguïté d'octave (double temps sur arpèges réguliers), rythme syllabique
-  d'une voix seule vu comme ~180 « BPM » (confiance 0,72), motifs ambient réguliers (pings)
-  détectés comme tempo ; le tempo estimé n'est pas un tempo musical garanti.
+  (0,34 en v0.5.1, BPM masqué), voix 180,07 (0,25 en v0.5.1, BPM masqué), orchestral 127,63
+  mais confiance 0,27 → BPM masqué, large stéréo 119,97 (0,98), dynamique 120,40 (0,74).
+- Limites connues : ambiguïté d'octave réduite (le double temps sur l'acoustique et le rythme
+  syllabique de la voix sont désormais masqués par le seuil de confiance) sans être résolue,
+  motifs ambient réguliers (pings) détectés comme tempo ; le tempo estimé n'est pas un tempo
+  musical garanti.
 
 ## 8. Performance
 
@@ -175,3 +200,20 @@ Fichier local (URI SAF, sans copie)
 - Formats limités aux décodeurs présents sur l'appareil (pas de décodeur tiers embarqué).
 - Le mode A/B égalisé est un mode de validation ; il atténue le signal, il n'est pas destiné à
   l'écoute normale.
+
+## 10. Mise à jour v0.5.1-alpha01
+
+- **Media3 1.5.1 → 1.9.3** (Apache-2.0) : dernière version stable compatible `compileSdk 35`
+  (1.10+ exigent `compileSdk 36`). Migrations : `onFlush(StreamMetadata)` dans
+  `DspAudioProcessor`, `setEnableAudioOutputPlaybackParameters(false)` dans
+  `MusicRenderersFactory`. Détail : `docs/MEDIA3_OSS_AUDIT_V051.md`.
+- **Fondu de changement de plan** dans `EngineCore.render()` (`applySwapFade`, `needsSwapFade`,
+  `limiter.reset()` + maintien de 64 trames avant le fondu entrant) : voir §6.
+- **Récupération d'erreur** : `PlaybackErrorPolicy` + `MusicController.onPlayerError` : voir §2.
+- **SMART** : seuil de confiance sur voix seule (`SmartEngine.processHop`) : voir §7.
+- **A/B** : `abLoudnessMatch` transmis au chemin ORIGINAL : voir §6.
+- **Validation** : 245 tests JVM (14 nouveaux), émulateur Android 15 avec le MP3 de référence CC0
+  de 3:30 (import, décodage, lecture, seek, file, A/B, modes, arrière-plan, écran éteint, appel
+  simulé, fichier supprimé, SMART). **Non vérifié** : écoute réelle au casque, mesures Pixel 6a,
+  casque/Bluetooth, appels réels. Voir `docs/releases/v0.5.1-alpha01.md` et
+  `docs/DSP_MUSIC_VALIDATION_V051.md`.

@@ -33,7 +33,7 @@ class MusicRenderersFactory(
         return DefaultAudioSink.Builder(context)
             .setAudioProcessors(arrayOf<AudioProcessor>(processor))
             .setEnableFloatOutput(false)
-            .setEnableAudioTrackPlaybackParams(false)
+            .setEnableAudioOutputPlaybackParameters(false)
             .build()
     }
 }

@@ -49,7 +49,7 @@ class DspAudioProcessor(private val stage: PcmDspStage) : BaseAudioProcessor() {
         out.flip()
     }
 
-    override fun onFlush() {
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         stage.reset()
     }
 

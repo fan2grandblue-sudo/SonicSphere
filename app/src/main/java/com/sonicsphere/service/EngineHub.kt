@@ -654,7 +654,7 @@ class EngineHub private constructor(private val appContext: Context) {
                 if (sig != lastStaticSig) {
                     lastStaticSig = sig
                     val params = if (activeMode == ModeId.ORIGINAL) {
-                        EngineParams(bypass = true, masterGainDb = masterGainDb, masterIntensity = 1f, sourceLabel = Modes.spec(ModeId.ORIGINAL).name)
+                        EngineParams(bypass = true, masterGainDb = masterGainDb, masterIntensity = 1f, sourceLabel = Modes.spec(ModeId.ORIGINAL).name, abLoudnessMatch = music.snapshot.loudnessMatch)
                     } else compileParams(layers, bypass, activeProfileName ?: Modes.spec(activeMode).name)
                     engine.setParams(params)
                 }
