@@ -244,8 +244,11 @@ class LoudnessNormalizationTest {
         e.setParams(EngineParams(bypass = true))
         e.setLoudness(LoudnessSettings(mode = LoudnessMode.TRACK, targetLufs = -16f, transitionMs = 200))
         e.setTrackSeed(lufs = -22f, peakLinear = 0.2f, source = "metadata")
-        val n = sr / 2
-        val inL = sine(1000f, 0.1f, 0.5f)
+        // 1.5 s lets the 200 ms time constant reach the +6 dB target within 0.3 dB.
+        val n = sr * 3 / 2
+        // 0.08 peak = about -21.9 LUFS, matching the -22 LUFS seed so the measured target
+        // stays +6 dB and the tail check isolates the smoothing and limiter behaviour.
+        val inL = sine(1000f, 0.08f, 1.5f)
         val inR = inL.copyOf()
         val outL = FloatArray(n)
         val outR = FloatArray(n)
@@ -269,10 +272,51 @@ class LoudnessNormalizationTest {
         val settled = e.telemetry.loudnessGainDb
         assertEquals(6f, settled, 0.3f)
         val tailPeak = (n - 4800 until n).maxOf { abs(outL[it]) }
-        assertEquals("settled 6 dB boost on 0.1 peak → 0.2", 0.2f, tailPeak, 0.03f)
+        assertEquals("settled 6 dB boost on 0.08 peak → 0.16", 0.16f, tailPeak, 0.03f)
         assertTrue("gain transition must be smooth (max sample step $maxStep)", maxStep < 0.05f)
         assertTrue(outL.all { it.isFinite() } && outR.all { it.isFinite() })
         assertTrue("output must stay under ceiling", outL.all { abs(it) <= 0.975f })
-        assertEquals("metadata", e.telemetry.normalizationSource)
+        assertEquals("measured", e.telemetry.normalizationSource)
+    }
+
+    @Test
+    fun engineModeToggleAndSeedChangeAreSmoothedMidPlayback() {
+        val e = EngineCore(sr)
+        e.setParams(EngineParams(bypass = true))
+        val block = 256
+        val inL = sine(1000f, 0.1f, 0.8f)
+        val inR = inL.copyOf()
+        fun renderBlocks(count: Int): List<Float> {
+            val gains = ArrayList<Float>(count)
+            for (b in 0 until count) {
+                val base = (b * block) % (inL.size - block)
+                val bl = inL.copyOfRange(base, base + block)
+                val br = inR.copyOfRange(base, base + block)
+                val ol = FloatArray(block); val or = FloatArray(block)
+                e.render(bl, br, ol, or, block)
+                assertTrue(ol.all { it.isFinite() } && or.all { it.isFinite() })
+                assertTrue("output must stay under ceiling", ol.all { abs(it) <= 0.975f })
+                gains.add(e.telemetry.loudnessGainDb)
+            }
+            return gains
+        }
+        // Start in OFF: unity gain, output bit-exact.
+        renderBlocks(40)
+        assertEquals(0f, e.telemetry.loudnessGainDb, 0.001f)
+
+        // Turn TRACK on mid-playback with a +6 dB seed: the very first block must not jump.
+        e.setLoudness(LoudnessSettings(mode = LoudnessMode.TRACK, targetLufs = -16f, transitionMs = 200))
+        e.setTrackSeed(lufs = -22f, peakLinear = 0.2f, source = "metadata")
+        val rampUp = renderBlocks(140)
+        assertTrue("first block after OFF->TRACK must stay gradual (${rampUp.first()} dB)", rampUp.first() < 1.0f)
+        for (i in 1 until rampUp.size) assertTrue("ramp must not jump", rampUp[i] - rampUp[i - 1] < 0.6f)
+        assertTrue("gain must reach roughly +6 dB (${rampUp.last()} dB)", rampUp.last() > 5.5f)
+
+        // New track seed mid-playback (-12 LUFS -> about -4 dB cut): smooth, no hard jump.
+        e.setTrackSeed(lufs = -12f, peakLinear = 0.8f, source = "metadata")
+        val rampDown = renderBlocks(140)
+        assertTrue("first block after seed change must stay gradual (${rampDown.first()} dB)", rampDown.first() > 4.0f)
+        for (i in 1 until rampDown.size) assertTrue("cut must not jump", rampDown[i - 1] - rampDown[i] < 0.6f)
+        assertTrue("cut must converge near -4 dB (${rampDown.last()} dB)", rampDown.last() < -3.5f)
     }
 }

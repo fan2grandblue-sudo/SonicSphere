@@ -576,7 +576,9 @@
   }, true);
 
   // Range sliders injected in the output panels (volume, target, intensity, transition).
-  document.addEventListener('change', function (ev) {
+  // React on 'input' (live drag) and 'change' (release / keyboard / a11y) so the engine follows
+  // the thumb in real time; identical state pushes are already ignored by applyState.
+  function onOutputSlider(ev) {
     var el = ev.target;
     if (!el || !el.dataset) return;
     var k = el.dataset.sonicSlider;
@@ -585,7 +587,9 @@
     else if (k === 'target') post('normTarget', el.value);
     else if (k === 'intensity') post('normIntensity', String((+el.value || 0) / 100));
     else if (k === 'transition') post('normTransition', el.value);
-  }, true);
+  }
+  document.addEventListener('input', onOutputSlider, true);
+  document.addEventListener('change', onOutputSlider, true);
 
   // ------------------------------------------------------------------ audio-reactive canvases (real measurements)
   function setupCanvases() {
@@ -648,7 +652,6 @@
     var box = document.createElement('section');
     box.id = 'sonic-output-panel';
     box.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm';
-    var sliderMax = (page === 'settings') ? 150 : 150;
     var html = '<div class="flex items-center justify-between gap-gutter-xs">' +
       '<span class="font-mono text-label-sm muted-text uppercase tracking-wider">VOLUME LOGICIEL</span>' +
       '<span id="sonic-vol-val" class="font-mono text-mono-sm accent-text">100 %</span></div>' +
@@ -697,9 +700,8 @@
 
   function renderOutputControls(s) {
     if (!outEls) return;
-    var pct = s.volumeMuted ? 0 : clamp(s.volumePercent, 0, 150);
     if (outEls.volVal) outEls.volVal.textContent = s.volumeMuted ? 'MUTE' : (Math.round(s.volumePercent) + ' % · ' + fmtDb(s.volumeGainDb));
-    if (outEls.volRange && document.activeElement !== outEls.volRange) outEls.volRange.value = String(Math.round(s.volumePercent));
+    if (outEls.volRange) outEls.volRange.value = String(Math.round(s.volumePercent));
     if (outEls.volMute) outEls.volMute.textContent = s.volumeMuted ? 'UNMUTE' : 'MUTE';
     if (outEls.warn) outEls.warn.style.display = (s.volumeClipping || s.bypassThroughLimiter) ? 'block' : 'none';
     var modes = { OFF: 'Désactivée', TRACK: 'Par morceau', SMART: 'Adaptative' };
@@ -711,11 +713,11 @@
       b.className = 'norm-mode-btn min-h-9 rounded-md border font-mono text-label-sm cursor-pointer ' + (active ? 'sober-pill-active' : 'sober-panel');
     });
     if (outEls.targetVal) outEls.targetVal.textContent = Math.round(s.normTargetLufs) + ' LUFS';
-    if (outEls.targetRange && document.activeElement !== outEls.targetRange) outEls.targetRange.value = String(Math.round(s.normTargetLufs));
+    if (outEls.targetRange) outEls.targetRange.value = String(Math.round(s.normTargetLufs));
     if (outEls.intensityVal) outEls.intensityVal.textContent = Math.round((s.normIntensity || 0) * 100) + ' %';
-    if (outEls.intensityRange && document.activeElement !== outEls.intensityRange) outEls.intensityRange.value = String(Math.round((s.normIntensity || 0) * 100));
+    if (outEls.intensityRange) outEls.intensityRange.value = String(Math.round((s.normIntensity || 0) * 100));
     if (outEls.transitionVal) outEls.transitionVal.textContent = Math.round(s.normTransitionMs) + ' ms';
-    if (outEls.transitionRange && document.activeElement !== outEls.transitionRange) outEls.transitionRange.value = String(Math.round(s.normTransitionMs));
+    if (outEls.transitionRange) outEls.transitionRange.value = String(Math.round(s.normTransitionMs));
     if (outEls.peakBtn) outEls.peakBtn.textContent = s.normPeakProtection ? 'ON' : 'OFF';
     if (outEls.normInfo) {
       var parts = [];
@@ -724,7 +726,6 @@
       if (s.normSource) parts.push('Source: ' + s.normSource);
       outEls.normInfo.textContent = parts.length ? parts.join(' · ') : 'Analyse en cours (2 s de flux)';
     }
-    void pct;
   }
 
   function bands() {
@@ -900,7 +901,8 @@
       }
       ctx.globalAlpha = 1;
     } else if (style === 'waveform') {
-      var wave = A.waveform || [];
+      // Never draw a stale PCM buffer while paused: only live waveform data is plotted.
+      var wave = on ? (A.waveform || []) : [];
       var n = wave.length;
       ctx.strokeStyle = on ? pal.p : '#3E384F';
       ctx.lineWidth = 2;

@@ -83,9 +83,13 @@ AudioTrack`. Le volume Android système reste en aval d'AudioTrack et n'est jama
 - `EngineCore.visualizerActive` (volatile) : quand l'écran qui dessine n'est pas visible,
   la FFT, le spectre et la waveform ne sont pas calculés sur le thread audio.
 - `PlasmaScreen` active le flag seulement pour `home`, `modes`, `visualizer`, `widget` visibles ;
-  `LegacyAppRoot` seulement sur l'écran Visualiseur ; `false` à la sortie.
+  `LegacyAppRoot` sur les écrans Visualiseur et Accueil (SonicCoreView) ; `false` à la sortie.
+- Les changements de mode et de seed de normalisation ne forcent jamais le gain : tout passe
+  par le lissage par échantillon ; l'étage de sortie reste actif tant que le gain revient à
+  l'unité (pas de saut en bypass).
 - Les canvas HTML ne contiennent plus de boucles `requestAnimationFrame` synthétiques : seul
-  `bridge.js` dessine, à partir des trames réelles `applyAudio` (spectre + waveform).
+  `bridge.js` dessine, à partir des trames réelles `applyAudio` (spectre + waveform), sans
+  jamais tracer une waveform périmée en pause.
 - `VisualFrame` réutilise ses tampons (zéros, temps d'animation, nœuds神经网络 préalloués) ;
   les buffers audio sont vidés en pause pour ne jamais afficher de données périmées.
 

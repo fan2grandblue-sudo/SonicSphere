@@ -18,7 +18,7 @@
 | Mode | Comportement |
 |---|---|
 | **OFF** | Aucun traitement ; chemin DSP historique conservé. |
-| **TRACK** | Corrige chaque morceau vers la cible. Utilise d'abord le seed (tag ReplayGain/R128 ou cache local), puis la mesure intégrée gated dès 5 blocs (2 s). Le gain est lissé selon le temps de transition. |
+| **TRACK** | Corrige chaque morceau vers la cible. Utilise d'abord le seed (tag ReplayGain/R128 ou cache local), puis la mesure intégrée gated dès 5 blocs. Le gain est lissé par échantillon selon le temps de transition ; le lissage s'applique aussi au changement de mode et de seed en cours de lecture (aucun saut). |
 | **SMART** | Adaptatif : suit le short-term 3 s (≥ 1 s d'analyse) et ajuste progressivement le gain ; bande morte de 0,15 dB, lissage sur `transitionMs` ; conserve le gain courant au changement de piste et s'adapte. |
 
 **ALBUM : non proposé.** Les fichiers sont accédés par URI SAF, sans gain album fiable dans
@@ -72,7 +72,7 @@ arrondi 0,01 dB ; bande morte 0,15 dB en SMART
   buffers préalloués dans `LoudnessNormalizer`).
 - Aucune écoute réelle ni validation Pixel 6a : voir `PIXEL6A_VALIDATION_CHECKLIST.md`.
 
-## 6. Mesures JVM (VERIFIED, `LoudnessNormalizationTest` 13 tests)
+## 6. Mesures JVM (VERIFIED, `LoudnessNormalizationTest` 14 tests)
 
 - Différence de niveau 20 dB entre deux sinusoïdes 1 kHz → ~20 LU d'écart mesuré (tolérance 1 LU).
 - Gating : 4 s de silence + 4 s de ton → loudness intégrée égale au ton seul (± 0,8 dB).
@@ -80,6 +80,11 @@ arrondi 0,01 dB ; bande morte 0,15 dB en SMART
 - Seed −20 LUFS, cible −16 → +4 dB appliqué avant mesure ; passé 2 s, source `measured`.
 - Boost protégé : gain plafonné par 20·log10(0,97/peak).
 - Engine : seed −22 LUFS cible −16 → +6 dB lissé, pas de clic (pas maximal < 0,05), sortie
-  plafonnée ≤ 0,975, aucun NaN.
+  plafonnée ≤ 0,975, aucun NaN ; source finale `measured`.
+- **Transitions** : `engineModeToggleAndSeedChangeAreSmoothedMidPlayback` active TRACK avec un
+  seed +6 dB en cours de lecture (premier bloc < 1 dB, pas de saut > 0,6 dB par bloc, cible
+  atteinte), puis change le seed vers −4 dB (même garantie, convergence). `reset()` et les
+  changements de mode/seed ne forcent plus `smoothNormGain` ; l'étage de sortie reste actif tant
+  que le gain n'est pas revenu à l'unité.
 - Codec : aller-retour exact, valeurs hors bornes assainies, JSON inconnu/version future/corrompu
   → `null`.

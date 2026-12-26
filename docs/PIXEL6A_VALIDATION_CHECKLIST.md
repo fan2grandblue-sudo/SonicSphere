@@ -6,7 +6,7 @@ rendu, stabilité réelle). Aucun résultat n'est pré-rempli : cochez et notez 
 ## 0. Préparation
 
 - [ ] Télécharger `SonicSphere.apk` depuis la release `v0.7.2-alpha01` et vérifier
-      `sha256sum SonicSphere.apk` = `ecb08848dcd7ba8e6e5cc71af9653afc3c5368316300ce66072711a99bda5a7c`
+      `sha256sum SonicSphere.apk` = `f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320`
       (ou comparer avec `SonicSphere.apk.sha256`).
 - [ ] Installer par-dessus la v0.7.1 (versionCode 11 > 10, même clé) ; noter si Android refuse.
 - [ ] Importer 3 morceaux de niveaux très différents (un doux, un moyen, un fort), de préférence

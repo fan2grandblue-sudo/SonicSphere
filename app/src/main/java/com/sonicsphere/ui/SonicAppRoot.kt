@@ -106,8 +106,9 @@ fun LegacyAppRoot(initialScreen: AppScreen = AppScreen.HOME, onClose: (() -> Uni
     // Android Back: return to the previous screen (real stack), then to the root.
     BackHandler(enabled = navStack.size > 1) { goBack() }
 
-    // FFT/waveform are computed only while the visualizer is actually on screen.
-    LaunchedEffect(current) { hub.setVisualizerActive(current == AppScreen.VISUALIZER) }
+    // FFT/waveform are computed only while a screen that draws them is actually visible
+    // (the Visualizer screen and the legacy Home screen, which renders SonicCoreView).
+    LaunchedEffect(current) { hub.setVisualizerActive(current == AppScreen.VISUALIZER || current == AppScreen.HOME) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { hub.setVisualizerActive(false) } }
 
     // Apply the stored accent as soon as the hub state is available.

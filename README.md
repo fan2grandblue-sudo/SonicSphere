@@ -9,7 +9,7 @@
 👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.2-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.2-alpha01/SonicSphere.apk)** 👈
 
 APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.2-alpha01`** (versionCode 11)  
-SHA-256 : `ecb08848dcd7ba8e6e5cc71af9653afc3c5368316300ce66072711a99bda5a7c` (27 438 713 octets ; fichier `SonicSphere.apk.sha256` joint à la release)  
+SHA-256 : `f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320` (27 438 809 octets ; fichier `SonicSphere.apk.sha256` joint à la release)  
 L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.7.2-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : `docs/releases/v0.7.2-alpha01.md` et `docs/PRODUCT_AUDIT_V072.md` §H).
 
 > Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.7.2-alpha01`.
@@ -34,7 +34,7 @@ Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signat
 - **Paramètres accessibles partout** : liens réels sur les 7 pages HTML (dont Widget), pont corrigé (gestion avant le garde d'état), pile `NavigationHistory` sans doublon avec retour réel, bouton Retour Android et restauration d'état en HTML et en Compose ; bouton Paramètres dans la barre supérieure Compose.
 - **Visualisations réparées** : scripts synthétiques supprimés, 6 styles réels en HTML et Compose (Waveform PCM + Neural Field ajoutés), réaction au flux en bypass, waveform réelle envoyée au pont, pause sans données périmées, états vides, allocations par image supprimées, FFT sautée quand l'écran n'est pas visible.
 - **Documentation** : `docs/PRODUCT_AUDIT_V072.md`, `ARCHITECTURE_V072.md`, `LOUDNESS_NORMALIZATION_V072.md`, `VOLUME_CONTROL_V072.md`, `VISUALIZATIONS_V072.md`, `NAVIGATION_VALIDATION_V072.md`, `TEST_REPORT_V072.md`, `PIXEL6A_VALIDATION_CHECKLIST.md`, `docs/releases/v0.7.2-alpha01.md`.
-- **Tests** : **344 tests JVM, 0 échec** (40 suites ; +48) ; lint 0 erreur (14 avertissements) ; builds debug + release OK ; APK Release signé versionCode 11. Validation physique Pixel 6a : **non réalisée** (checklist fournie).
+- **Tests** : **346 tests JVM, 0 échec** (40 suites ; +50) ; lint 0 erreur (14 avertissements) ; builds debug + release OK ; APK Release signé versionCode 11. Validation physique Pixel 6a : **non réalisée** (checklist fournie).
 
 ## Nouveautés v0.7.1-alpha01 (mission « consolidation, stabilité, validation audio réelle »)
 

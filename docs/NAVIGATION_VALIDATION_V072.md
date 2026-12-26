@@ -59,7 +59,7 @@
 - `NavigationHistoryTest` (9) : Settings depuis chaque page et retour, retour Accueil, racine
   `null`, non-doublon, pile imbriquée ordonnée, restauration après mort de process, entrées
   corrompues, borne de profondeur, reset, noms d'écrans legacy.
-- `NavigationAssetsTest` (5) : lien Settings réel sur les 7 pages HTML, plus de bouton mort,
+- `NavigationAssetsTest` (6) : lien Settings réel sur les 7 pages HTML, plus de bouton mort,
   retour `data-sonic-back`, ordre du gestionnaire avant le garde, `NB.back`/`NB.nav`,
   routage des 7 pages, suppression des scripts synthétiques, 6 styles, panneau volume injecté.
 - `PlasmaControlTest` (existant) : routage des URLs des 7 pages et blocage des inconnues.

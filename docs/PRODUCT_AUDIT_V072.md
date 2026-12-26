@@ -89,9 +89,9 @@ même écran caché ; aucune lecture ReplayGain/R128.
 
 ## G. Tests
 
-- **Nouveaux** : 48 tests / 6 suites (`LoudnessNormalizationTest` 13, `VolumeControlTest` 9,
-  `NavigationHistoryTest` 9, `ReplayGainTest` 6, `VisualizationDataTest` 6, `NavigationAssetsTest` 5).
-- **Total** : **344 tests JVM, 40 suites, 0 échec, 0 erreur, 0 ignoré** ; lint 0 erreur,
+- **Nouveaux** : 50 tests / 6 suites (`LoudnessNormalizationTest` 14, `VolumeControlTest` 9,
+  `NavigationHistoryTest` 9, `ReplayGainTest` 6, `VisualizationDataTest` 6, `NavigationAssetsTest` 6).
+- **Total** : **346 tests JVM, 40 suites, 0 échec, 0 erreur, 0 ignoré** ; lint 0 erreur,
   14 avertissements. Aucun test supprimé ni affaibli.
 - **Tests physiques** : aucun appareil, aucune écoute réelle, aucun test instrumenté
   (`androidTest` absent) ; Musicolet/externe BLOCKED. Rapport : `TEST_REPORT_V072.md`,
@@ -132,7 +132,7 @@ même écran caché ; aucune lecture ReplayGain/R128.
 | Visualisations | 3,8 | 6 styles réels, plus de boucles fakes, données réelles et états vides ; rendu WebView/Compose non observé. |
 | Navigation | 4,0 | Liens réels, pile sans doublon, Retour Android, tests ; tactile réel non testé. |
 | Performances | 3,8 | FFT conditionnée et allocations réduites ; aucun profiling appareil. |
-| Stabilité | 4,2 | 344 tests verts, 2 régressions corrigées, 0 NaN/clip en JVM ; pas de test longue durée. |
+| Stabilité | 4,2 | 346 tests verts, 2 régressions corrigées, 0 NaN/clip en JVM ; pas de test longue durée. |
 | **Maturité globale** | **3,9** | Alpha fonctionnelle et cohérente, bien testée JVM, mais validation physique/écoute encore requise. |
 
 ## Comparaison V0.7.1 → V0.7.2
@@ -143,7 +143,7 @@ même écran caché ; aucune lecture ReplayGain/R128.
 | DSP | chemin unique, limiteur avant bypass | chemin neutre bit-exact conservé + étage de sortie (normalisation → volume → limiteur) indépendant des effets et du bypass |
 | Paramètres | accessible seulement depuis l'accueil HTML ; bouton mort ailleurs ; retour Accueil | lien réel sur les 7 pages + barre Compose ; pile `NavigationHistory` ; retour écran précédent et Retour Android |
 | Visualisations | 4 styles HTML, animations synthétiques, gel en bypass, allocations | 6 styles HTML+Compose, PCM réel, réaction en bypass, états vides, pause propre, FFT sautée hors écran |
-| Tests | 296 tests / 34 suites | **344 tests / 40 suites** (+48), 0 échec |
+| Tests | 296 tests / 34 suites | **346 tests / 40 suites** (+50), 0 échec |
 | Docs | 6 documents v0.7.1 | +8 documents v0.7.2 (`PRODUCT_AUDIT`, `ARCHITECTURE`, `LOUDNESS_NORMALIZATION`, `VOLUME_CONTROL`, `VISUALIZATIONS`, `NAVIGATION_VALIDATION`, `TEST_REPORT`, `PIXEL6A_VALIDATION_CHECKLIST`) |
-| APK | 27 358 209 o, SHA-256 `4ea1bcaa…770d`, versionCode 10 | 27 438 713 o, SHA-256 `ecb08848dcd7ba8e6e5cc71af9653afc3c5368316300ce66072711a99bda5a7c`, versionCode 11 |
+| APK | 27 358 209 o, SHA-256 `4ea1bcaa…770d`, versionCode 10 | 27 438 809 o, SHA-256 `f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320`, versionCode 11 |
 | Validation physique | non réalisée (checklist) | toujours non réalisée (checklist Pixel 6a actualisée) |

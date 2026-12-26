@@ -72,4 +72,13 @@ class NavigationAssetsTest {
         }
         assertTrue("home and settings must host the output panel", bridge.contains("page !== 'home' && page !== 'settings'"))
     }
+
+    @Test
+    fun outputSlidersReactLiveAndNeverDrawStaleWaveform() {
+        val bridge = File(dir, "bridge.js").readText()
+        assertTrue("volume slider must post on live input", bridge.contains("document.addEventListener('input', onOutputSlider"))
+        assertFalse("focused slider must stay in sync with external state", bridge.contains("document.activeElement !== outEls.volRange"))
+        assertFalse("dead sliderMax residue", bridge.contains("sliderMax"))
+        assertTrue("paused waveform must not draw a stale buffer", bridge.contains("var wave = on ? (A.waveform || []) : []"))
+    }
 }

@@ -42,10 +42,11 @@ Autres canvases : `plasmaCanvas` (accueil), `miniWave` (modes), `wCanvas` (widge
 - `EngineCore.visualizerActive` : FFT, spectre et waveform sautés quand aucun écran de
   visualisation n'est visible. `PlasmaScreen` : actif seulement pour `home`, `modes`,
   `visualizer`, `widget` visibles et non couverts par un sheet ; `LegacyAppRoot` : actif
-  seulement sur l'écran Visualiseur. Remis à `false` à la sortie.
-- `bridge.js` : 6 styles réels ; dessin de `waveform` depuis `A.waveform` ; `neural` depuis le
-  spectre ; `on = S.playing` partout ; état vide « EN VEILLE · EN ATTENTE DU FLUX AUDIO »
-  quand rien n'est lu.
+  sur l'écran Visualiseur **et sur l'écran Accueil** (qui rend `SonicCoreView`). Remis à
+  `false` à la sortie.
+- `bridge.js` : 6 styles réels ; dessin de `waveform` depuis `A.waveform` uniquement pendant la
+  lecture (aucune waveform périmée en pause) ; `neural` depuis le spectre ; `on = S.playing`
+  partout ; état vide « EN VEILLE · EN ATTENTE DU FLUX AUDIO » quand rien n'est lu.
 - `PlasmaScreen` : envoi de `waveform` (256 points) à chaque trame audio ; `visualKey` accepte
   `waveform` et `neural`.
 - `VisualFrame` : `clearAudio()` en pause (spectre/waveform à zéro, 0 source), horloge

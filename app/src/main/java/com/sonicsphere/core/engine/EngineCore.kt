@@ -371,8 +371,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         matchRmsDry = 0f; matchRmsWet = 0f; matchGainDry = 1f; matchGainWet = 1f
         telemetry.loudnessMatchGain = 1f
         // Stream restart / seek / track change: restart the loudness measurement from the seed.
-        // The normaliser keeps its settings; a cached or ReplayGain seed applies immediately in
-        // TRACK mode while SMART keeps its current smoothed gain and adapts progressively.
+        // The normaliser keeps its settings; after a restart the gain ramps from unity toward
+        // the target over the configured transition (never a hard jump on the first block).
         loudnessNorm.configure(normSettings)
         loudnessNorm.reset(normSeedLufs, normSeedPeak, normSeedLabel)
         lastNormConfigRevision = normConfigRevision
@@ -380,9 +380,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         lastNormMode = normSettings.mode
         lastNormTransitionMs = normSettings.transitionMs
         normGainCoeff = DspMath.smoothingCoeff(sampleRate, normSettings.transitionMs.toFloat())
-        if (normSettings.mode == LoudnessMode.TRACK || normSettings.mode == LoudnessMode.OFF) {
-            smoothNormGain = loudnessNorm.gainLinear
-        }
+        smoothNormGain = 1f
         smoothVolumeGain = volumeTargetGain
         telemetry.loudnessGainDb = DspMath.gainToDb(smoothNormGain)
         telemetry.volumeGainDb = DspMath.gainToDb(smoothVolumeGain)
@@ -721,21 +719,14 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         val ns = normSettings
         if (normConfigRevision != lastNormConfigRevision) {
             lastNormConfigRevision = normConfigRevision
-            val previousMode = lastNormMode
+            // Any mode change (including OFF -> TRACK or TRACK -> OFF) is applied through the
+            // sample-by-sample smoothing below, never by a hard jump of smoothNormGain.
             lastNormMode = ns.mode
             loudnessNorm.configure(ns)
-            if (ns.mode == LoudnessMode.TRACK) {
-                // TRACK applies the per-track correction immediately when a seed exists; without a
-                // seed it starts neutral and follows the measurement progressively (smoothed).
-                if (previousMode != LoudnessMode.TRACK) smoothNormGain = loudnessNorm.gainLinear
-            } else if (ns.mode == LoudnessMode.OFF) {
-                smoothNormGain = 1f
-            }
         }
         if (normSeedRevision != lastNormSeedRevision) {
             lastNormSeedRevision = normSeedRevision
             loudnessNorm.reset(normSeedLufs, normSeedPeak, normSeedLabel)
-            if (ns.mode == LoudnessMode.TRACK) smoothNormGain = loudnessNorm.gainLinear
         }
         if (ns.transitionMs != lastNormTransitionMs) {
             lastNormTransitionMs = ns.transitionMs
@@ -754,14 +745,17 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         val normActive = ns.mode != LoudnessMode.OFF
         if (normActive) loudnessNorm.process(dryL, dryR, n)
         val volumeNeutral = volumeTargetGain == 1f && smoothVolumeGain == 1f
-        val outputStageActive = normActive || !volumeNeutral || pl.loudnessMatch
+        // Keep the output stage (and its smoothing) active while a normalisation gain is still
+        // ramping back to unity after a mode/seed change, so bypass cannot jump abruptly.
+        val gainSettling = smoothNormGain != 1f
+        val outputStageActive = normActive || !volumeNeutral || pl.loudnessMatch || gainSettling
         if (!pl.bypass) bypassOutputLatched = false else if (outputStageActive) bypassOutputLatched = true
 
         // True bypass: once the crossfade is complete AND no output-stage gain is active, the
         // original signal is copied bit-exactly (limiter included, latency handled upstream).
         // With normalisation or a non-unity software volume, the output stage below still applies
         // so these two controls stay independent from the effects and from bypass.
-        if (pl.bypass && bypassBlend > 0.995f && !pl.loudnessMatch && !normActive && volumeNeutral && !bypassOutputLatched) {
+        if (pl.bypass && bypassBlend > 0.995f && !pl.loudnessMatch && !normActive && volumeNeutral && !gainSettling && !bypassOutputLatched) {
             telemetry.loudnessMatchGain = 1f
             telemetry.loudnessGainDb = 0f
             telemetry.volumeGainDb = 0f

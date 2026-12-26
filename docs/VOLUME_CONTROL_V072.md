@@ -64,7 +64,9 @@ normalisation et de l'égaliseur.
 
 Toutes les vues lisent le même `HubState` ; une modification depuis une interface est publiée
 à 20 Hz (5 Hz en économie d'énergie) et répercutée dans les autres. `bridge.js` déduplique les
-états identiques et ne modifie pas un curseur en cours de glissement.
+états identiques ; les curseurs HTML envoient le volume en direct sur `input` et `change`, et
+les valeurs reçues du moteur sont toujours réaffichées (y compris pendant/après un glissement
+ou si le curseur garde le focus), ce qui empêche toute divergence entre les interfaces.
 
 ## 6. Limites
 

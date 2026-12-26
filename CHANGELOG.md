@@ -5,7 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.7.2-alpha01] - 2026-12-26
 
-**MISSION « AUDIO ENHANCEMENT — LOUDNESS NORMALIZATION — VOLUME CONTROL — UI FIXES ».** APK **Release signé** : `SonicSphere.apk`, 27 438 713 octets, SHA-256 `ecb08848dcd7ba8e6e5cc71af9653afc3c5368316300ce66072711a99bda5a7c` (fichier `SonicSphere.apk.sha256` joint ; build Release local signé des mêmes sources que la branche/tag `v0.7.2-alpha01`, les secrets de signature n'étant pas configurés dans GitHub Actions), versionCode 11. **344 tests JVM réussis, 0 échec, 0 ignoré** (40 suites ; +48) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (checklist Pixel 6a livrée). Rapport : `docs/PRODUCT_AUDIT_V072.md` · notes : `docs/releases/v0.7.2-alpha01.md`.
+**MISSION « AUDIO ENHANCEMENT — LOUDNESS NORMALIZATION — VOLUME CONTROL — UI FIXES ».** APK **Release signé** : `SonicSphere.apk`, 27 438 809 octets, SHA-256 `f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320` (fichier `SonicSphere.apk.sha256` joint ; build Release local signé des mêmes sources que la branche/tag `v0.7.2-alpha01`, les secrets de signature n'étant pas configurés dans GitHub Actions), versionCode 11. **346 tests JVM réussis, 0 échec, 0 ignoré** (40 suites ; +50) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (checklist Pixel 6a livrée). Rapport : `docs/PRODUCT_AUDIT_V072.md` · notes : `docs/releases/v0.7.2-alpha01.md`.
 
 ### Ajouté
 
@@ -20,11 +20,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 - **Bouton Paramètres mort** sur Modes/Studio/Presets/Visualiseur/Widget : liens `<a href="settings.html">` réels et gestion du pont avant le garde `if (!S) return;`.
 - **Retour** : flèche Settings → écran précédent (et non plus toujours l'accueil) ; Retour Android dépile la pile réelle.
 - **Visualisations synthétiques** : scripts `requestAnimationFrame` supprimés de `home`, `modes`, `visualizer`, `widget` ; animations gelées en bypass corrigées ; données périmées en pause Compose corrigées ; allocations Neural/Orbital supprimées.
+- **Transitions de normalisation** : plus aucun saut de gain au changement de mode (OFF↔TRACK/SMART) ni au changement de seed en cours de lecture ; lissage par échantillon conservé jusqu'à l'unité (étage de sortie maintenu pendant la descente, y compris en bypass).
+- **Visualisations** : l'accueil Compose (SonicCoreView) garde FFT/waveform actives (`visualizerActive` inclut HOME) ; le curseur HTML de volume répond en direct (`input` + `change`) et ne bloque plus la synchronisation externe ; aucune waveform périmée n'est redessinée en pause.
 - **Bypass** : chemin neutre historique conservé bit-exact ; `PcmDspStage` n'ajoute pas un second retard de 64 frames quand le limiteur traite déjà le bypass ; verrou anti-saut de latence.
 
 ### Tests
 
-- `LoudnessNormalizationTest` 13, `VolumeControlTest` 9, `NavigationHistoryTest` 9, `ReplayGainTest` 6, `VisualizationDataTest` 6, `NavigationAssetsTest` 5 ; les 296 tests v0.7.1 restent verts (344 au total, 40 suites).
+- `LoudnessNormalizationTest` 14, `VolumeControlTest` 9, `NavigationHistoryTest` 9, `ReplayGainTest` 6, `VisualizationDataTest` 6, `NavigationAssetsTest` 6 ; les 296 tests v0.7.1 restent verts (346 au total, 40 suites).
 
 ## [0.7.1-alpha01] - 2026-12-26
 
@@ -229,7 +231,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.2.0-alpha01] - 2026-12-25
 
-**Alpha non validée sur appareil.** APK **Release signé** (schéma v2, non debuggable) : `SonicSphere.apk`, 19 084 498 octets, SHA-256 `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968`. **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local) ; `assembleDebug` et `assembleRelease` OK. Aucun test sur téléphone ou émulateur Android : le test physique d'installation et de lancement reste à faire. Détails : `docs/FEATURE_AUDIT.md`, `docs/releases/v0.2.0-alpha01.md`.
+**Alpha non validée sur appareil.** APK **Release signé** (schéma v2, non debuggable) : `SonicSphere.apk`, 19 084 498 octets, SHA-256 `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968`. **150 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local) ; `assembleDebug` et `assembleRelease` OK. Aucun test sur téléphone ou émulateur Android : le test physique d'installation et de lancement reste à faire. Détails : `docs/FEATURE_AUDIT.md`, `docs/releases/v0.2.0-alpha01.md`.
 
 ### Ajouté
 
