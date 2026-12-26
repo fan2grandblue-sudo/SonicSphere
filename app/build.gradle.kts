@@ -36,8 +36,8 @@ android {
         applicationId = "com.sonicsphere"
         minSdk = 29
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.7.0-alpha01"
+        versionCode = 10
+        versionName = "0.7.1-alpha01"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

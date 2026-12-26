@@ -3,6 +3,32 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.1-alpha01] - 2026-12-26
+
+**MISSION « CONSOLIDATION — STABILITÉ — VALIDATION AUDIO RÉELLE ».** APK **Release signé** : `SonicSphere.apk` (reconstruit par GitHub Actions pour le tag `v0.7.1-alpha01`), SHA-256 dans `SonicSphere.apk.sha256` joint (build local de référence : `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d`), versionCode 10. **296 tests JVM réussis, 0 échec, 0 ignoré** (34 suites) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (protocole livré). Rapport : `docs/PRODUCT_AUDIT_V071.md` · notes : `docs/releases/v0.7.1-alpha01.md`.
+
+### Corrigé
+
+- **P0 — perte de l'automation au changement de mode spatial** : `EngineHub.selectMode` remettait `automation = NONE` (widget, overlay, Modes) et arrêtait donc MIX/SMART. Nouveau helper pur `core/engine/SpatialSelection.kt` (`State`, `select`, `cycle`, `startAutomation`, `stopAutomation`, `restore`, `normalizeAutomation`) ; `selectMode` et `setCustomLayers` ne modifient que le mode de base ; signature MIX = `"MIX"`, signature SMART = décision SMART → aucune recompilation du moteur ni redémarrage de transition sous MIX/SMART.
+- **P0 — persistance MIX incomplète** : nouvel état runtime `sonicsphere.automation-state` v1 (`AutomationRuntimeState(sceneIndex, paused, locked)`) dans `ProfileCodec` ; écrit sur changement réel (scène stable, pause, verrou) ; MIX redémarre sur la scène persistée avec pause/verrou restaurés ; aucune lecture audio relancée automatiquement.
+- **P0 — profil verrouillé SMART** : `lockSmart(true, null)` résout le profil réellement appliqué (`smartDecision?.profile ?: smart.current().profile`) et le persiste dans `smart_config` (format v1 inchangé) ; la décision de contenu est recalculée après redémarrage.
+- **UI sous automation** : surbrillance des puces overlay et de la liste Modes sur `activeMode` ; textes `ow_overlay_mode_automation` / `ow_widget_mode_automation` (« SMART · base 8D ») ; bannière Modes indiquant que MIX/SMART continue.
+- **README** : hash v0.6 affiché par erreur sous la version 0.7.0, corrigé.
+
+### Validation
+
+- `DspValidationTest` (10) : bypass bit-exact (≤ 4 blocs), gain master, +12 dB peak 0,970, faible niveau, THD ≤ 0,088 %, bruit blanc, impulsion, basses/mono, transitoires, réponse 3D, perf JVM 0,03–0,15 ms/bloc.
+- `SpatialValidationTest` (6) : modes distincts (0,021–0,127), largeur/balance, centre, mono, transitions (saut 0,0219), stabilité.
+- `SpatialSelectionTest` (9), `AutomationPersistenceTest` (9).
+- HRTF : Steam Audio, libmysofa, libspatialaudio, Resonance Audio évalués ; aucune dépendance ajoutée.
+- `versionCode` 9 → **10**, `versionName` **`0.7.1-alpha01`**.
+
+### Non vérifié / bloqué
+
+- Pas d'écoute réelle, pas de Pixel 6a / casque / Bluetooth / appel réel ; protocole dans `docs/AUDIO_DEVICE_COMPATIBILITY_V071.md` §6.
+- Émulateur non relancé pour v0.7.1 ; rendu overlay/widget/Modes non revu visuellement.
+- Audio externe (Musicolet) : **BLOCKED**. MIX sans contrôle sur les pages HTML.
+
 ## [0.7.0-alpha01] - 2026-12-26
 
 **MISSION « SOUND OPEN SOURCE — DÉVELOPPEMENT COMPLET V0.7 » — PERSISTANCE DE L'AUTOMATION, CONTRÔLES RAPIDES WIDGET/OVERLAY, DOCUMENTATION.** APK **Release signé** : `SonicSphere.apk`, SHA-256 `1a7a218927c2b99cb315d528ec1433bfacadc6270583c7b87390b57b2d79cc16`, versionCode 9. **262 tests JVM réussis, 0 échec, 0 ignoré** (30 suites) ; lint 0 erreur (14 avertissements). Smoke test émulateur OK. Rapport : `docs/PRODUCT_AUDIT_V07.md` · notes : `docs/releases/v0.7.0-alpha01.md`.
