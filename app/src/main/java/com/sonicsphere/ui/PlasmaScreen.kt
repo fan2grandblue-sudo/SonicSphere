@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,8 +62,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sonicsphere.core.dsp.LoudnessSettings
 import com.sonicsphere.core.engine.EngineCore
 import com.sonicsphere.core.modes.ModeId
+import com.sonicsphere.core.navigation.NavigationHistory
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.core.studio.BassMode
 import com.sonicsphere.core.studio.ClarityMode
@@ -79,6 +82,11 @@ import org.json.JSONObject
  * Pure mapping between the HTML controls (Plasma pages) and the native engine.
  * Kept free of Android types so it is unit-testable on the JVM.
  */
+private val NavigationHistorySaver = listSaver<NavigationHistory, String>(
+    save = { it.snapshot() },
+    restore = { NavigationHistory.restore(it) },
+)
+
 object PlasmaControl {
 
     /** Maps a mode code or label used in the HTML (3D / 4D / 8D / 16D / 360) to a real engine mode. */
@@ -106,6 +114,8 @@ object PlasmaControl {
         "particles" -> "particles"
         "bars" -> "spectrum"
         "rings" -> "orbital"
+        "waveform" -> "waveform"
+        "neural" -> "neural"
         else -> null
     }
 
@@ -185,6 +195,17 @@ object PlasmaControl {
             "musicRepeat" -> hub.musicCycleRepeat()
             "musicShuffle" -> hub.musicCycleShuffle()
             "musicLoudness" -> hub.musicToggleLoudnessMatch()
+            // v0.7.2 independent software volume + loudness normalisation
+            "volume" -> hub.setVolumePercent(arg.toIntOrNull() ?: 100)
+            "volumeStep" -> hub.stepVolume(arg.toIntOrNull() ?: 5)
+            "volumeMute" -> hub.setVolumeMuted(arg == "on")
+            "normMode" -> hub.setLoudnessMode(arg)
+            "normTarget" -> hub.setLoudnessTarget(arg.toFloatOrNull() ?: LoudnessSettings.DEFAULT_TARGET_LUFS)
+            "normIntensity" -> hub.setLoudnessIntensity((arg.toFloatOrNull() ?: 1f).coerceIn(0f, 1f))
+            "normTransition" -> hub.setLoudnessTransition(arg.toIntOrNull() ?: LoudnessSettings.DEFAULT_TRANSITION_MS)
+            "normPeak" -> hub.setLoudnessPeakProtection(arg == "on")
+            "normBoost" -> hub.setLoudnessMaxBoost(arg.toFloatOrNull() ?: LoudnessSettings.DEFAULT_MAX_BOOST_DB)
+            "normCut" -> hub.setLoudnessMaxCut(arg.toFloatOrNull() ?: LoudnessSettings.DEFAULT_MAX_CUT_DB)
         }
     }
 }
@@ -270,6 +291,23 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
     o.put("musicImportMessage", state.musicImportMessage)
     o.put("musicFormat", state.musicFormat)
     o.put("abLoudnessMatch", state.abLoudnessMatch)
+    // v0.7.2 independent software volume + loudness normalisation (real engine telemetry).
+    o.put("volumePercent", state.volumePercent)
+    o.put("volumeMuted", state.volumeMuted)
+    o.put("volumeGainDb", state.volumeGainDb.toDouble())
+    o.put("volumeClipping", state.volumeClipping)
+    o.put("normMode", state.normMode)
+    o.put("normEnabled", state.normEnabled)
+    o.put("normTargetLufs", state.normTargetLufs.toDouble())
+    o.put("normIntensity", state.normIntensity.toDouble())
+    o.put("normTransitionMs", state.normTransitionMs)
+    o.put("normPeakProtection", state.normPeakProtection)
+    o.put("normGainDb", state.normGainDb.toDouble())
+    o.put("normMeasuredLufs", if (state.normMeasuredLufs.isFinite()) state.normMeasuredLufs.toDouble() else JSONObject.NULL)
+    o.put("normMeasuredPeakDb", state.normMeasuredPeakDb.toDouble())
+    o.put("normSource", state.normSource)
+    o.put("limiterGrDb", state.limiterGrDb.toDouble())
+    o.put("bypassThroughLimiter", state.bypassThroughLimiter)
     o.put("libraryCount", state.libraryCount)
     o.put("libraryRevision", state.libraryRevision)
     return o.toString()
@@ -282,9 +320,14 @@ class PlasmaBridge(
     private val onReady: () -> Unit,
     private val onTools: () -> Unit,
     private val onMusic: () -> Unit = {},
+    private val onBack: () -> Unit = {},
 ) {
     @JavascriptInterface
     fun ready(page: String) = onReady()
+
+    /** Returns to the previous screen in the real navigation history. */
+    @JavascriptInterface
+    fun back() = onBack()
 
     @JavascriptInterface
     fun tools() = onTools()
@@ -326,14 +369,15 @@ fun SonicAppRoot() {
     val toast: (String) -> Unit = { msg ->
         mainHandler.post { Toast.makeText(context.applicationContext, msg, Toast.LENGTH_SHORT).show() }
     }
-    var currentPage by rememberSaveable { mutableStateOf("home") }
+    var history by rememberSaveable(stateSaver = NavigationHistorySaver) { mutableStateOf(NavigationHistory.of("home")) }
+    val currentPage = history.current
     var webRef by remember { mutableStateOf<WebView?>(null) }
     var legacyScreen by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var musicSheetOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val legacyOpen by rememberUpdatedState(legacyScreen != null)
-    val pageNow by rememberUpdatedState(currentPage)
+    val historyNow by rememberUpdatedState(history)
     val lastPushed = remember { mutableStateOf("") }
 
     // Local music import (Storage Access Framework, multiple documents) and notification permission (API 33+).
@@ -389,9 +433,27 @@ fun SonicAppRoot() {
     }
     val goPage: (String) -> Unit = { target ->
         val run: () -> Unit = {
-            currentPage = target
-            lastPushed.value = ""
-            webRef?.loadUrl("file:///android_asset/plasma/$target.html")
+            val next = NavigationHistory.restore(historyNow.snapshot())
+            if (next.push(target)) {
+                history = next
+                lastPushed.value = ""
+                webRef?.loadUrl("file:///android_asset/plasma/${next.current}.html")
+            }
+            Unit
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) run() else mainHandler.post(run)
+        Unit
+    }
+    // Real back navigation: restore the previous screen and its in-memory state (same WebView/activity).
+    val goBack: () -> Unit = {
+        val run: () -> Unit = {
+            val next = NavigationHistory.restore(historyNow.snapshot())
+            val previous = next.back()
+            if (previous != null) {
+                history = next
+                lastPushed.value = ""
+                webRef?.loadUrl("file:///android_asset/plasma/$previous.html")
+            }
             Unit
         }
         if (Looper.myLooper() == Looper.getMainLooper()) run() else mainHandler.post(run)
@@ -400,11 +462,7 @@ fun SonicAppRoot() {
     val handleNav: (String) -> Unit = { raw ->
         val target = PlasmaControl.pageForUrl(raw)
         if (target != null) {
-            if (target != pageNow) {
-                currentPage = target
-                lastPushed.value = ""
-                webRef?.loadUrl("file:///android_asset/plasma/$target.html")
-            }
+            goPage(target)
         } else {
             val base = raw.substringBefore('?').substringBefore('#').substringAfterLast('/')
             val scheme = raw.substringBefore(':', "").lowercase()
@@ -422,6 +480,10 @@ fun SonicAppRoot() {
     LaunchedEffect(renderActive) {
         evalJs("window.Sonic&&window.Sonic.setForeground(${if (renderActive) "true" else "false"})")
     }
+    // The audio thread only runs FFT/waveform when a page that draws them is actually visible.
+    val visualsNeedAudio = renderActive && currentPage in setOf("home", "modes", "visualizer", "widget")
+    LaunchedEffect(visualsNeedAudio) { hub.setVisualizerActive(visualsNeedAudio) }
+    DisposableEffect(Unit) { onDispose { hub.setVisualizerActive(false) } }
 
     // Push the engine state to the page whenever it changes (or when a page signals it is ready).
     LaunchedEffect(state, profiles) { pushState() }
@@ -429,6 +491,7 @@ fun SonicAppRoot() {
     // Real audio measurements: ~15 Hz while audio plays, 2 Hz when paused, 0 when hidden or covered.
     LaunchedEffect(Unit) {
         val spectrum = FloatArray(EngineCore.SPECTRUM_BANDS)
+        val waveform = FloatArray(EngineCore.WAVE_POINTS)
         while (isActive) {
             if (!renderActiveNow) {
                 delay(200)
@@ -447,6 +510,10 @@ fun SonicAppRoot() {
             val arr = JSONArray()
             for (v in spectrum) arr.put(v.toDouble())
             frame.put("spectrum", arr)
+            hub.copyWaveform(waveform)
+            val waveArr = JSONArray()
+            for (v in waveform) waveArr.put(v.toDouble())
+            frame.put("waveform", waveArr)
             val js = "window.Sonic&&window.Sonic.applyAudio($frame)"
             withContext(Dispatchers.Main) {
                 try { w.evaluateJavascript(js, null) } catch (_: Throwable) { }
@@ -459,7 +526,7 @@ fun SonicAppRoot() {
             legacyScreen != null -> legacyScreen = null
             musicSheetOpen -> musicSheetOpen = false
             sheetOpen -> sheetOpen = false
-            currentPage != "home" -> goPage("home")
+            history.canGoBack -> goBack()
             else -> activity?.finish()
         }
     }
@@ -509,6 +576,7 @@ fun SonicAppRoot() {
                             onReady = { mainHandler.post { forcePushState() }; Unit },
                             onTools = { mainHandler.post { sheetOpen = true }; Unit },
                             onMusic = { mainHandler.post { sheetOpen = false; musicSheetOpen = true }; Unit },
+                            onBack = { mainHandler.post { goBack() }; Unit },
                         ),
                         "SonicBridge",
                     )

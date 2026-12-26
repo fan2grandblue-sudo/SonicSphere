@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sonicsphere.core.navigation.NavigationHistory
 import com.sonicsphere.service.EngineHub
 import kotlinx.coroutines.launch
 
@@ -83,8 +84,9 @@ fun LegacyAppRoot(initialScreen: AppScreen = AppScreen.HOME, onClose: (() -> Uni
     val hub = remember { EngineHub.get() }
     val state by hub.state.collectAsStateWithLifecycle()
     val profiles by hub.profiles.collectAsStateWithLifecycle()
-    var screenName by rememberSaveable { mutableStateOf(initialScreen.name) }
-    val current = AppScreen.entries.firstOrNull { it.name == screenName } ?: AppScreen.HOME
+    // v0.7.2: real back stack for the legacy tools too (no duplicate screens, state preserved).
+    var navStack by rememberSaveable { mutableStateOf(listOf(initialScreen.name)) }
+    val current = AppScreen.entries.firstOrNull { it.name == navStack.lastOrNull() } ?: AppScreen.HOME
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val notify: (String) -> Unit = { msg ->
@@ -92,12 +94,21 @@ fun LegacyAppRoot(initialScreen: AppScreen = AppScreen.HOME, onClose: (() -> Uni
             scope.launch { snackbarHostState.showSnackbar(msg) }
         }
     }
-    val navigate: (AppScreen) -> Unit = { dest -> screenName = dest.name }
+    val navigate: (AppScreen) -> Unit = { dest ->
+        val h = NavigationHistory.restore(navStack, initialScreen.name)
+        if (h.push(dest.name)) navStack = h.snapshot()
+    }
+    val goBack: () -> Unit = {
+        val h = NavigationHistory.restore(navStack, initialScreen.name)
+        if (h.back() != null) navStack = h.snapshot()
+    }
 
-    // Bouton Retour système : depuis un écran secondaire (MIX, SMART, Diagnostic, Découvrir,
-    // Guide) ou un onglet autre que l'Accueil, revenir à l'Accueil au lieu de quitter l'application.
-    // Sur l'Accueil, Retour quitte l'application (comportement Android normal).
-    BackHandler(enabled = current != AppScreen.HOME) { navigate(AppScreen.HOME) }
+    // Android Back: return to the previous screen (real stack), then to the root.
+    BackHandler(enabled = navStack.size > 1) { goBack() }
+
+    // FFT/waveform are computed only while the visualizer is actually on screen.
+    LaunchedEffect(current) { hub.setVisualizerActive(current == AppScreen.VISUALIZER) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { hub.setVisualizerActive(false) } }
 
     // Apply the stored accent as soon as the hub state is available.
     LaunchedEffect(state.accentKey) {
@@ -118,8 +129,8 @@ fun LegacyAppRoot(initialScreen: AppScreen = AppScreen.HOME, onClose: (() -> Uni
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    if (!current.isMainTab) {
-                        IconButton(onClick = { navigate(AppScreen.HOME) }) {
+                    if (navStack.size > 1) {
+                        IconButton(onClick = goBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = SonicColors.TextPrimary)
                         }
                     }
@@ -145,6 +156,9 @@ fun LegacyAppRoot(initialScreen: AppScreen = AppScreen.HOME, onClose: (() -> Uni
                         IconButton(onClick = onClose) {
                             Icon(Icons.Default.Close, contentDescription = "Retour à l'interface Plasma", tint = SonicColors.TextSecondary)
                         }
+                    }
+                    IconButton(onClick = { navigate(AppScreen.SETTINGS) }) {
+                        Icon(Icons.Default.Settings, contentDescription = "Paramètres", tint = if (current == AppScreen.SETTINGS) SonicColors.Blue else SonicColors.TextSecondary)
                     }
                     IconButton(onClick = { navigate(AppScreen.DISCOVER) }) {
                         Icon(Icons.Default.Info, contentDescription = "Découvrir Sonic Sphere", tint = if (current == AppScreen.DISCOVER) SonicColors.Blue else SonicColors.TextSecondary)

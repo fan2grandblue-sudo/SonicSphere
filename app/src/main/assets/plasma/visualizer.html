@@ -173,9 +173,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
       </div>
 
-      <button type="button" aria-label="Settings" class="w-10 h-10 rounded-md sober-panel border flex items-center justify-center text-dark-on-surface-variant shrink-0">
+      <a href="settings.html" aria-label="Settings" class="w-10 h-10 rounded-md sober-panel border flex items-center justify-center text-dark-on-surface-variant shrink-0">
         <span class="material-symbols-outlined text-[20px]">tune</span>
-      </button>
+      </a>
     </header>
 
     <main class="relative z-10 flex-1 flex flex-col justify-between px-page-margin pt-gutter-md gap-gutter-md">
@@ -200,6 +200,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <button type="button" data-style="particles" data-label="Particle Sphere" class="vis-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">Particle Sphere</button>
           <button type="button" data-style="bars" data-label="Radial Spectrum" class="vis-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">Radial Spectrum</button>
           <button type="button" data-style="rings" data-label="Sonar Rings" class="vis-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">Sonar Rings</button>
+          <button type="button" data-style="waveform" data-label="Waveform" class="vis-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">Waveform</button>
+          <button type="button" data-style="neural" data-label="Neural Field" class="vis-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">Neural Field</button>
         </div>
       </section>
     </main>
@@ -228,87 +230,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     </nav>
   </div>
 
-  <script>
-    (function () {
-      const canvas = document.getElementById('visCanvas');
-      const ctx = canvas.getContext('2d');
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let styleMode = 'plasma';
-      let t = 0.8;
-
-      function draw() {
-        const w = canvas.width, h = canvas.height;
-        const cx = w / 2, cy = h / 2;
-        ctx.clearRect(0, 0, w, h);
-        const beat = Math.pow(Math.max(0, Math.sin(t * 3.0)), 3);
-
-        if (styleMode === 'plasma') {
-          [116, 98, 80, 62, 46].forEach((baseR, idx) => {
-            ctx.beginPath();
-            for (let i = 0; i <= 100; i++) {
-              const a = (i / 100) * Math.PI * 2;
-              const r = baseR + Math.sin(a * (5 + idx) + t * (idx % 2 === 0 ? 1.8 : -2.2)) * (12 * (0.6 + beat));
-              const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-            }
-            ctx.closePath();
-            ctx.strokeStyle = idx % 2 === 0 ? '#C084FC' : '#F472B6';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-          });
-        } else if (styleMode === 'bars') {
-          for (let i = 0; i < 48; i++) {
-            const a = (i / 48) * Math.PI * 2;
-            const amp = 16 + 34 * Math.abs(Math.sin(i * 0.4 + t * 4)) * (0.6 + beat);
-            ctx.strokeStyle = i % 3 === 0 ? '#F472B6' : '#C084FC';
-            ctx.lineWidth = 2.6;
-            ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(a) * 68, cy + Math.sin(a) * 68);
-            ctx.lineTo(cx + Math.cos(a) * (68 + amp), cy + Math.sin(a) * (68 + amp));
-            ctx.stroke();
-          }
-        } else if (styleMode === 'rings') {
-          for (let i = 0; i < 5; i++) {
-            const r = ((t * 45 + i * 28) % 135);
-            ctx.strokeStyle = i % 2 === 0 ? '#C084FC' : '#F472B6';
-            ctx.globalAlpha = Math.max(0.1, 1 - r / 135);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-        } else {
-          for (let i = 0; i < 90; i++) {
-            const a = i * 2.39996 + t * 0.6;
-            const dist = Math.sqrt(i / 90) * (110 + beat * 18);
-            ctx.fillStyle = i % 3 === 0 ? '#F472B6' : '#C084FC';
-            ctx.beginPath();
-            ctx.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, 2.2 + beat, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        if (!reduceMotion) {
-          t += 0.025;
-          requestAnimationFrame(draw);
-        }
-      }
-
-      document.querySelectorAll('.vis-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.vis-btn').forEach(b => {
-            b.className = 'vis-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant';
-          });
-          btn.className = 'vis-btn min-h-10 rounded-md sober-pill-active border font-mono text-mono-sm font-medium';
-          styleMode = btn.dataset.style;
-          document.getElementById('vis-title').textContent = btn.dataset.label;
-        });
-      });
-
-      draw();
-    })();
-  </script>
 
 
   <script src="bridge.js"></script>

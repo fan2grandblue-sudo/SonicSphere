@@ -17,7 +17,7 @@
   'use strict';
   var NB = window.SonicBridge;
   var S = null;
-  var A = { spectrum: [], rms: 0, peak: 0, beat: 0 };
+  var A = { spectrum: [], waveform: [], rms: 0, peak: 0, beat: 0 };
   var fg = true;              // page visible and app in foreground (window.Sonic.setForeground)
   var lastStateJson = '';     // applyState ignores identical state pushes
   var lowQuality = false;     // adaptive canvas quality (set when a draw costs more than 8 ms)
@@ -58,11 +58,13 @@
   var CODE_MODES = { SPATIAL_3D: '3D', MOTION_4D: '4D', ORBIT_8D: '8D', MULTILAYER_16D: '16D', IMMERSIVE_360: '360' };
   var MODE_LABELS = { '3D': '3D Spatial', '4D': '4D Motion', '8D': '8D Orbit', '16D': '16D Multilayer', '360': '360 Field' };
   var PRESET_IDS = { Music: 'ap_music', Cinema: 'ap_cinema', Gaming: 'ap_gaming', Night: 'ap_night' };
-  var VISUAL_KEYS = { plasma: 'sonic_core', particles: 'particles', bars: 'spectrum', rings: 'orbital' };
+  var VISUAL_KEYS = { plasma: 'sonic_core', particles: 'particles', bars: 'spectrum', rings: 'orbital', waveform: 'waveform', neural: 'neural' };
 
   function styleOfVisual(v) {
-    if (v === 'particles' || v === 'neural') return 'particles';
-    if (v === 'spectrum' || v === 'waveform') return 'bars';
+    if (v === 'particles') return 'particles';
+    if (v === 'neural') return 'neural';
+    if (v === 'spectrum') return 'bars';
+    if (v === 'waveform') return 'waveform';
     if (v === 'orbital') return 'rings';
     return 'plasma';
   }
@@ -442,6 +444,7 @@
       else if (page === 'widget') renderWidget(S);
       else if (page === 'settings') renderSettings(S);
       updateHeaderStatus(S);
+      renderOutputControls(S);
     } catch (e) { console.warn('render ' + page, e); }
   }
 
@@ -479,6 +482,19 @@
   document.addEventListener('click', function (ev) {
     var t = ev.target;
     if (!t || !t.closest) return;
+    var el, kind, i;
+    function take() { ev.preventDefault(); ev.stopPropagation(); }
+    // Settings is reachable from every page, even before the first state push.
+    if ((el = t.closest('a[href][aria-label="Settings"], button[aria-label="Settings"]'))) {
+      take();
+      try { if (NB && NB.nav) NB.nav('settings.html'); else post('nav', 'settings.html'); } catch (e) { post('nav', 'settings.html'); }
+      return;
+    }
+    if ((el = t.closest('[data-sonic-back]'))) {
+      take();
+      try { if (NB && NB.back) NB.back(); else if (NB && NB.nav) NB.nav('home.html'); } catch (e) { post('nav', 'home.html'); }
+      return;
+    }
     var a = t.closest('a[href]');
     if (a) {
       var href = a.getAttribute('href') || '';
@@ -489,15 +505,22 @@
       return;
     }
     if (!S) return;
-    var el, kind, i;
-    function take() { ev.preventDefault(); ev.stopPropagation(); }
-    // On modes/studio/presets/visualizer the header Settings control is a plain <button> without
-    // any action in the supplied pages. Route it to the existing Settings page through the native navigation.
-    if ((el = t.closest('header button[aria-label="Settings"]'))) {
+    if ((el = t.closest('[data-sonic-act]'))) {
       take();
-      try { if (NB && NB.nav) NB.nav('settings.html'); else post('nav', 'settings.html'); } catch (e) { post('nav', 'settings.html'); }
+      var act = el.dataset.sonicAct;
+      if (act === 'volDown') post('volumeStep', '-5');
+      else if (act === 'volUp') post('volumeStep', '5');
+      else if (act === 'volMute') post('volumeMute', S.volumeMuted ? 'off' : 'on');
+      else if (act === 'normCycle') post('normMode', S.normMode === 'OFF' ? 'TRACK' : (S.normMode === 'TRACK' ? 'SMART' : 'OFF'));
+      else if (act === 'normPrev' || act === 'normNext') {
+        var order = ['OFF', 'TRACK', 'SMART'];
+        var idx = order.indexOf(S.normMode || 'OFF');
+        idx = (idx + (act === 'normNext' ? 1 : 2)) % 3;
+        post('normMode', order[idx]);
+      } else if (act === 'peakToggle') post('normPeak', S.normPeakProtection ? 'off' : 'on');
       return;
     }
+    if ((el = t.closest('[data-sonic-norm]'))) { take(); post('normMode', el.dataset.sonicNorm || 'OFF'); return; }
     if ((el = t.closest('#sm-play'))) { take(); post('musicPlayPause', S && S.musicPlaying ? 'pause' : 'play'); return; }
     if ((el = t.closest('#sm-prev'))) { take(); post('musicPrev', ''); return; }
     if ((el = t.closest('#sm-next'))) { take(); post('musicNext', ''); return; }
@@ -552,6 +575,18 @@
     }
   }, true);
 
+  // Range sliders injected in the output panels (volume, target, intensity, transition).
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    if (!el || !el.dataset) return;
+    var k = el.dataset.sonicSlider;
+    if (!k) return;
+    if (k === 'volume') post('volume', el.value);
+    else if (k === 'target') post('normTarget', el.value);
+    else if (k === 'intensity') post('normIntensity', String((+el.value || 0) / 100));
+    else if (k === 'transition') post('normTransition', el.value);
+  }, true);
+
   // ------------------------------------------------------------------ audio-reactive canvases (real measurements)
   function setupCanvases() {
     if (typeof CanvasRenderingContext2D === 'undefined') return null;
@@ -604,6 +639,94 @@
 
   var vis = setupCanvases();
 
+  // v0.7.2 output controls: quick volume + loudness strip on Home, full panel on Settings.
+  var outEls = null;
+  function setupOutputControls() {
+    if (page !== 'home' && page !== 'settings') return;
+    var main = document.querySelector('main');
+    if (!main) return;
+    var box = document.createElement('section');
+    box.id = 'sonic-output-panel';
+    box.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm';
+    var sliderMax = (page === 'settings') ? 150 : 150;
+    var html = '<div class="flex items-center justify-between gap-gutter-xs">' +
+      '<span class="font-mono text-label-sm muted-text uppercase tracking-wider">VOLUME LOGICIEL</span>' +
+      '<span id="sonic-vol-val" class="font-mono text-mono-sm accent-text">100 %</span></div>' +
+      '<div class="flex items-center gap-gutter-xs">' +
+      '<button type="button" data-sonic-act="volDown" aria-label="Volume moins" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">−</button>' +
+      '<input id="sonic-vol-range" data-sonic-slider="volume" type="range" min="0" max="150" step="5" value="100" class="flex-1">' +
+      '<button type="button" data-sonic-act="volUp" aria-label="Volume plus" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">+</button>' +
+      '<button type="button" data-sonic-act="volMute" id="sonic-vol-mute" class="min-h-9 px-gutter-xs rounded-md sober-panel border font-mono text-label-sm cursor-pointer">MUTE</button></div>' +
+      '<div id="sonic-vol-warn" class="font-mono text-label-sm accent-rose" style="display:none">Limiteur actif · crêtes protégées</div>' +
+      '<div class="flex items-center justify-between gap-gutter-xs">' +
+      '<span class="font-mono text-label-sm muted-text uppercase tracking-wider">NORMALISATION</span>' +
+      '<span id="sonic-norm-val" class="font-mono text-mono-sm accent-rose">OFF</span></div>' +
+      '<div class="flex items-center gap-gutter-xs">' +
+      '<button type="button" data-sonic-act="normPrev" aria-label="Mode précédent" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">‹</button>' +
+      '<span id="sonic-norm-state" class="flex-1 text-center font-mono text-label-sm">OFF</span>' +
+      '<button type="button" data-sonic-act="normNext" aria-label="Mode suivant" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">›</button></div>';
+    if (page === 'settings') {
+      html += '<div class="grid grid-cols-3 gap-gutter-xs">' +
+        '<button type="button" data-sonic-norm="OFF" class="norm-mode-btn min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">OFF</button>' +
+        '<button type="button" data-sonic-norm="TRACK" class="norm-mode-btn min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">TRACK</button>' +
+        '<button type="button" data-sonic-norm="SMART" class="norm-mode-btn min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">SMART</button></div>' +
+        '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">Cible LUFS</span><span id="sonic-target-val" class="font-mono text-label-sm">-16 LUFS</span></div>' +
+        '<input id="sonic-target-range" data-sonic-slider="target" type="range" min="-24" max="-12" step="1" value="-16" class="w-full">' +
+        '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">Intensité</span><span id="sonic-intensity-val" class="font-mono text-label-sm">100 %</span></div>' +
+        '<input id="sonic-intensity-range" data-sonic-slider="intensity" type="range" min="0" max="100" step="5" value="100" class="w-full">' +
+        '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">Transition</span><span id="sonic-transition-val" class="font-mono text-label-sm">1000 ms</span></div>' +
+        '<input id="sonic-transition-range" data-sonic-slider="transition" type="range" min="100" max="5000" step="100" value="1000" class="w-full">' +
+        '<div class="flex items-center justify-between gap-gutter-xs"><span class="font-mono text-label-sm muted-text uppercase">Protection crêtes</span>' +
+        '<button type="button" data-sonic-act="peakToggle" id="sonic-peak-btn" class="min-h-8 px-gutter-sm rounded-md sober-panel border font-mono text-label-sm cursor-pointer">ON</button></div>' +
+        '<div id="sonic-norm-info" class="font-mono text-label-sm muted-text">Données insuffisantes</div>';
+    }
+    box.innerHTML = html;
+    main.insertBefore(box, main.firstChild);
+    outEls = {
+      box: box,
+      volVal: document.getElementById('sonic-vol-val'), volRange: document.getElementById('sonic-vol-range'),
+      volMute: document.getElementById('sonic-vol-mute'), warn: document.getElementById('sonic-vol-warn'),
+      normVal: document.getElementById('sonic-norm-val'), normState: document.getElementById('sonic-norm-state'),
+      targetVal: document.getElementById('sonic-target-val'), targetRange: document.getElementById('sonic-target-range'),
+      intensityVal: document.getElementById('sonic-intensity-val'), intensityRange: document.getElementById('sonic-intensity-range'),
+      transitionVal: document.getElementById('sonic-transition-val'), transitionRange: document.getElementById('sonic-transition-range'),
+      peakBtn: document.getElementById('sonic-peak-btn'), normInfo: document.getElementById('sonic-norm-info')
+    };
+  }
+  setupOutputControls();
+
+  function renderOutputControls(s) {
+    if (!outEls) return;
+    var pct = s.volumeMuted ? 0 : clamp(s.volumePercent, 0, 150);
+    if (outEls.volVal) outEls.volVal.textContent = s.volumeMuted ? 'MUTE' : (Math.round(s.volumePercent) + ' % · ' + fmtDb(s.volumeGainDb));
+    if (outEls.volRange && document.activeElement !== outEls.volRange) outEls.volRange.value = String(Math.round(s.volumePercent));
+    if (outEls.volMute) outEls.volMute.textContent = s.volumeMuted ? 'UNMUTE' : 'MUTE';
+    if (outEls.warn) outEls.warn.style.display = (s.volumeClipping || s.bypassThroughLimiter) ? 'block' : 'none';
+    var modes = { OFF: 'Désactivée', TRACK: 'Par morceau', SMART: 'Adaptative' };
+    var mlabel = s.normMode + ' · ' + (modes[s.normMode] || '');
+    if (outEls.normVal) outEls.normVal.textContent = s.normEnabled ? (s.normMode + ' ' + fmtDb(s.normGainDb)) : 'OFF';
+    if (outEls.normState) outEls.normState.textContent = mlabel;
+    qsa('[data-sonic-norm]').forEach(function (b) {
+      var active = b.dataset.sonicNorm === s.normMode;
+      b.className = 'norm-mode-btn min-h-9 rounded-md border font-mono text-label-sm cursor-pointer ' + (active ? 'sober-pill-active' : 'sober-panel');
+    });
+    if (outEls.targetVal) outEls.targetVal.textContent = Math.round(s.normTargetLufs) + ' LUFS';
+    if (outEls.targetRange && document.activeElement !== outEls.targetRange) outEls.targetRange.value = String(Math.round(s.normTargetLufs));
+    if (outEls.intensityVal) outEls.intensityVal.textContent = Math.round((s.normIntensity || 0) * 100) + ' %';
+    if (outEls.intensityRange && document.activeElement !== outEls.intensityRange) outEls.intensityRange.value = String(Math.round((s.normIntensity || 0) * 100));
+    if (outEls.transitionVal) outEls.transitionVal.textContent = Math.round(s.normTransitionMs) + ' ms';
+    if (outEls.transitionRange && document.activeElement !== outEls.transitionRange) outEls.transitionRange.value = String(Math.round(s.normTransitionMs));
+    if (outEls.peakBtn) outEls.peakBtn.textContent = s.normPeakProtection ? 'ON' : 'OFF';
+    if (outEls.normInfo) {
+      var parts = [];
+      if (isFinite(s.normMeasuredLufs)) parts.push('Mesuré ' + (+s.normMeasuredLufs).toFixed(1) + ' LUFS');
+      if (+s.normMeasuredPeakDb > -100) parts.push('Crête ' + (+s.normMeasuredPeakDb).toFixed(1) + ' dBFS');
+      if (s.normSource) parts.push('Source: ' + s.normSource);
+      outEls.normInfo.textContent = parts.length ? parts.join(' · ') : 'Analyse en cours (2 s de flux)';
+    }
+    void pct;
+  }
+
   function bands() {
     var sp = A.spectrum || [];
     function avg(a, b) {
@@ -627,7 +750,7 @@
   function drawHome(ctx, c, env) {
     var w = c.width, h = c.height, cx = w / 2, cy = h / 2;
     ctx.clearRect(0, 0, w, h);
-    var on = !!(S && S.playing && !S.bypass);
+    var on = !!(S && S.playing);
     var pal = palette();
     var colors = [pal.p, pal.s, pal.p, pal.s, pal.p];
     var energy = on ? clamp(env.energy, 0, 1) : 0;
@@ -689,7 +812,7 @@
   function drawMini(ctx, c, env) {
     var w = c.width, h = c.height, cx = w / 2, cy = h / 2;
     ctx.clearRect(0, 0, w, h);
-    var on = !!(S && S.playing && !S.bypass);
+    var on = !!(S && S.playing);
     var pal = palette();
     var energy = on ? clamp(env.energy, 0, 1) : 0;
     var beat = on ? env.beat : 0;
@@ -712,7 +835,7 @@
   function drawWidget(ctx, c, env) {
     var w = c.width, h = c.height, cx = w / 2, cy = h / 2;
     ctx.clearRect(0, 0, w, h);
-    var on = !!(S && S.playing && !S.bypass);
+    var on = !!(S && S.playing);
     var pal = palette();
     var energy = on ? clamp(env.energy, 0, 1) : 0;
     var beat = on ? env.beat : 0;
@@ -737,7 +860,7 @@
     var w = c.width, h = c.height, cx = w / 2, cy = h / 2;
     ctx.clearRect(0, 0, w, h);
     var pal = palette();
-    var on = !!(S && S.playing && !S.bypass);
+    var on = !!(S && S.playing);
     var energy = on ? clamp(env.energy, 0, 1) : 0;
     var beat = on ? env.beat : 0;
     var phase = on ? T : 0;
@@ -776,6 +899,47 @@
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+    } else if (style === 'waveform') {
+      var wave = A.waveform || [];
+      var n = wave.length;
+      ctx.strokeStyle = on ? pal.p : '#3E384F';
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = on ? 0.95 : 0.35;
+      ctx.beginPath();
+      if (n > 1) {
+        for (var wi = 0; wi < n; wi++) {
+          var wx = 30 + (wi / (n - 1)) * (w - 60);
+          var wy = cy + clamp(+wave[wi] || 0, -1, 1) * (h * 0.34) * (on ? 1 : 0.15);
+          if (wi === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
+        }
+      } else {
+        ctx.moveTo(30, cy); ctx.lineTo(w - 30, cy);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (style === 'neural') {
+      var nodes = 16;
+      for (var ni = 0; ni < nodes; ni++) {
+        var na = (ni / nodes) * Math.PI * 2 + phase * 0.12;
+        var nv = clamp(+sp[ni % 48] || 0, 0, 1);
+        var nr = 54 + (ni % 4) * 14 + (on ? nv * 26 + energy * 12 : 0);
+        var nx = cx + Math.cos(na) * nr, ny = cy + Math.sin(na) * nr;
+        ctx.fillStyle = ni % 2 === 0 ? pal.p : pal.s;
+        ctx.globalAlpha = on ? 0.45 + 0.55 * nv : 0.25;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 2 + (on ? nv * 3 + beat * 2 : 0), 0, Math.PI * 2);
+        ctx.fill();
+        if (ni > 0 && on) {
+          var pa = ((ni - 1) / nodes) * Math.PI * 2 + phase * 0.12;
+          var pv = clamp(+sp[(ni - 1) % 48] || 0, 0, 1);
+          var pr = 54 + ((ni - 1) % 4) * 14 + nv * 26 + energy * 12;
+          ctx.strokeStyle = pal.p;
+          ctx.globalAlpha = 0.12 + 0.3 * (nv + pv) * 0.5;
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(cx + Math.cos(pa) * pr, cy + Math.sin(pa) * pr); ctx.lineTo(nx, ny); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
     } else if (style === 'rings') {
       var speed = 22 + 46 * energy + 30 * beat;
       for (var i = 0; i < 5; i++) {
@@ -800,6 +964,14 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+    }
+    if (!on) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#9CA3AF';
+      ctx.font = '11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(S && S.playing ? 'FLUX AUDIO RÉEL' : 'EN VEILLE · EN ATTENTE DU FLUX AUDIO', cx, cy);
+      ctx.textAlign = 'left';
     }
   }
 

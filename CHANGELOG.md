@@ -3,6 +3,29 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.2-alpha01] - 2026-12-26
+
+**MISSION « AUDIO ENHANCEMENT — LOUDNESS NORMALIZATION — VOLUME CONTROL — UI FIXES ».** APK **Release signé** : `SonicSphere.apk`, 27 438 713 octets, SHA-256 `ecb08848dcd7ba8e6e5cc71af9653afc3c5368316300ce66072711a99bda5a7c` (fichier `SonicSphere.apk.sha256` joint ; build Release local signé des mêmes sources que la branche/tag `v0.7.2-alpha01`, les secrets de signature n'étant pas configurés dans GitHub Actions), versionCode 11. **344 tests JVM réussis, 0 échec, 0 ignoré** (40 suites ; +48) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (checklist Pixel 6a livrée). Rapport : `docs/PRODUCT_AUDIT_V072.md` · notes : `docs/releases/v0.7.2-alpha01.md`.
+
+### Ajouté
+
+- **Normalisation de loudness** (`core/dsp/Loudness.kt`) : modes OFF / TRACK / SMART, mesure EBU R128 / BS.1770 (K-weighting, blocs 400 ms gated −70 LUFS / −10 LU, short-term 3 s), true peak estimé 4×, cible −16 LUFS (−24…−12), intensité, transition 100…5000 ms, protection des crêtes (plafond 0,97), boost max 12 dB / cut max 18 dB. Pas de mode ALBUM (limite SAF documentée). Seeds ReplayGain / R128 (`core/music/ReplayGain.kt` + `MusicMetadataReader`), cache local `sonic_sphere_loudness`, mesure progressive. Codec `OutputSettingsCodec` (`sonicsphere.output-state` v1).
+- **Volume logiciel indépendant** : 0…150 % en amplitude linéaire (150 % = +3,52 dB), −/+/curseur/mute, lissage 30 ms, limiteur final après gain, persistance avec restauration sans lecture automatique, synchronisation accueil HTML, Paramètres HTML, accueil Compose et Paramètres Compose.
+- **Navigation réelle** : `core/navigation/NavigationHistory.kt` (pile sans doublon, retour précédent, Retour Android, sauvegarde d'état) en HTML et en Compose ; `SonicBridge.back()` ; bouton Paramètres dans la barre supérieure Compose.
+- **Visualisations** : Waveform PCM et Neural Field en HTML (6 styles), réaction au flux en bypass, waveform réelle dans les trames audio, états vides, buffers vidés en pause, tampons neuronaux préalloués, `EngineCore.visualizerActive` pour sauter FFT/waveform hors écran.
+- **Documentation** : 8 documents v0.7.2 + notes de release ; README/CHANGELOG actualisés.
+
+### Corrigé
+
+- **Bouton Paramètres mort** sur Modes/Studio/Presets/Visualiseur/Widget : liens `<a href="settings.html">` réels et gestion du pont avant le garde `if (!S) return;`.
+- **Retour** : flèche Settings → écran précédent (et non plus toujours l'accueil) ; Retour Android dépile la pile réelle.
+- **Visualisations synthétiques** : scripts `requestAnimationFrame` supprimés de `home`, `modes`, `visualizer`, `widget` ; animations gelées en bypass corrigées ; données périmées en pause Compose corrigées ; allocations Neural/Orbital supprimées.
+- **Bypass** : chemin neutre historique conservé bit-exact ; `PcmDspStage` n'ajoute pas un second retard de 64 frames quand le limiteur traite déjà le bypass ; verrou anti-saut de latence.
+
+### Tests
+
+- `LoudnessNormalizationTest` 13, `VolumeControlTest` 9, `NavigationHistoryTest` 9, `ReplayGainTest` 6, `VisualizationDataTest` 6, `NavigationAssetsTest` 5 ; les 296 tests v0.7.1 restent verts (344 au total, 40 suites).
+
 ## [0.7.1-alpha01] - 2026-12-26
 
 **MISSION « CONSOLIDATION — STABILITÉ — VALIDATION AUDIO RÉELLE ».** APK **Release signé** : `SonicSphere.apk`, 27 358 209 octets, SHA-256 `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d` (fichier `SonicSphere.apk.sha256` joint ; build Release signé local des mêmes sources que le tag `v0.7.1-alpha01`, les secrets de signature n'étant pas configurés dans GitHub Actions), versionCode 10. **296 tests JVM réussis, 0 échec, 0 ignoré** (34 suites) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (protocole livré). Rapport : `docs/PRODUCT_AUDIT_V071.md` · notes : `docs/releases/v0.7.1-alpha01.md`.

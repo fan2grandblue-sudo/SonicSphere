@@ -56,7 +56,18 @@ data class Track(
     val lastPlayedAtMs: Long = 0L,
     val playCount: Int = 0,
     val titleFromMetadata: Boolean = false,
+    // v0.7.2 loudness normalisation tags (ReplayGain / R128). Null when the file has none.
+    val replayGainGainDb: Float? = null,
+    val replayGainPeak: Float? = null,
+    val replayGainReferenceLufs: Float = -18f,
 ) {
+    /** Estimated track loudness in LUFS from embedded tags, when available. */
+    val taggedLufs: Float?
+        get() {
+            val g = replayGainGainDb ?: return null
+            val l = replayGainReferenceLufs - g
+            return if (g.isFinite() && l.isFinite() && l in -60f..0f) l else null
+        }
     val hasArtist: Boolean get() = artist.isNotBlank()
     val hasAlbum: Boolean get() = album.isNotBlank()
 

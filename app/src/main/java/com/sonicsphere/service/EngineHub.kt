@@ -26,6 +26,10 @@ import com.sonicsphere.audio.TestToneSource
 import com.sonicsphere.audio.WavLoader
 import com.sonicsphere.audio.WavSource
 import com.sonicsphere.core.dsp.AutoEq
+import com.sonicsphere.core.dsp.LoudnessMode
+import com.sonicsphere.core.dsp.LoudnessSettings
+import com.sonicsphere.core.dsp.OutputSettings
+import com.sonicsphere.core.dsp.OutputSettingsCodec
 import com.sonicsphere.core.engine.AutomationStack
 import com.sonicsphere.core.engine.Conflict
 import com.sonicsphere.core.engine.ConflictDetector
@@ -200,6 +204,25 @@ data class HubState(
     val musicSort: String = "title",
     val abLoudnessMatch: Boolean = false,
     val musicPreferred: Boolean = false,
+    // v0.7.2 independent software volume + loudness normalisation (real engine values).
+    val volumePercent: Int = 100,
+    val volumeMuted: Boolean = false,
+    val volumeGainDb: Float = 0f,
+    val volumeClipping: Boolean = false,
+    val normMode: String = "OFF",
+    val normEnabled: Boolean = false,
+    val normTargetLufs: Float = -16f,
+    val normIntensity: Float = 1f,
+    val normTransitionMs: Int = 1000,
+    val normPeakProtection: Boolean = true,
+    val normMaxBoostDb: Float = 12f,
+    val normMaxCutDb: Float = 18f,
+    val normGainDb: Float = 0f,
+    val normMeasuredLufs: Float = Float.NaN,
+    val normMeasuredPeakDb: Float = -120f,
+    val normSource: String = "",
+    val limiterGrDb: Float = 0f,
+    val bypassThroughLimiter: Boolean = false,
 )
 
 /** Diagnostics snapshot for the Diagnostic screen. */
@@ -241,6 +264,7 @@ class EngineHub private constructor(private val appContext: Context) {
         private const val TAG = "SonicHub"
         private const val PREFS = "sonic_sphere_prefs"
         private const val KEY_PROFILES = "profiles_json_v1"
+        private const val KEY_OUTPUT_STATE = "output_state_v1"
         private const val MAX_WAV_BYTES = 48 * 1024 * 1024
         /** Maximum decoded stereo frames kept in memory (~125 s at 48 kHz; two float arrays = 48 MB). */
         private const val MAX_WAV_FRAMES = 6_000_000
@@ -347,6 +371,13 @@ class EngineHub private constructor(private val appContext: Context) {
     private var outputOverride: OutputRoute? = null
     private var preferLowLatency: Boolean = true
     private var message: String = ""
+    // v0.7.2: independent software volume + loudness normalisation (persisted as one payload).
+    @Volatile private var volumePercent: Int = 100
+    @Volatile private var volumeMuted: Boolean = false
+    @Volatile private var loudnessSettings: LoudnessSettings = LoudnessSettings()
+    private val loudnessPrefs: SharedPreferences = appContext.getSharedPreferences("sonic_sphere_loudness", Context.MODE_PRIVATE)
+    private var lastLoudnessTrackId: String? = null
+    private var lastCacheSaveMs: Long = 0L
     @Volatile private var autoEqPending: Boolean = false
     private var autoEqDeadlineMs: Long = 0L
     private var autoEqReport: String = ""
@@ -493,6 +524,25 @@ class EngineHub private constructor(private val appContext: Context) {
         btDetect = prefs.getBoolean("bt_detect", true)
         abActiveSlot = ""
         sourceKindVolatile = sourceKind
+        // v0.7.2: restore software volume + loudness settings without starting playback.
+        OutputSettingsCodec.decode(prefs.getString(KEY_OUTPUT_STATE, null))?.let { saved ->
+            val s = saved.sanitized()
+            volumePercent = s.volumePercent
+            volumeMuted = s.muted
+            loudnessSettings = s.loudness
+        }
+        applyOutputToEngineLocked()
+    }
+
+    /** Pushes the persisted output settings to the engine (control thread). */
+    private fun applyOutputToEngineLocked() {
+        engine.setLoudness(loudnessSettings)
+        engine.setVolume(volumePercent, volumeMuted)
+    }
+
+    private fun saveOutputLocked() {
+        val payload = OutputSettingsCodec.encode(OutputSettings(volumePercent, volumeMuted, loudnessSettings))
+        prefs.edit().putString(KEY_OUTPUT_STATE, payload).apply()
     }
 
     private fun saveSettings() {
@@ -532,6 +582,7 @@ class EngineHub private constructor(private val appContext: Context) {
             .putBoolean("bt_detect", btDetect)
             .putString("automation", automation)
             .putString("automation_state", ProfileCodec.encodeAutomationState(automationState))
+            .putString(KEY_OUTPUT_STATE, OutputSettingsCodec.encode(OutputSettings(volumePercent, volumeMuted, loudnessSettings)))
             .apply()
     }
 
@@ -606,6 +657,7 @@ class EngineHub private constructor(private val appContext: Context) {
         var displayName = Modes.spec(activeMode).name
         var stateBypass = bypass
         val musicSnap = music.snapshot
+        syncLoudnessTrackLocked(musicSnap, now)
         val anyPlaying = playing || musicSnap.playing
 
         // Auto EQ: finish the measurement window started by runAutoEq().
@@ -847,7 +899,70 @@ class EngineHub private constructor(private val appContext: Context) {
             musicSort = ms.sort.key,
             abLoudnessMatch = ms.loudnessMatch,
             musicPreferred = ms.musicPreferred,
+            volumePercent = volumePercent,
+            volumeMuted = volumeMuted,
+            volumeGainDb = t.volumeGainDb,
+            volumeClipping = t.volumeGainDb > 1f && t.limiterGrDb > 0.1f,
+            normMode = loudnessSettings.mode.key,
+            normEnabled = loudnessSettings.mode != LoudnessMode.OFF,
+            normTargetLufs = loudnessSettings.targetLufs,
+            normIntensity = loudnessSettings.intensity,
+            normTransitionMs = loudnessSettings.transitionMs,
+            normPeakProtection = loudnessSettings.peakProtection,
+            normMaxBoostDb = loudnessSettings.maxBoostDb,
+            normMaxCutDb = loudnessSettings.maxCutDb,
+            normGainDb = t.loudnessGainDb,
+            normMeasuredLufs = t.measuredLufs,
+            normMeasuredPeakDb = t.measuredPeakDb,
+            normSource = t.normalizationSource,
+            limiterGrDb = t.limiterGrDb,
+            bypassThroughLimiter = t.bypassThroughLimiter,
         )
+    }
+
+    /**
+     * Feeds the loudness normaliser with the per-track seed (ReplayGain/R128 tags first, then a
+     * cached measurement) when the music track changes, and stores progressive measurements in a
+     * local cache. Called from the control thread only; never allocates on the audio thread.
+     */
+    private fun syncLoudnessTrackLocked(ms: com.sonicsphere.music.MusicSnapshot, now: Long) {
+        val id = ms.trackId
+        if (id != lastLoudnessTrackId) {
+            lastLoudnessTrackId = id
+            var lufs = Float.NaN
+            var peak = 0f
+            var source = ""
+            if (id != null) {
+                val track = music.library.track(id)
+                val tagged = track?.taggedLufs
+                if (tagged != null) {
+                    lufs = tagged
+                    peak = track.replayGainPeak ?: 0f
+                    source = "metadata"
+                } else {
+                    val cached = loudnessPrefs.getFloat("lufs_$id", Float.NaN)
+                    if (cached.isFinite() && cached in -60f..0f) {
+                        lufs = cached
+                        peak = loudnessPrefs.getFloat("peak_$id", 0f)
+                        source = "cache"
+                    }
+                }
+            }
+            engine.setTrackSeed(lufs, peak, source)
+            lastCacheSaveMs = 0L
+        }
+        if (id != null && now - lastCacheSaveMs > 10_000L) {
+            val t = engine.telemetry
+            val l = t.measuredLufs
+            if (t.loudnessBlocks >= 5L && l.isFinite() && l in -60f..0f) {
+                val old = loudnessPrefs.getFloat("lufs_$id", Float.NaN)
+                if (!old.isFinite() || kotlin.math.abs(old - l) >= 0.2f) {
+                    lastCacheSaveMs = now
+                    val peak = if (t.measuredPeakDb > -100f) Math.pow(10.0, t.measuredPeakDb / 20.0).toFloat() else 0f
+                    loudnessPrefs.edit().putFloat("lufs_$id", l).putFloat("peak_$id", peak).apply()
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ playback control
@@ -1922,6 +2037,73 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
+    // ------------------------------------------------------------------ v0.7.2 volume + loudness
+
+    /** Sets the independent software volume percentage (0..150; 100 = unity). */
+    fun setVolumePercent(value: Int) = post {
+        volumePercent = value.coerceIn(0, OutputSettings.MAX_VOLUME_PERCENT)
+        engine.setVolume(volumePercent, volumeMuted)
+        saveOutputLocked()
+        tick()
+    }
+
+    /** Steps the software volume by [delta] percent; a positive step also leaves mute. */
+    fun stepVolume(delta: Int) = post {
+        val step = if (delta == 0) OutputSettings.VOLUME_STEP * (if (delta < 0) -1 else 1) else delta
+        if (volumeMuted && step > 0) volumeMuted = false
+        volumePercent = (volumePercent + step).coerceIn(0, OutputSettings.MAX_VOLUME_PERCENT)
+        engine.setVolume(volumePercent, volumeMuted)
+        saveOutputLocked()
+        tick()
+    }
+
+    fun setVolumeMuted(muted: Boolean) = post {
+        volumeMuted = muted
+        engine.setVolume(volumePercent, volumeMuted)
+        saveOutputLocked()
+        tick()
+    }
+
+    fun toggleVolumeMute() = post {
+        volumeMuted = !volumeMuted
+        engine.setVolume(volumePercent, volumeMuted)
+        saveOutputLocked()
+        tick()
+    }
+
+    /** Switches the loudness normaliser mode (OFF / TRACK / SMART). */
+    fun setLoudnessMode(modeKey: String) = post {
+        loudnessSettings = loudnessSettings.copy(mode = LoudnessMode.fromKey(modeKey)).sanitized()
+        engine.setLoudness(loudnessSettings)
+        saveOutputLocked()
+        tick()
+    }
+
+    /** Replaces all loudness settings at once (advanced panel). Values are sanitized. */
+    fun setLoudnessSettings(settings: LoudnessSettings) = post {
+        loudnessSettings = settings.sanitized()
+        engine.setLoudness(loudnessSettings)
+        saveOutputLocked()
+        tick()
+    }
+
+    fun setLoudnessTarget(lufs: Float) = setLoudnessSettings(loudnessSettings.copy(targetLufs = lufs))
+
+    fun setLoudnessIntensity(value: Float) = setLoudnessSettings(loudnessSettings.copy(intensity = value))
+
+    fun setLoudnessTransition(ms: Int) = setLoudnessSettings(loudnessSettings.copy(transitionMs = ms))
+
+    fun setLoudnessPeakProtection(enabled: Boolean) = setLoudnessSettings(loudnessSettings.copy(peakProtection = enabled))
+
+    fun setLoudnessMaxBoost(db: Float) = setLoudnessSettings(loudnessSettings.copy(maxBoostDb = db))
+
+    fun setLoudnessMaxCut(db: Float) = setLoudnessSettings(loudnessSettings.copy(maxCutDb = db))
+
+    /** True while the visualiser screen is visible: skips FFT/waveform work otherwise. */
+    fun setVisualizerActive(active: Boolean) {
+        engine.visualizerActive = active
+    }
+
     // ------------------------------------------------------------------ reset settings
     fun resetSettings() {
         post {
@@ -1949,6 +2131,10 @@ class EngineHub private constructor(private val appContext: Context) {
             uiTheme = "dark"
             rhythmSync = true
             btDetect = true
+            volumePercent = 100
+            volumeMuted = false
+            loudnessSettings = LoudnessSettings()
+            applyOutputToEngineLocked()
             applyHeadTrackingLocked()
             saveSettings()
             lastStaticSig = ""
