@@ -185,18 +185,28 @@
   }
   function renderMusicBar(s) {
     if (!musicEls) return;
-    var active = !!(s.musicActive || (s.musicQueueSize || 0) > 0);
-    musicEls.bar.style.display = active ? '' : 'none';
-    if (!active) return;
+    // Always shown on home. With an empty library this bar is the only entry point to import
+    // music, so hiding it (previous behaviour) left a fresh install with no way to reach the library.
+    musicEls.bar.style.display = '';
+    var hasTrack = !!s.musicActive;
     musicEls.title.textContent = s.musicTitle || (s.libraryCount ? 'Choisir un morceau' : 'Importer de la musique');
-    var sub = s.musicArtist || '';
-    if ((s.musicQueueSize || 0) > 0) sub = (sub ? sub + ' · ' : '') + ((s.musicIndex || 0) + 1) + '/' + s.musicQueueSize;
-    if (s.musicRepeat === 'one') sub += ' · R1'; else if (s.musicRepeat === 'all') sub += ' · R∞';
-    if (s.musicShuffle) sub += ' · ALÉA';
-    if (s.abLoudnessMatch) sub += ' · A/B ⚖';
-    musicEls.sub.textContent = sub || s.musicError || (s.musicImporting ? 'Import en cours…' : 'Prêt');
+    var sub = '';
+    if (hasTrack) {
+      sub = s.musicArtist || '';
+      if ((s.musicQueueSize || 0) > 0) sub = (sub ? sub + ' · ' : '') + ((s.musicIndex || 0) + 1) + '/' + s.musicQueueSize;
+      if (s.musicRepeat === 'one') sub += ' · R1'; else if (s.musicRepeat === 'all') sub += ' · R∞';
+      if (s.musicShuffle) sub += ' · ALÉA';
+      if (s.abLoudnessMatch) sub += ' · A/B ⚖';
+    } else {
+      var count = s.libraryCount || 0;
+      sub = count > 0 ? (count + (count > 1 ? ' morceaux' : ' morceau') + ' · appuyer pour choisir') : 'Appuyer pour importer';
+    }
+    if (s.musicError) sub = '⚠ ' + s.musicError;
+    musicEls.sub.textContent = sub || (s.musicImporting ? 'Import en cours…' : 'Prêt');
     musicEls.playIcon.textContent = s.musicPlaying ? 'pause' : 'play_arrow';
     musicEls.playBtn.className = 'w-8 h-8 rounded-md ' + (s.musicPlaying ? 'accent-pill-active' : 'sober-panel') + ' border flex items-center justify-center';
+    musicEls.time.style.display = hasTrack ? '' : 'none';
+    musicEls.progress.style.display = hasTrack ? '' : 'none';
     musicEls.time.textContent = fmtTime(s.musicPositionMs) + ' / ' + fmtTime(s.musicDurationMs);
     var dur = +s.musicDurationMs || 0, pos = +s.musicPositionMs || 0;
     musicEls.fill.style.width = (dur > 0 ? clamp(pos / dur, 0, 1) * 100 : 0).toFixed(1) + '%';
@@ -481,6 +491,13 @@
     if (!S) return;
     var el, kind, i;
     function take() { ev.preventDefault(); ev.stopPropagation(); }
+    // On modes/studio/presets/visualizer the header Settings control is a plain <button> without
+    // any action in the supplied pages. Route it to the existing Settings page through the native navigation.
+    if ((el = t.closest('header button[aria-label="Settings"]'))) {
+      take();
+      try { if (NB && NB.nav) NB.nav('settings.html'); else post('nav', 'settings.html'); } catch (e) { post('nav', 'settings.html'); }
+      return;
+    }
     if ((el = t.closest('#sm-play'))) { take(); post('musicPlayPause', S && S.musicPlaying ? 'pause' : 'play'); return; }
     if ((el = t.closest('#sm-prev'))) { take(); post('musicPrev', ''); return; }
     if ((el = t.closest('#sm-next'))) { take(); post('musicNext', ''); return; }

@@ -27,6 +27,8 @@
     <!-- Home-screen widgets -->
     <string name="ow_widget_status_paused">En pause — aucun flux traité</string>
     <string name="ow_widget_status_playing">En lecture · %1$s</string>
+    <string name="ow_widget_status_playing_music">En lecture · %1$s</string>
+    <string name="ow_widget_music_fallback">Musique locale</string>
     <string name="ow_widget_bypass_status">Bypass — son original</string>
     <string name="ow_widget_mode">Mode : %1$s</string>
     <string name="ow_widget_bypass_mode">Bypass — aucun traitement</string>

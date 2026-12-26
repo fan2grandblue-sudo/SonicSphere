@@ -62,6 +62,13 @@ data class MusicSnapshot(
     val dspBuffers: Long = 0L,
 ) {
     val queueSize: Int get() = queueIds.size
+
+    /**
+     * True while the player is playing, buffering or preparing. Media3 keeps [playWhenReady] true
+     * after the queue reached its end (STATE_ENDED with isPlaying=false), so a finished queue must
+     * not be treated as active: pressing Play must restart playback instead of calling pause().
+     */
+    val isActive: Boolean get() = playing || (playWhenReady && !ended)
 }
 
 /**
@@ -484,7 +491,8 @@ class MusicController(
         }
         errorMsg = ""
         errorTracker.reset()
-        if (c.playbackState == Player.STATE_ENDED) c.seekTo(c.currentMediaItemIndex.coerceAtLeast(0), 0L)
+        // After the queue ended, Play restarts the whole queue from its first item.
+        if (c.playbackState == Player.STATE_ENDED) c.seekTo(0, 0L)
         if (c.playbackState == Player.STATE_IDLE || c.playerError != null) c.prepare()
         c.play()
         refresh(); onChanged()
@@ -498,8 +506,9 @@ class MusicController(
 
     fun togglePlayPause() = onMain {
         val c = ctrl
-        if (c?.playWhenReady == true) {
-            c.pause()
+        val active = c != null && (c.isPlaying || (c.playWhenReady && c.playbackState != Player.STATE_ENDED))
+        if (active) {
+            c?.pause()
             saveSessionNow()
             refresh(); onChanged()
         } else {

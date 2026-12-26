@@ -87,6 +87,10 @@ internal object WidgetRenderer {
         val statusText: String = when {
             !playing -> context.getString(R.string.ow_widget_status_paused)
             bypass -> context.getString(R.string.ow_widget_bypass_status)
+            state.musicPlaying -> context.getString(
+                R.string.ow_widget_status_playing_music,
+                state.musicTitle.ifBlank { context.getString(R.string.ow_widget_music_fallback) },
+            )
             else -> context.getString(R.string.ow_widget_status_playing, state.sourceKind.label)
         }
         val statusColor: Int = when {
