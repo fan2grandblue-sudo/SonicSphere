@@ -1,6 +1,7 @@
 name: ops-fix3-docs
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - ops/ops-fix3-docs.yml
