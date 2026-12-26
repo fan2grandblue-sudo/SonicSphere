@@ -3,4 +3,5 @@
     <string name="app_name">Sonic Sphere</string>
     <string name="widget_description">Contrôles rapides Sonic Sphere</string>
     <string name="notification_channel_engine">Moteur audio</string>
+    <string name="notification_channel_music">Lecture musique</string>
 </resources>

@@ -52,6 +52,8 @@ class EngineTelemetry {
     @Volatile var timeSec: Float = 0f
     @Volatile var bypassBlend: Float = 0f
     @Volatile var clippingInput: Boolean = false
+    /** Gain currently applied by the optional loudness-matched A/B mode (1.0 when off). */
+    @Volatile var loudnessMatchGain: Float = 1f
 }
 
 // ---------------------------------------------------------------------------
@@ -114,6 +116,7 @@ internal class CompiledPlan(
     val adaptive: AdaptPlan?,
     val adaptiveBass: AdaptBassPlan?,
     val activeTypes: List<EffectType>,
+    val loudnessMatch: Boolean,
 ) {
     companion object {
         fun silent(): CompiledPlan = CompiledPlan(
@@ -121,7 +124,7 @@ internal class CompiledPlan(
             eqActive = false, eqGains = FloatArray(10), bassActive = false, bassBoostDb = 0f, bassHarmonics = 0f,
             toneActive = false, toneGains = FloatArray(8), spatial = emptyList(), immersive = null, ambisonics = null,
             reverb = null, haas = null, widener = null, crossfeed = null, compressor = null, night = null,
-            loudness = null, adaptive = null, adaptiveBass = null, activeTypes = emptyList(),
+            loudness = null, adaptive = null, adaptiveBass = null, activeTypes = emptyList(), loudnessMatch = false,
         )
     }
 }
@@ -234,6 +237,13 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private var masterGainCoeff = 0.002f
     private var bypassBlend = 0f
     private var bypassCoeff = 0.02f
+    // Loudness-matched A/B state (only used when the plan enables it).
+    private var matchRmsDry = 0f
+    private var matchRmsWet = 0f
+    private var matchGainDry = 1f
+    private var matchGainWet = 1f
+    // Reused scratch for spatial poses (out[0]=azimuth, out[1]=elevation, out[2]=distance).
+    private val poseScratch = FloatArray(3)
     private var timeSec = 0f
     private var blockCounter = 0L
     private var avgBlockNanos = 0f
@@ -278,6 +288,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         Arrays.fill(waveRing, 0f); Arrays.fill(waveA, 0f); Arrays.fill(waveB, 0f)
         wavePos = 0; waveDecim = 0
         bypassBlend = if (plan.bypass) 1f else 0f
+        matchRmsDry = 0f; matchRmsWet = 0f; matchGainDry = 1f; matchGainWet = 1f
+        telemetry.loudnessMatchGain = 1f
         timeSec = 0f
     }
 
@@ -497,6 +509,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             compressor = compPlan, night = nightPlan, loudness = loudPlan, adaptive = adaptPlan,
             adaptiveBass = adaptBassPlan,
             activeTypes = types.toList(),
+            loudnessMatch = p.abLoudnessMatch,
         )
     }
 
@@ -557,7 +570,10 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         }
 
         // True bypass: once the short crossfade is complete, skip the whole graph.
-        if (pl.bypass && bypassBlend > 0.995f) {
+        // The optional loudness-matched A/B mode keeps rendering the graph in the background
+        // so it can measure the processed level that the listener will hear when switching to B.
+        if (pl.bypass && bypassBlend > 0.995f && !pl.loudnessMatch) {
+            telemetry.loudnessMatchGain = 1f
             for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
             publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)
             finishBlock(n, t0)
@@ -607,8 +623,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 var off = 0
                 while (off < n) {
                     val bn = min(SUB_BLOCK, n - off)
-                    val pose = poseAt(sp, timeSec + off.toFloat() / sampleRate)
-                    unit.process(spInL, spInR, unitL, unitR, off, bn, pose.azimuthRad, pose.elevation, pose.distance, sp.stereoKeep, sp.hrtf)
+                    computePose(sp, timeSec + off.toFloat() / sampleRate, poseScratch)
+                    unit.process(spInL, spInR, unitL, unitR, off, bn, poseScratch[0], poseScratch[1], poseScratch[2], sp.stereoKeep, sp.hrtf)
                     off += bn
                 }
                 val g = sp.mix * sp.gain
@@ -618,8 +634,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 }
                 if (visIdx < MAX_VIS) {
                     val v = vis[visIdx++]
-                    val pose = poseAt(sp, timeSec + n.toFloat() / sampleRate)
-                    v.type = sp.type; v.mix = sp.mix; v.azimuthRad = pose.azimuthRad; v.elevation = pose.elevation; v.distance = pose.distance
+                    computePose(sp, timeSec + n.toFloat() / sampleRate, poseScratch)
+                    v.type = sp.type; v.mix = sp.mix; v.azimuthRad = poseScratch[0]; v.elevation = poseScratch[1]; v.distance = poseScratch[2]
                 }
             }
 
@@ -777,20 +793,62 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         val limGr = limiter.meterMaxGrDb
         limiter.resetMeter()
 
+        // 7b. Optional loudness-matched A/B: bring both the dry and the wet signal to the
+        // same short-term RMS (the quieter of the two) with slow gain smoothing, so the
+        // louder version is not preferred automatically. Off by default.
+        var dryGain = 1f
+        var wetGain = 1f
+        if (pl.loudnessMatch) {
+            var dryPow = 0.0
+            var wetPow = 0.0
+            for (i in 0 until n) {
+                val dl = dryL[i]; val dr = dryR[i]
+                val wl = workL[i]; val wr = workR[i]
+                dryPow += dl * dl + dr * dr
+                wetPow += wl * wl + wr * wr
+            }
+            val pd = (dryPow / (2.0 * n)).toFloat()
+            val pw = (wetPow / (2.0 * n)).toFloat()
+            val kRms = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.4f))
+            val kGain = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.08f))
+            matchRmsDry += (pd - matchRmsDry) * kRms
+            matchRmsWet += (pw - matchRmsWet) * kRms
+            val target = min(matchRmsDry, matchRmsWet)
+            // Amplitude gains: sqrt of the power ratio so the matched RMS really equals the quieter signal.
+            val gd = if (matchRmsDry > 1e-9f) sqrt(target / matchRmsDry) else 1f
+            val gw = if (matchRmsWet > 1e-9f) sqrt(target / matchRmsWet) else 1f
+            matchGainDry += (gd.coerceIn(0.25f, 1f) - matchGainDry) * kGain
+            matchGainWet += (gw.coerceIn(0.25f, 1f) - matchGainWet) * kGain
+            dryGain = matchGainDry
+            wetGain = matchGainWet
+        } else if (matchGainDry != 1f || matchGainWet != 1f) {
+            matchGainDry = 1f; matchGainWet = 1f; matchRmsDry = 0f; matchRmsWet = 0f
+        }
+
         // 8. Bypass crossfade + final output ----------------------------------
         val bypassTarget = if (pl.bypass) 1f else 0f
         if (bypassBlend != bypassTarget) {
             for (i in 0 until n) {
                 bypassBlend += (bypassTarget - bypassBlend) * bypassCoeff
                 val b = DspMath.clamp(bypassBlend, 0f, 1f)
-                var l = workL[i] * (1f - b) + dryL[i] * b
-                var r = workR[i] * (1f - b) + dryR[i] * b
+                var l = workL[i] * (1f - b) * wetGain + dryL[i] * b * dryGain
+                var r = workR[i] * (1f - b) * wetGain + dryR[i] * b * dryGain
                 if (!DspMath.isFinite(l)) l = 0f
                 if (!DspMath.isFinite(r)) r = 0f
                 outL[i] = DspMath.clamp(l, -1.5f, 1.5f)
                 outR[i] = DspMath.clamp(r, -1.5f, 1.5f)
             }
             if (abs(bypassTarget - bypassBlend) < 1e-4f) bypassBlend = bypassTarget
+        } else if (wetGain != 1f || dryGain != 1f) {
+            val g = if (pl.bypass) dryGain else wetGain
+            for (i in 0 until n) {
+                var l = workL[i] * g; var r = workR[i] * g
+                if (pl.bypass) { l = dryL[i] * g; r = dryR[i] * g }
+                if (!DspMath.isFinite(l)) l = 0f
+                if (!DspMath.isFinite(r)) r = 0f
+                outL[i] = DspMath.clamp(l, -1.5f, 1.5f)
+                outR[i] = DspMath.clamp(r, -1.5f, 1.5f)
+            }
         } else {
             for (i in 0 until n) {
                 var l = workL[i]; var r = workR[i]
@@ -799,6 +857,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 outL[i] = l; outR[i] = r
             }
         }
+        telemetry.loudnessMatchGain = if (pl.loudnessMatch) (if (pl.bypass) dryGain else wetGain) else 1f
 
         publishMetersAndSpectrum(n, outL, outR, limGr, compGr, dryBypass = false)
         finishBlock(n, t0)
@@ -813,20 +872,20 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         }
     }
 
-    private fun poseAt(sp: SpatialPlan, time: Float): SpatialPose {
-        val base = if (sp.moving) {
+    /** Allocation-free pose computation for the audio thread. Writes az/elev/dist into out[0..2]. */
+    private fun computePose(sp: SpatialPlan, time: Float, out: FloatArray) {
+        if (sp.moving) {
             val pulse = DspMath.clamp(beatPulse, 0f, 1f)
             val speed = sp.speedHz * (1f + sp.rhythm * 0.7f * pulse)
-            OrbitTrajectory.pose(time, speed, sp.radius, sp.depth, sp.elevationAmount, sp.phaseRad, sp.wobble, sp.baseDistance)
+            OrbitTrajectory.poseInto(time, speed, sp.radius, sp.depth, sp.elevationAmount, sp.phaseRad, sp.wobble, sp.baseDistance, out)
         } else {
-            SpatialPose(azimuthRad = sp.focus * (PI.toFloat() / 2f), elevation = sp.elevationAmount, distance = sp.baseDistance)
+            out[0] = sp.focus * (PI.toFloat() / 2f); out[1] = sp.elevationAmount; out[2] = sp.baseDistance
         }
         // Head tracking rotates the whole scene: the panner azimuth is limited to the sides
         // (the HRTF-lite model has no front/back discrimination) and elevation cues shift with pitch.
         val yaw = headYawRad
-        if (yaw == 0f && headPitchShift == 0f) return base
-        val az = (base.azimuthRad + yaw).coerceIn(-1.5533f, 1.5533f)
-        return base.copy(azimuthRad = az, elevation = (base.elevation + headPitchShift).coerceIn(-1f, 1f))
+        if (yaw != 0f) out[0] = (out[0] + yaw).coerceIn(-1.5533f, 1.5533f)
+        if (headPitchShift != 0f) out[1] = (out[1] + headPitchShift).coerceIn(-1f, 1f)
     }
 
     private fun publishMetersAndSpectrum(n: Int, outL: FloatArray, outR: FloatArray, limGr: Float, compGr: Float, dryBypass: Boolean) {

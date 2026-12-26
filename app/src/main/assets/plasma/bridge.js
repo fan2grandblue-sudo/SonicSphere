@@ -1,5 +1,7 @@
 /*
- * Sonic Sphere v0.4 — pont local entre les 7 pages HTML Plasma et le moteur natif.
+ * Sonic Sphere v0.5 — pont local entre les 7 pages HTML Plasma et le moteur natif.
+ * v0.5 : mini-lecteur « NOW PLAYING » injecte sur home.html (sans modifier les pages),
+ * rendu limite en frequence (30 FPS en lecture, 8 FPS au repos, 0 en arriere-plan).
  *
  * - Aucune ressource externe, aucun texte marketing code en dur a l'ecran :
  *   l'affichage est reconcilie avec l'etat reel du moteur (window.Sonic.applyState)
@@ -16,6 +18,9 @@
   var NB = window.SonicBridge;
   var S = null;
   var A = { spectrum: [], rms: 0, peak: 0, beat: 0 };
+  var fg = true;              // page visible and app in foreground (window.Sonic.setForeground)
+  var lastStateJson = '';     // applyState ignores identical state pushes
+  var lowQuality = false;     // adaptive canvas quality (set when a draw costs more than 8 ms)
 
   function post(kind, arg) {
     try { if (NB) NB.post(String(kind), arg == null ? '' : String(arg)); }
@@ -71,7 +76,8 @@
   function palette() { return PALETTES[(S && S.accent) || 'azure'] || PALETTES.azure; }
   function signed(v) { v = Math.round(+v || 0); return (v > 0 ? '+' : '') + v; }
   function fmtDb(v) { v = +v || 0; return (v >= 0 ? '+' : '') + v.toFixed(1) + ' dB'; }
-  function tempoKnown(s) { return !!(s && s.playing && !s.bypass && s.tempoConfidence >= 0.35 && s.tempoBpm >= 40); }
+  // BPM is shown only when SMART's tempo confidence is sufficient (>= 0.60).
+  function tempoKnown(s) { return !!(s && s.playing && !s.bypass && s.tempoConfidence >= 0.6 && s.tempoBpm >= 40); }
   function statusOf(s) {
     if (!s.playing) return 'STANDBY';
     if (s.bypass) return 'BYPASS';
@@ -138,7 +144,64 @@
     }
     if (home.lowEnd) home.lowEnd.textContent = fmtDb(s.quickBass);
     if (home.harm) home.harm.textContent = (s.layersCount || 0) + ' WAVE' + ((s.layersCount || 0) === 1 ? '' : 'S');
+    renderMusicBar(s);
   }
+
+  // ------------------------------------------------------------------ mini player injected on home.html
+  // Injected by the bridge (no HTML page is modified, no new page is created).
+  var musicEls = null;
+  function fmtTime(ms) {
+    var t = Math.max(0, Math.floor((+ms || 0) / 1000));
+    var m = Math.floor(t / 60), sec = t % 60;
+    return m + ':' + (sec < 10 ? '0' : '') + sec;
+  }
+  function buildMusicBar() {
+    var header = document.querySelector('header');
+    if (!header || !header.parentNode || $('sonic-music-bar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'sonic-music-bar';
+    bar.className = 'relative z-20 mx-page-margin mt-gutter-xs sober-panel rounded-lg border px-gutter-md py-2 flex flex-col gap-1';
+    bar.style.display = 'none';
+    bar.innerHTML =
+      '<div class="flex items-center gap-gutter-sm">' +
+        '<div class="flex items-center gap-1 shrink-0">' +
+          '<button id="sm-prev" type="button" aria-label="Morceau precedent" class="w-7 h-7 rounded-md sober-panel border flex items-center justify-center text-dark-on-surface-variant"><span class="material-symbols-outlined text-[18px]">skip_previous</span></button>' +
+          '<button id="sm-play" type="button" aria-label="Lecture / pause" class="w-8 h-8 rounded-md sober-panel border flex items-center justify-center"><span id="sm-play-icon" class="material-symbols-outlined text-[20px]">play_arrow</span></button>' +
+          '<button id="sm-next" type="button" aria-label="Morceau suivant" class="w-7 h-7 rounded-md sober-panel border flex items-center justify-center text-dark-on-surface-variant"><span class="material-symbols-outlined text-[18px]">skip_next</span></button>' +
+        '</div>' +
+        '<div id="sm-title-wrap" class="min-w-0 flex-1 cursor-pointer" title="Ouvrir la bibliotheque musique">' +
+          '<div id="sm-title" class="font-body text-body-sm font-medium text-dark-on-surface truncate">-</div>' +
+          '<div id="sm-sub" class="font-mono text-label-sm text-dark-on-surface-variant truncate">-</div>' +
+        '</div>' +
+        '<div id="sm-time" class="font-mono text-label-sm text-dark-on-surface-variant tabular-nums shrink-0">0:00</div>' +
+        '<button id="sm-lib" type="button" aria-label="Bibliotheque musique" class="w-7 h-7 rounded-md sober-panel border flex items-center justify-center text-dark-on-surface-variant shrink-0"><span class="material-symbols-outlined text-[18px]">library_music</span></button>' +
+      '</div>' +
+      '<div id="sm-progress" class="h-1.5 rounded-full bg-dark-surface overflow-hidden cursor-pointer" title="Position de lecture"><div id="sm-fill" class="h-full w-0 rounded-full accent-fill"></div></div>';
+    header.parentNode.insertBefore(bar, header.nextSibling);
+    musicEls = {
+      bar: bar, playIcon: $('sm-play-icon'), title: $('sm-title'), sub: $('sm-sub'), time: $('sm-time'),
+      fill: $('sm-fill'), progress: $('sm-progress'), playBtn: $('sm-play')
+    };
+  }
+  function renderMusicBar(s) {
+    if (!musicEls) return;
+    var active = !!(s.musicActive || (s.musicQueueSize || 0) > 0);
+    musicEls.bar.style.display = active ? '' : 'none';
+    if (!active) return;
+    musicEls.title.textContent = s.musicTitle || (s.libraryCount ? 'Choisir un morceau' : 'Importer de la musique');
+    var sub = s.musicArtist || '';
+    if ((s.musicQueueSize || 0) > 0) sub = (sub ? sub + ' · ' : '') + ((s.musicIndex || 0) + 1) + '/' + s.musicQueueSize;
+    if (s.musicRepeat === 'one') sub += ' · R1'; else if (s.musicRepeat === 'all') sub += ' · R∞';
+    if (s.musicShuffle) sub += ' · ALÉA';
+    if (s.abLoudnessMatch) sub += ' · A/B ⚖';
+    musicEls.sub.textContent = sub || s.musicError || (s.musicImporting ? 'Import en cours…' : 'Prêt');
+    musicEls.playIcon.textContent = s.musicPlaying ? 'pause' : 'play_arrow';
+    musicEls.playBtn.className = 'w-8 h-8 rounded-md ' + (s.musicPlaying ? 'accent-pill-active' : 'sober-panel') + ' border flex items-center justify-center';
+    musicEls.time.textContent = fmtTime(s.musicPositionMs) + ' / ' + fmtTime(s.musicDurationMs);
+    var dur = +s.musicDurationMs || 0, pos = +s.musicPositionMs || 0;
+    musicEls.fill.style.width = (dur > 0 ? clamp(pos / dur, 0, 1) * 100 : 0).toFixed(1) + '%';
+  }
+  if (page === 'home') buildMusicBar();
 
   function renderModes(s) {
     var badge = $('modes-active-badge');
@@ -280,8 +343,12 @@
     if (modeEl) modeEl.textContent = s.modeName || '';
     var presetEl = $('w-preset');
     if (presetEl) {
-      var t = tempoKnown(s) ? (' · ' + Math.round(s.tempoBpm) + ' BPM') : '';
-      presetEl.textContent = (s.presetLabel || s.modeName || '') + t;
+      if (s.musicActive && s.musicTitle) {
+        presetEl.textContent = s.musicTitle + (s.musicPlaying ? ' ▶' : '');
+      } else {
+        var t = tempoKnown(s) ? (' · ' + Math.round(s.tempoBpm) + ' BPM') : '';
+        presetEl.textContent = (s.presetLabel || s.modeName || '') + t;
+      }
     }
     var smart = $('w-smart');
     if (smart) {
@@ -371,15 +438,30 @@
   window.Sonic = {
     applyState: function (json) {
       try {
+        var raw = typeof json === 'string' ? json : JSON.stringify(json);
+        if (raw === lastStateJson) return; // unchanged state: no DOM work
+        lastStateJson = raw;
         S = typeof json === 'string' ? JSON.parse(json) : json;
         if (S) { applyAccent(S.accent); render(); }
       } catch (e) { console.warn('applyState', e); }
     },
     applyAudio: function (json) {
+      if (!fg) return; // no audio polling work while hidden
       try {
         var o = typeof json === 'string' ? JSON.parse(json) : json;
         if (o) A = o;
       } catch (e) { /* ignore malformed frame */ }
+    },
+    // Native lifecycle: stops the animation loop and the audio-frame work in background / when a sheet covers the page.
+    setForeground: function (on) {
+      fg = !!on;
+      if (fg) {
+        lastNow = 0; lastFrameAt = 0;
+        if (!rafId) rafId = window.requestAnimationFrame(frame);
+      } else if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     }
   };
 
@@ -399,6 +481,20 @@
     if (!S) return;
     var el, kind, i;
     function take() { ev.preventDefault(); ev.stopPropagation(); }
+    if ((el = t.closest('#sm-play'))) { take(); post('musicPlayPause', S && S.musicPlaying ? 'pause' : 'play'); return; }
+    if ((el = t.closest('#sm-prev'))) { take(); post('musicPrev', ''); return; }
+    if ((el = t.closest('#sm-next'))) { take(); post('musicNext', ''); return; }
+    if ((el = t.closest('#sm-lib')) || (el = t.closest('#sm-title-wrap'))) {
+      take();
+      try { if (NB && NB.music) NB.music(); } catch (e) { console.warn('music', e); }
+      return;
+    }
+    if ((el = t.closest('#sm-progress'))) {
+      take();
+      var rect = el.getBoundingClientRect();
+      post('musicSeek', String(rect.width > 0 ? clamp((ev.clientX - rect.left) / rect.width, 0, 1) : 0));
+      return;
+    }
     if ((el = t.closest('#power-btn')) || (el = t.closest('#w-power'))) { take(); post('power', S.bypass ? 'on' : 'off'); return; }
     if ((el = t.closest('#smart-btn')) || (el = t.closest('#w-smart'))) { take(); post('smart', S.smart ? 'off' : 'on'); return; }
     if ((el = t.closest('#preset-btn'))) { take(); post('presetCycle', ''); return; }
@@ -530,7 +626,7 @@
       var ampScale = on ? (0.35 + 0.85 * energy + 0.9 * bandVal + 0.9 * beat) : 0.1;
       ctx.save();
       ctx.beginPath();
-      var steps = 120;
+      var steps = lowQuality ? 72 : 120;
       for (var i = 0; i <= steps; i++) {
         var ang = (i / steps) * Math.PI * 2;
         var wave = on
@@ -544,13 +640,21 @@
       if (on) {
         ctx.fillStyle = idx % 2 === 0 ? pal.g : pal.soft;
         ctx.fill();
-        ctx.shadowColor = colors[idx];
-        ctx.shadowBlur = 12 + 10 * energy;
+        // Soft halo drawn with a wider translucent stroke: shadowBlur is very slow in the Android WebView.
+        var savedAlpha = 0.88 - idx * 0.08;
+        ctx.strokeStyle = colors[idx];
+        ctx.globalAlpha = savedAlpha * (0.16 + 0.10 * energy);
+        ctx.lineWidth = L.lw + 5;
+        ctx.stroke();
+        ctx.globalAlpha = savedAlpha;
+        ctx.lineWidth = L.lw;
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#3E384F';
+        ctx.globalAlpha = 0.3;
+        ctx.lineWidth = L.lw;
+        ctx.stroke();
       }
-      ctx.strokeStyle = on ? colors[idx] : '#3E384F';
-      ctx.globalAlpha = on ? 0.88 - idx * 0.08 : 0.3;
-      ctx.lineWidth = L.lw;
-      ctx.stroke();
       ctx.restore();
     });
     if (on) {
@@ -682,30 +786,54 @@
     }
   }
 
+  var rafId = 0, lastFrameAt = 0, drawCostMs = 0, drawSamples = 0, lowFrames = 0;
+
+  // Animation loop: capped at ~30 FPS while audio plays and ~8 FPS at rest. Stops completely
+  // when the app is in background or when a native sheet covers the page (setForeground(false)).
   function frame(nowMs) {
+    rafId = 0;
+    if (!fg) return;
+    var playing = !!(S && S.playing);
+    var interval = playing ? 33 : 125;
+    if (nowMs - lastFrameAt < interval) {
+      rafId = window.requestAnimationFrame(frame);
+      return;
+    }
+    lastFrameAt = nowMs;
     if (!lastNow) lastNow = nowMs;
     var dt = Math.min(0.1, Math.max(0, (nowMs - lastNow) / 1000));
     lastNow = nowMs;
     T += dt;
     if (S && vis && vis.ctx) {
       var env = audioEnv();
+      var t0 = (window.performance && window.performance.now) ? window.performance.now() : nowMs;
       try {
         if (page === 'home') drawHome(vis.ctx, vis.canvas, env);
         else if (page === 'modes') drawMini(vis.ctx, vis.canvas, env);
         else if (page === 'widget') drawWidget(vis.ctx, vis.canvas, env);
         else if (page === 'visualizer') drawVisualizer(vis.ctx, vis.canvas, env);
       } catch (e) { /* keep the loop alive */ }
+      var t1 = (window.performance && window.performance.now) ? window.performance.now() : nowMs;
+      drawCostMs = drawCostMs * 0.9 + (t1 - t0) * 0.1;
+      drawSamples++;
+      if (drawSamples > 10) {
+        if (!lowQuality && drawCostMs > 8) { lowQuality = true; lowFrames = 0; }
+        else if (lowQuality) {
+          if (drawCostMs < 3.5) lowFrames++; else lowFrames = 0;
+          if (lowFrames > 150) lowQuality = false;
+        }
+      }
     }
     fpsFrames++;
     if (nowMs - fpsLast >= 1000) {
-      fpsValue = Math.round(fpsFrames * 1000 / (nowMs - fpsLast));
+      fpsValue = Math.round(fpsFrames * 1000 / Math.max(1, nowMs - fpsLast));
       fpsFrames = 0;
       fpsLast = nowMs;
       if (page === 'visualizer' && vis && vis.fpsEl) vis.fpsEl.textContent = fpsValue + ' FPS';
     }
-    window.requestAnimationFrame(frame);
+    rafId = window.requestAnimationFrame(frame);
   }
-  window.requestAnimationFrame(frame);
+  if (fg) rafId = window.requestAnimationFrame(frame);
 
   // "+ NEW PRESET" is a plain span in the original page: make it a real control.
   if (page === 'presets') {

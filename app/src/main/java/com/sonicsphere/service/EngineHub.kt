@@ -43,6 +43,8 @@ import com.sonicsphere.core.modes.Modes
 import com.sonicsphere.core.studio.BassMode
 import com.sonicsphere.core.studio.ClarityMode
 import com.sonicsphere.core.studio.StudioState
+import com.sonicsphere.core.music.Track
+import com.sonicsphere.music.MusicController
 import com.sonicsphere.core.profiles.ImportResult
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.core.profiles.ProfileCodec
@@ -162,6 +164,38 @@ data class HubState(
     val btDetect: Boolean = true,
     val studioWidener: Boolean = false,
     val studioWarmth: Boolean = false,
+    // v0.5 local music player (real files decoded by Media3 and processed by the same EngineCore)
+    val musicAvailable: Boolean = false,
+    val musicActive: Boolean = false,
+    val musicPlaying: Boolean = false,
+    val musicBuffering: Boolean = false,
+    val musicPreparing: Boolean = false,
+    val musicTrackId: String? = null,
+    val musicTitle: String = "",
+    val musicArtist: String = "",
+    val musicAlbum: String = "",
+    val musicArtworkPath: String? = null,
+    val musicPositionMs: Long = 0L,
+    val musicDurationMs: Long = 0L,
+    val musicIndex: Int = 0,
+    val musicQueueSize: Int = 0,
+    val musicQueueIds: List<String> = emptyList(),
+    val musicQueueRevision: Long = 0L,
+    val musicRepeat: String = "off",
+    val musicShuffle: Boolean = false,
+    val musicError: String = "",
+    val musicImporting: Boolean = false,
+    val musicImportMessage: String = "",
+    val musicFormat: String = "—",
+    val musicInputRate: Int = 0,
+    val musicInputChannels: Int = 0,
+    val musicBypassRate: Boolean = true,
+    val libraryCount: Int = 0,
+    val library: List<Track> = emptyList(),
+    val libraryRevision: Long = 0L,
+    val musicSort: String = "title",
+    val abLoudnessMatch: Boolean = false,
+    val musicPreferred: Boolean = false,
 )
 
 /** Diagnostics snapshot for the Diagnostic screen. */
@@ -247,6 +281,8 @@ class EngineHub private constructor(private val appContext: Context) {
     val telemetry: EngineTelemetry get() = engine.telemetry
     val smart = SmartEngine(SAMPLE_RATE)
     val mix = MixEngine(Random())
+    /** v0.5 local music player: library + Media3 MediaController bound to MusicService. */
+    val music: MusicController = MusicController(appContext) { onMusicChanged() }
 
     val control: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "sonic-control").apply { isDaemon = true }
@@ -534,12 +570,13 @@ class EngineHub private constructor(private val appContext: Context) {
             limiterCeiling = ceiling.coerceIn(0.5f, 0.98f),
             limiterReleaseMs = release.coerceIn(30f, 400f),
             sourceLabel = label,
+            abLoudnessMatch = music.snapshot.loudnessMatch,
         )
     }
 
     private fun layersSignature(mode: ModeId, layers: List<LayerConfig>, b: Boolean): String {
         val sb = StringBuilder(64 + layers.size * 48)
-        sb.append(mode).append('|').append(b).append('|').append(masterIntensity).append('|').append(masterGainDb).append('|').append(effectiveRoute())
+        sb.append(mode).append('|').append(b).append('|').append(masterIntensity).append('|').append(masterGainDb).append('|').append(effectiveRoute()).append("|lm=").append(music.snapshot.loudnessMatch)
         for (l in layers) {
             sb.append('|').append(l.id).append(',').append(l.type).append(',').append(l.enabled).append(',').append(l.mix).append(',').append(l.gainDb)
             if (l.params.isNotEmpty()) {
@@ -563,10 +600,12 @@ class EngineHub private constructor(private val appContext: Context) {
         val route = effectiveRoute()
         var displayName = Modes.spec(activeMode).name
         var stateBypass = bypass
+        val musicSnap = music.snapshot
+        val anyPlaying = playing || musicSnap.playing
 
         // Auto EQ: finish the measurement window started by runAutoEq().
         if (autoEqPending) {
-            if (!playing) {
+            if (!anyPlaying) {
                 autoEqPending = false
                 autoEqReport = "Auto EQ annulé : la lecture est arrêtée."
                 message = autoEqReport
@@ -593,7 +632,7 @@ class EngineHub private constructor(private val appContext: Context) {
                 val base = if (decision.profile == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(profileSpec, route)
                 val layers = if (decision.freezeMotion) freezeMotion(base) else base
                 val params = compileParams(layers, false, "SMART · ${profileSpec.name}")
-                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|${layersSignature(decision.profile, layers, false)}"
+                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile, layers, false)}"
                 if (sig != lastSmartSig) {
                     lastSmartSig = sig
                     // Decision intensity scales the layers through masterIntensity-independent mixing.
@@ -628,9 +667,9 @@ class EngineHub private constructor(private val appContext: Context) {
 
         // Real onset pulse (all modes) and tempo, from the always-on streaming analyzer.
         val analyzed = smart.analyzer.current()
-        if (playing && analyzed.transient && analyzed.tempoConfidence > 0.35f) beatPulse = 1f
+        if (anyPlaying && analyzed.transient && analyzed.tempoConfidence > 0.35f) beatPulse = 1f
         beatPulse = (beatPulse * 0.82f).coerceIn(0f, 1f)
-        if (!playing) beatPulse = 0f
+        if (!anyPlaying) beatPulse = 0f
         engine.beatPulse = beatPulse
 
         // Publish UI state (20 Hz, or 5 Hz in energy saving mode).
@@ -652,7 +691,7 @@ class EngineHub private constructor(private val appContext: Context) {
     private var lastWidgetKey: String = ""
 
     private fun maybeRefreshWidgets(displayName: String, stateBypass: Boolean) {
-        val key = "$displayName|$stateBypass|$playing|$automation|${sourceKind.name}|${captureStatus.name}|$activeMode|${(masterIntensity * 10).toInt()}"
+        val key = "$displayName|$stateBypass|$playing|$automation|${sourceKind.name}|${captureStatus.name}|$activeMode|${(masterIntensity * 10).toInt()}|music:${music.snapshot.title}|${music.snapshot.playing}"
         if (key != lastWidgetKey) {
             lastWidgetKey = key
             SonicWidgetRefresh.request(appContext)
@@ -676,9 +715,13 @@ class EngineHub private constructor(private val appContext: Context) {
             lowLatencyRequested = preferLowLatency,
             lowLatencyGranted = trackLowLatencyGranted,
         )
+        val ms = music.snapshot
+        val anyPlaying = playing || ms.playing
+        val analyzedNow = smart.analyzer.current()
+        val tempoOk = anyPlaying && analyzedNow.tempoConfidence >= 0.6f && analyzedNow.tempoBpm >= 40f
         _state.value = HubState(
             serviceRunning = serviceRunning,
-            playing = playing,
+            playing = anyPlaying,
             sourceKind = sourceKind,
             bypass = stateBypass,
             activeMode = activeMode,
@@ -731,8 +774,8 @@ class EngineHub private constructor(private val appContext: Context) {
             studio = studio,
             message = message,
             beat = beatPulse,
-            tempoBpm = if (playing) smart.analyzer.current().tempoBpm else 0f,
-            tempoConfidence = if (playing) smart.analyzer.current().tempoConfidence else 0f,
+            tempoBpm = if (tempoOk) analyzedNow.tempoBpm else 0f,
+            tempoConfidence = if (tempoOk) analyzedNow.tempoConfidence else 0f,
             quickBassDb = quickBassDb,
             quickClarity = quickClarity,
             quickSpace = quickSpace,
@@ -742,6 +785,37 @@ class EngineHub private constructor(private val appContext: Context) {
             btDetect = btDetect,
             studioWidener = studioWidener,
             studioWarmth = studioWarmth,
+            musicAvailable = ms.connected,
+            musicActive = ms.trackId != null,
+            musicPlaying = ms.playing,
+            musicBuffering = ms.buffering,
+            musicPreparing = ms.playWhenReady && !ms.playing,
+            musicTrackId = ms.trackId,
+            musicTitle = ms.title,
+            musicArtist = ms.artist,
+            musicAlbum = ms.album,
+            musicArtworkPath = ms.artworkPath,
+            musicPositionMs = ms.positionMs,
+            musicDurationMs = ms.durationMs,
+            musicIndex = ms.index,
+            musicQueueSize = ms.queueSize,
+            musicQueueIds = ms.queueIds,
+            musicQueueRevision = ms.queueRevision,
+            musicRepeat = ms.repeat.key,
+            musicShuffle = ms.shuffle,
+            musicError = ms.error,
+            musicImporting = ms.importBusy,
+            musicImportMessage = ms.importMessage,
+            musicFormat = ms.formatLabel,
+            musicInputRate = ms.inputRate,
+            musicInputChannels = ms.inputChannels,
+            musicBypassRate = ms.inputRate == 0 || ms.inputRate == SAMPLE_RATE,
+            libraryCount = music.library.size,
+            library = music.library.tracks,
+            libraryRevision = ms.libraryRevision,
+            musicSort = ms.sort.key,
+            abLoudnessMatch = ms.loudnessMatch,
+            musicPreferred = ms.musicPreferred,
         )
     }
 
@@ -761,14 +835,132 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
-    fun play() = post { startPlayback() }
+    // ------------------------------------------------------------------ v0.5 music player routing
 
-    fun pausePlayback() = post { stopPlayback() }
+    /** Called from the main thread by MusicController when library/player state changed. */
+    private fun onMusicChanged() {
+        post { lastStaticSig = ""; lastSmartSig = ""; tick() }
+    }
 
-    fun togglePlay() = post { if (playing) stopPlayback() else startPlayback() }
+    /** Routes the main Play control: local music when a track is loaded or preferred, demo source otherwise. */
+    fun play() = post { requestPlay() }
+
+    fun pausePlayback() = post { pauseEverything() }
+
+    fun togglePlay() = post { if (playing || music.snapshot.playWhenReady) pauseEverything() else requestPlay() }
+
+    private fun requestPlay() {
+        val ms = music.snapshot
+        if (ms.trackId != null || ms.queueSize > 0 || ms.musicPreferred) startMusicPlayback() else startPlayback()
+    }
+
+    private fun pauseEverything() {
+        val ms = music.snapshot
+        if (ms.playing || ms.playWhenReady || ms.buffering) music.pause()
+        stopPlayback()
+        tick()
+    }
+
+    /** Stops the legacy audio thread/service so only the music player touches EngineCore/AudioTrack. */
+    private fun stopLegacyForMusic() {
+        if (playing) {
+            playing = false
+            stopPlaybackThread()
+            abandonAudioFocus()
+        }
+        if (serviceRunning && capture == null) {
+            try { appContext.stopService(Intent(appContext, AudioService::class.java)) } catch (_: Throwable) {}
+        }
+    }
+
+    /** Control thread: makes the music player the active output and refreshes the DSP plan. */
+    private fun startMusicPlayback() {
+        stopLegacyForMusic()
+        music.setMusicPreferred(true)
+        lastStaticSig = ""
+        lastSmartSig = ""
+        tick()
+        music.play()
+        tick()
+    }
+
+    /** Bridge / mini-player: play or pause the local music player (leaving the legacy demo alone otherwise). */
+    fun musicPlayPause() = post {
+        val ms = music.snapshot
+        if (ms.playing || ms.playWhenReady) {
+            music.pause()
+        } else {
+            startMusicPlayback()
+        }
+        tick()
+    }
+
+    fun musicNext() = post { stopLegacyForMusic(); music.setMusicPreferred(true); music.next(); tick() }
+
+    fun musicPrev() = post { stopLegacyForMusic(); music.setMusicPreferred(true); music.previous(); tick() }
+
+    fun musicSeekFraction(fraction: Float) = post { music.seekToFraction(fraction) }
+
+    fun musicSeekMs(ms: Long) = post { music.seekToMs(ms) }
+
+    fun musicCycleRepeat() = post { music.cycleRepeat(); tick() }
+
+    fun musicCycleShuffle() = post { music.toggleShuffle(); tick() }
+
+    fun musicToggleLoudnessMatch() = post {
+        music.setLoudnessMatch(!music.snapshot.loudnessMatch)
+        lastStaticSig = ""
+        lastSmartSig = ""
+        tick()
+    }
+
+    /** Plays a library selection (ids in display order) starting at [startId]. */
+    fun musicPlayFrom(ids: List<String>, startId: String) = post {
+        stopLegacyForMusic()
+        music.setMusicPreferred(true)
+        lastStaticSig = ""
+        lastSmartSig = ""
+        tick()
+        music.playFrom(ids, startId)
+        tick()
+    }
+
+    fun musicPlayTrack(trackId: String) = post {
+        val track = music.library.track(trackId) ?: return@post
+        val ids = music.library.sorted(music.snapshot.sort).map { it.id }
+        stopLegacyForMusic()
+        music.setMusicPreferred(true)
+        lastStaticSig = ""
+        lastSmartSig = ""
+        tick()
+        music.playFrom(ids.ifEmpty { listOf(track.id) }, startId = track.id)
+        tick()
+    }
+
+    fun musicAddToQueue(trackId: String) = post { music.addToQueue(trackId); tick() }
+
+    fun musicRemoveFromQueue(index: Int) = post { music.removeFromQueue(index); tick() }
+
+    fun musicClearQueue() = post { music.clearQueue(); tick() }
+
+    fun musicRemoveFromLibrary(trackId: String) = post { music.removeFromLibrary(trackId); tick() }
+
+    fun musicSetSort(key: String) = post { music.setSort(com.sonicsphere.core.music.TrackSort.fromKey(key)); tick() }
+
+    fun musicImport(uris: List<Uri>) = post { music.importUris(uris); tick() }
+
+    /** Legacy internal demo player (tools drawer): stops the music player first. */
+    fun playLegacyDemo() = post {
+        if (music.snapshot.playing || music.snapshot.playWhenReady) music.pause()
+        music.setMusicPreferred(false)
+        startPlayback()
+    }
+
+    fun stopLegacyPlayback() = post { stopPlayback() }
 
     private fun startPlayback() {
         if (playing) return
+        if (music.snapshot.playing || music.snapshot.playWhenReady) music.pause()
         if (!ensureService()) {
             tick()
             return
@@ -1028,7 +1220,7 @@ class EngineHub private constructor(private val appContext: Context) {
      */
     fun runAutoEq() {
         post {
-            if (!playing) {
+            if (!playing && !music.snapshot.playing) {
                 message = "Démarrez la lecture pour lancer Auto EQ."
                 tick()
                 return@post
@@ -1360,7 +1552,7 @@ class EngineHub private constructor(private val appContext: Context) {
      */
     private fun syncHeadSensorLocked() {
         val effective = HeadTracking.effectiveMethod(HeadTrackingConfig(headEnabled, headMethod, headSensitivity), headSensorDetail)
-        val shouldRun = headEnabled && playing && effective == HeadTrackingMethod.PHONE_SENSOR && headTracker?.isAvailable == true
+        val shouldRun = headEnabled && (playing || music.snapshot.playing) && effective == HeadTrackingMethod.PHONE_SENSOR && headTracker?.isAvailable == true
         if (shouldRun && !headSensorRunning) {
             headProcessor.recenter()
             headTracker?.start()
@@ -1529,21 +1721,8 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     /** Builds and applies Studio layers including the two extra Plasma Studio switches. Runs on the control thread. */
-    private fun studioExtrasLayers(widener: Boolean, warmth: Boolean): List<LayerConfig> {
-        val out = ArrayList<LayerConfig>(2)
-        if (widener) out += LayerConfig(
-            id = "studio_widener", type = EffectType.STEREO_WIDENING, enabled = true, mix = 0.88f, gainDb = 0f,
-            params = mapOf("width" to 1.9f, "bassMono" to 140f, "protectMono" to 1f),
-        )
-        if (warmth) {
-            // "Tube Warmth" is mapped to a real warm tonal tilt (EQ), not to a lamp saturation stage.
-            val curve = floatArrayOf(2f, 2.5f, 2.5f, 2f, 1f, 0.5f, -0.5f, -1f, -1.5f, -2f)
-            val params = LinkedHashMap<String, Float>(curve.size)
-            for (i in curve.indices) params["band$i"] = curve[i]
-            out += LayerConfig(id = "studio_warmth", type = EffectType.CUSTOM_EQ, enabled = true, mix = 1f, gainDb = 0f, params = params)
-        }
-        return out
-    }
+    private fun studioExtrasLayers(widener: Boolean, warmth: Boolean): List<LayerConfig> =
+        com.sonicsphere.core.studio.StudioExtras.layers(widener, warmth)
 
     private fun applyStudioLayersLocked(layers: List<LayerConfig>, saveAsName: String?) {
         run {

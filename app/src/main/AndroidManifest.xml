@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
@@ -31,6 +32,17 @@
             android:name=".service.AudioService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|mediaProjection" />
+
+        <!-- v0.5 local music playback: Media3 MediaSessionService (foreground media notification,
+             lock-screen / headset controls, audio focus, becoming-noisy). Audio goes through DspAudioProcessor. -->
+        <service
+            android:name=".music.MusicService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".overlay.OverlayService"

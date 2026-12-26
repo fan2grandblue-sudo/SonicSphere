@@ -3,6 +3,34 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.5.0-alpha01] - 2026-12-26
+
+**REAL MUSIC PLAYBACK, DSP QUALITY AND PERFORMANCE.** APK **Release signé** : `SonicSphere.apk`, `27 124 937` octets, SHA-256 `79b49781a320d2c1597c3a54415045363f3ed995e80eda491a7c8288de20d03f`. **231 tests JVM réussis, 0 échec, 0 ignoré** ; lint 0 erreur (14 avertissements). Voir `docs/releases/v0.5.0-alpha01.md`, `docs/MUSIC_PLAYER.md`, `docs/DSP_MUSIC_VALIDATION_V05.md` et `docs/OPEN_SOURCE_RESEARCH_V05.md`.
+
+### Ajouté
+
+- **Lecteur de musique local** (`core/music`, `music`, `ui/MusicSheet.kt`) : import multi-fichiers SAF **sans copie** (URI + permission persistable), métadonnées réelles et pochettes, bibliothèque (tri Titre/Artiste/Album/Durée/Récents/Ajoutés, recherche), file d'attente (ajouter/retirer/vider), play/pause/précédent/suivant/seek/progression, répétition (non/fichier/morceau), aléa, suppression, persistance JSON de la bibliothèque et de la session. Panneau Compose dans la fenêtre existante + mini-lecteur injecté sur `home.html` ; aucune nouvelle page HTML/activité.
+- **Chaîne audio réelle** : Media3 ExoPlayer 1.5.1 + Media3 Session 1.5.1 (Apache-2.0, seule nouvelle dépendance) → `DspAudioProcessor` (`BaseAudioProcessor`) → `PcmDspStage` (rééchantillonnage sinc 48 taps vers 48 kHz stéréo, analyse SMART pré-DSP) → `EngineCore` → PCM 16 bits 48 kHz stéréo. Tous les effets existants restent appliqués à la musique.
+- **Lecture en arrière-plan** : `MusicService` (`MediaSessionService`, service de premier plan `mediaPlayback`, permission `WAKE_LOCK`), notification média (canal `sonic_music`, id 4102, actions précédent/lecture-pause/suivant), MediaSession, focus audio, pause au débranchement casque/Bluetooth, demande `POST_NOTIFICATIONS`.
+- **A/B fiable** : A = PCM décodé bit-exact retardé de 64 trames (alignement sur l'avance du limiteur de B), un seul flux, bascule en fondu court ; **mode séparé « A/B égalisé »** (RMS apparié, correction `sqrt` du ratio de puissances, écart ≤ 0,27 dB).
+- **SMART sur PCM réel** : analyse du PCM décodé (FFT 10 bandes, flux, onsets interpolés au sous-hop, tempo raffiné par cohérence de phase, silence/faible/écrêtage, confiance) ; BPM affiché seulement si confiance ≥ 0,60 ; réglages manuels non écrasés.
+- **Performance** : WebView 30 FPS en lecture / 8 au repos / 0 en arrière-plan, `applyState` dédupliqué, `applyAudio` ≤ 15 Hz, dessin sans `shadowBlur`, qualité adaptative ; chemin audio sans allocation.
+- **Tests** : 32 nouveaux tests (`RealMusicDspTest` 9, `MusicDspPipelineTest` 8, `MusicLibraryTest` 9, `PlaybackQueueTest` 6) + 7 pistes WAV originales de test (CC0, `tools/gen_test_music.py`) ; rapport de mesures généré par les tests.
+- **Docs** : `docs/MUSIC_PLAYER.md`, `docs/DSP_MUSIC_VALIDATION_V05.md`, `docs/OPEN_SOURCE_RESEARCH_V05.md`, `docs/releases/v0.5.0-alpha01.md`, captures `docs/screenshots/v05_*.png` ; `NOTICE` mis à jour (Media3 Apache-2.0, pistes de test CC0).
+
+### Corrigé
+
+- Loudness-match A/B : gain = racine carrée du ratio de puissances (avant : ratio de puissances, sur-atténuation).
+- SMART : tempo raffiné par interpolation parabolique du pic de flux et cohérence de phase (128,02 BPM mesuré au lieu de valeurs instables) ; orchestral sans pulsation masqué (confiance 0,27).
+- Libellé du format : « 2 canaux » (pluriel correct).
+- Lint Media3 : annotations `@OptIn(UnstableApi::class)` (0 erreur).
+
+### Limites
+
+- Pas d'appareil physique (Pixel 6a) : latence, écoute au casque, batterie réelle, boutons casque/Bluetooth, écran verrouillé et interruptions ne sont pas mesurés ; émulateur sans sortie audio.
+- Traitement de Musicolet / audio système : toujours non supporté par les API publiques Android.
+- SMART : ambiguïté d'octave possible (acoustique 179,90 au lieu de 90), rythme syllabique d'une voix vu comme tempo.
+
 ## [0.4.0-alpha01] - 2026-12-26
 
 **Interface HTML Plasma intégrée + audit moteur audio.** APK **Release signé** : `SonicSphere.apk`, `21 031 070` octets, SHA-256 `801babfdccc7735cd6662e7d56f9b848ef8c67064e525f2965f33dfb18d8c1bd`. **199 tests JVM réussis, 0 échec** ; lint 0 erreur (11 avertissements). Voir `docs/releases/v0.4.0-alpha01.md` et `docs/PLASMA_INTERFACE.md`.

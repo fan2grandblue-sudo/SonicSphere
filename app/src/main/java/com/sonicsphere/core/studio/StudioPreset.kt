@@ -19,6 +19,25 @@ enum class ClarityMode(val label: String, val detail: String) {
 }
 
 /** Named equaliser curves (10 bands, ±9 dB max in the Studio). */
+/** Extra Studio switches from the Plasma Studio page: real Stereo Widening and Tube Warmth layers. */
+object StudioExtras {
+    fun layers(widener: Boolean, warmth: Boolean): List<LayerConfig> {
+        val out = ArrayList<LayerConfig>(2)
+        if (widener) out += LayerConfig(
+            id = "studio_widener", type = EffectType.STEREO_WIDENING, enabled = true, mix = 0.88f, gainDb = 0f,
+            params = mapOf("width" to 1.9f, "bassMono" to 140f, "protectMono" to 1f),
+        )
+        if (warmth) {
+            // "Tube Warmth" is a real warm tonal tilt (EQ), not a lamp saturation stage.
+            val curve = floatArrayOf(2f, 2.5f, 2.5f, 2f, 1f, 0.5f, -0.5f, -1f, -1.5f, -2f)
+            val params = LinkedHashMap<String, Float>(curve.size)
+            for (i in curve.indices) params["band$i"] = curve[i]
+            out += LayerConfig(id = "studio_warmth", type = EffectType.CUSTOM_EQ, enabled = true, mix = 1f, gainDb = 0f, params = params)
+        }
+        return out
+    }
+}
+
 object EqPresets {
     const val FLAT_NAME = "Plat"
 

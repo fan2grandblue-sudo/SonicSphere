@@ -40,6 +40,26 @@ object OrbitTrajectory {
         wobble: Float = 0f,
         baseDistance: Float = 0.35f,
     ): SpatialPose {
+        val out = FloatArray(3)
+        poseInto(timeSec, speedHz, radius, depth, elevationAmount, phaseRad, wobble, baseDistance, out)
+        return SpatialPose(azimuthRad = out[0], elevation = out[1], distance = out[2])
+    }
+
+    /**
+     * Allocation-free variant of [pose]: writes azimuth (rad), elevation and distance
+     * into out[0], out[1], out[2]. Used by the audio thread on every sub-block.
+     */
+    fun poseInto(
+        timeSec: Float,
+        speedHz: Float,
+        radius: Float,
+        depth: Float,
+        elevationAmount: Float,
+        phaseRad: Float,
+        wobble: Float,
+        baseDistance: Float,
+        out: FloatArray,
+    ) {
         val w = DspMath.TWO_PI * speedHz * timeSec
         val wob = wobble * sin(w * 0.37f + phaseRad * 1.7f)
         val az = phaseRad + w + wob * 0.6f
@@ -48,7 +68,9 @@ object OrbitTrajectory {
         val elev = DspMath.clamp(elevationAmount * sin(w + phaseRad * 0.8f), -1f, 1f)
         // radius scales the lateral excursion: keep the source in front for small radii.
         val panAngle = sin(az) * DspMath.clamp(radius, 0f, 1f) // -1..1
-        return SpatialPose(azimuthRad = panAngle * (PI.toFloat() / 2f), elevation = elev, distance = dist)
+        out[0] = panAngle * (PI.toFloat() / 2f)
+        out[1] = elev
+        out[2] = dist
     }
 }
 

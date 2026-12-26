@@ -108,7 +108,19 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
     private var rmsHistoryCount = 0
 
     private var fluxAverage = 0.01f
+    // Sub-hop onset refinement scratch state (no allocation on the audio thread).
+    private var fluxPrev2 = 0f
+    private var fluxPrev = 0f
+    private var hopPrevSample = 0L
+    private var prevWasTransient = false
+    private var onsetSerial = 0
+    private var refinedSerial = -1
+    private var refinedPeriod = 0f
     private val onsetTimes = FloatArray(12)
+    // Preallocated scratch arrays for tempo estimation (no allocation on the audio thread).
+    private val tempoOrdered = FloatArray(12)
+    private val tempoIntervals = FloatArray(12)
+    private val tempoSorted = FloatArray(12)
     private var onsetPos = 0
     private var onsetCount = 0
     private var lastOnsetSample = -100000L
@@ -142,6 +154,8 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         java.util.Arrays.fill(prevMag, 0f); java.util.Arrays.fill(envHistory, 0f); java.util.Arrays.fill(rmsHistory, 0f)
         envHistoryPos = 0; envHistoryCount = 0; rmsHistoryPos = 0; rmsHistoryCount = 0
         fluxAverage = 0.01f
+        fluxPrev2 = 0f; fluxPrev = 0f; hopPrevSample = 0L; prevWasTransient = false
+        onsetSerial = 0; refinedSerial = -1; refinedPeriod = 0f
         onsetPos = 0; onsetCount = 0; lastOnsetSample = -100000L
         totalSamples = 0; silenceSamples = 0
         published.valid = false
@@ -180,6 +194,18 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
                 processHop()
             }
         }
+    }
+
+    /** Phase coherence (0..1) of the recorded onsets for a candidate period, in seconds. */
+    private fun coherence(period: Float, count: Int): Float {
+        var cr = 0f
+        var ci = 0f
+        for (i in 0 until count) {
+            val ph = DspMath.TWO_PI * (tempoOrdered[i] / period)
+            cr += kotlin.math.cos(ph.toDouble()).toFloat()
+            ci += kotlin.math.sin(ph.toDouble()).toFloat()
+        }
+        return sqrt(cr * cr + ci * ci) / count
     }
 
     private fun processHop() {
@@ -279,43 +305,71 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
             voiceScore = DspMath.clamp(0.45f * bandScore + 0.35f * modScore + 0.2f * sylScore * bandScore, 0f, 1f)
         }
 
-        // Onset detection and tempo estimation.
+        // Onset detection and tempo estimation. An onset is confirmed one hop later and refined
+        // with a parabolic interpolation of the spectral-flux peak (sub-hop timing): this removes
+        // most of the 42.7 ms quantisation of the 2048-sample hop from the tempo estimate.
         val transient = normFlux > fluxAverage * 1.8f + 0.015f && rmsDb > -42f
-        if (transient) {
-            val now = totalSamples
-            if (now - lastOnsetSample > (sampleRate * 0.16f).toLong()) {
-                lastOnsetSample = now
-                onsetTimes[onsetPos] = totalSamples.toFloat() / sampleRate
+        if (prevWasTransient && fluxPrev >= fluxPrev2 && fluxPrev > normFlux) {
+            val denom = fluxPrev2 - 2f * fluxPrev + normFlux
+            val delta = if (denom < -1e-9f) DspMath.clamp(0.5f * (fluxPrev2 - normFlux) / denom, -0.75f, 0.75f) else 0f
+            val onset = hopPrevSample + (delta * HOP).toLong()
+            if (onset - lastOnsetSample > (sampleRate * 0.16f).toLong()) {
+                lastOnsetSample = onset
+                onsetTimes[onsetPos] = onset.toFloat() / sampleRate
                 onsetPos = (onsetPos + 1) % onsetTimes.size
                 if (onsetCount < onsetTimes.size) onsetCount++
+                onsetSerial++
             }
         }
+        fluxPrev2 = fluxPrev
+        fluxPrev = normFlux
+        hopPrevSample = totalSamples
+        prevWasTransient = transient
         var tempoBpm = 0f
         var tempoConfidence = 0f
         if (onsetCount >= 4) {
-            val intervals = FloatArray(onsetCount - 1)
+            val count = onsetCount - 1
             // Reconstruct chronological order: oldest = onsetPos (when full) or 0.
-            val ordered = FloatArray(onsetCount)
             val start = if (onsetCount == onsetTimes.size) onsetPos else 0
-            for (i in 0 until onsetCount) ordered[i] = onsetTimes[(start + i) % onsetTimes.size]
-            for (i in 0 until onsetCount - 1) intervals[i] = ordered[i + 1] - ordered[i]
-            val sorted = intervals.copyOf().also { java.util.Arrays.sort(it) }
-            val median = sorted[sorted.size / 2]
+            for (i in 0 until onsetCount) tempoOrdered[i] = onsetTimes[(start + i) % onsetTimes.size]
+            for (i in 0 until count) tempoIntervals[i] = tempoOrdered[i + 1] - tempoOrdered[i]
+            for (i in 0 until count) tempoSorted[i] = tempoIntervals[i]
+            java.util.Arrays.sort(tempoSorted, 0, count)
+            val median = tempoSorted[count / 2]
             if (median > 0.12f) {
-                var bpm = 60f / median
+                // Refine the period by maximizing the phase coherence of the onsets around the
+                // median interval (computed once per new onset, never on every hop).
+                if (refinedSerial != onsetSerial) {
+                    refinedSerial = onsetSerial
+                    var bestP = median
+                    var bestS = -1f
+                    for (st in 0..48) {
+                        val cand = median * (0.82f + 0.36f * st / 48f)
+                        val sc = coherence(cand, onsetCount)
+                        if (sc > bestS) { bestS = sc; bestP = cand }
+                    }
+                    val step = median * 0.36f / 48f
+                    val sL = coherence(bestP - step, onsetCount)
+                    val sR = coherence(bestP + step, onsetCount)
+                    val den = sL - 2f * bestS + sR
+                    val off = if (den < -1e-9f) DspMath.clamp(0.5f * (sL - sR) / den, -0.5f, 0.5f) else 0f
+                    refinedPeriod = bestP + off * step
+                }
+                val period = if (refinedPeriod > 0.12f) refinedPeriod else median
+                var bpm = 60f / period
                 while (bpm < 60f) bpm *= 2f
                 while (bpm > 190f) bpm /= 2f
                 var mean = 0f
-                for (iv in intervals) mean += iv
-                mean /= intervals.size
+                for (i in 0 until count) mean += tempoIntervals[i]
+                mean /= count
                 var var0 = 0f
-                for (iv in intervals) { val d = iv - mean; var0 += d * d }
-                val cv = sqrt(var0 / intervals.size) / max(mean, 1e-3f)
+                for (i in 0 until count) { val d = tempoIntervals[i] - mean; var0 += d * d }
+                val cv = sqrt(var0 / count) / max(mean, 1e-3f)
                 val regularity = DspMath.clamp(1f - cv * 1.6f, 0f, 1f)
                 // Count intervals close to the median.
                 var close = 0
-                for (iv in intervals) if (abs(iv - median) <= median * 0.2f) close++
-                val consistency = close.toFloat() / intervals.size
+                for (i in 0 until count) if (abs(tempoIntervals[i] - median) <= median * 0.2f) close++
+                val consistency = close.toFloat() / count
                 tempoBpm = bpm
                 tempoConfidence = DspMath.clamp(0.5f * regularity + 0.5f * consistency, 0f, 1f) * DspMath.clamp(onsetCount / 5f, 0.3f, 1f)
             }

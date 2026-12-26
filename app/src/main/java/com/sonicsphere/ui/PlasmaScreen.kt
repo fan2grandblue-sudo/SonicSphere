@@ -1,8 +1,11 @@
 package com.sonicsphere.ui
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
@@ -13,6 +16,8 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -34,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +56,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonicsphere.core.engine.EngineCore
 import com.sonicsphere.core.modes.ModeId
@@ -167,6 +177,14 @@ object PlasmaControl {
             "bt" -> hub.setUiPref("bt", arg)
             "color" -> if (arg in setOf("azure", "nebula", "cyan", "ember")) hub.setAccent(arg)
             "savePreset" -> hub.savePresetQuick()
+            // v0.5 local music mini-player (bridge.js, home.html)
+            "musicPlayPause" -> hub.musicPlayPause()
+            "musicNext" -> hub.musicNext()
+            "musicPrev" -> hub.musicPrev()
+            "musicSeek" -> hub.musicSeekFraction(arg.toFloatOrNull() ?: 0f)
+            "musicRepeat" -> hub.musicCycleRepeat()
+            "musicShuffle" -> hub.musicCycleShuffle()
+            "musicLoudness" -> hub.musicToggleLoudnessMatch()
         }
     }
 }
@@ -225,6 +243,27 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
         custom.put(c)
     }
     o.put("customPresets", custom)
+    // v0.5 local music player (real state only; position rounded to 0.5 s so unchanged pushes stay small)
+    o.put("musicAvailable", state.musicAvailable)
+    o.put("musicActive", state.musicActive)
+    o.put("musicPlaying", state.musicPlaying)
+    o.put("musicBuffering", state.musicBuffering)
+    o.put("musicTitle", state.musicTitle)
+    o.put("musicArtist", state.musicArtist)
+    o.put("musicAlbum", state.musicAlbum)
+    o.put("musicPositionMs", (state.musicPositionMs / 500L) * 500L)
+    o.put("musicDurationMs", state.musicDurationMs)
+    o.put("musicIndex", state.musicIndex)
+    o.put("musicQueueSize", state.musicQueueSize)
+    o.put("musicRepeat", state.musicRepeat)
+    o.put("musicShuffle", state.musicShuffle)
+    o.put("musicError", state.musicError)
+    o.put("musicImporting", state.musicImporting)
+    o.put("musicImportMessage", state.musicImportMessage)
+    o.put("musicFormat", state.musicFormat)
+    o.put("abLoudnessMatch", state.abLoudnessMatch)
+    o.put("libraryCount", state.libraryCount)
+    o.put("libraryRevision", state.libraryRevision)
     return o.toString()
 }
 
@@ -234,12 +273,17 @@ class PlasmaBridge(
     private val onNav: (String) -> Unit,
     private val onReady: () -> Unit,
     private val onTools: () -> Unit,
+    private val onMusic: () -> Unit = {},
 ) {
     @JavascriptInterface
     fun ready(page: String) = onReady()
 
     @JavascriptInterface
     fun tools() = onTools()
+
+    /** Opens the native "Musique locale" sheet (mini-player library button / title tap). */
+    @JavascriptInterface
+    fun music() = onMusic()
 
     @JavascriptInterface
     fun nav(url: String) = onNav(url)
@@ -278,9 +322,40 @@ fun SonicAppRoot() {
     var webRef by remember { mutableStateOf<WebView?>(null) }
     var legacyScreen by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    var musicSheetOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val legacyOpen by rememberUpdatedState(legacyScreen != null)
     val pageNow by rememberUpdatedState(currentPage)
+    val lastPushed = remember { mutableStateOf("") }
+
+    // Local music import (Storage Access Framework, multiple documents) and notification permission (API 33+).
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) hub.musicImport(uris)
+    }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var notifAsked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.musicPlaying) {
+        if (state.musicPlaying && !notifAsked && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notifAsked = true
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Foreground tracking: the WebView animation loop and audio frames stop when the app is hidden.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var appForeground by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> appForeground = true
+                Lifecycle.Event.ON_STOP -> appForeground = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val evalJs: (String) -> Unit = { js ->
         val run = {
@@ -291,13 +366,23 @@ fun SonicAppRoot() {
         }
         if (Looper.myLooper() == Looper.getMainLooper()) run() else mainHandler.post(run)
     }
+    // Computes the state JSON once per change; identical pushes are skipped (bridge.js also de-duplicates).
     val pushState: () -> Unit = {
         val json = buildPlasmaStateJson(hub.state.value, hub.profiles.value)
+        if (json != lastPushed.value) {
+            lastPushed.value = json
+            evalJs("window.Sonic&&window.Sonic.applyState($json)")
+        }
+    }
+    val forcePushState: () -> Unit = {
+        val json = buildPlasmaStateJson(hub.state.value, hub.profiles.value)
+        lastPushed.value = json
         evalJs("window.Sonic&&window.Sonic.applyState($json)")
     }
     val goPage: (String) -> Unit = { target ->
         val run: () -> Unit = {
             currentPage = target
+            lastPushed.value = ""
             webRef?.loadUrl("file:///android_asset/plasma/$target.html")
             Unit
         }
@@ -309,6 +394,7 @@ fun SonicAppRoot() {
         if (target != null) {
             if (target != pageNow) {
                 currentPage = target
+                lastPushed.value = ""
                 webRef?.loadUrl("file:///android_asset/plasma/$target.html")
             }
         } else {
@@ -322,17 +408,28 @@ fun SonicAppRoot() {
         }
     }
 
+    // The WebView draws and receives audio frames only when visible and not covered by a native sheet.
+    val renderActive = appForeground && !sheetOpen && !musicSheetOpen && !legacyOpen
+    val renderActiveNow by rememberUpdatedState(renderActive)
+    LaunchedEffect(renderActive) {
+        evalJs("window.Sonic&&window.Sonic.setForeground(${if (renderActive) "true" else "false"})")
+    }
+
     // Push the engine state to the page whenever it changes (or when a page signals it is ready).
     LaunchedEffect(state, profiles) { pushState() }
 
-    // Push real audio measurements at ~15 Hz for the canvas animations.
+    // Real audio measurements: ~15 Hz while audio plays, 2 Hz when paused, 0 when hidden or covered.
     LaunchedEffect(Unit) {
         val spectrum = FloatArray(EngineCore.SPECTRUM_BANDS)
         while (isActive) {
-            delay(66)
-            if (legacyOpen) continue
+            if (!renderActiveNow) {
+                delay(200)
+                continue
+            }
+            val playing = hub.state.value.playing
+            delay(if (playing) 66 else 500)
+            if (!renderActiveNow) continue
             val w = webRef ?: continue
-            if (sheetOpen) continue
             val s = hub.state.value
             hub.copySpectrum(spectrum)
             val frame = JSONObject()
@@ -352,6 +449,7 @@ fun SonicAppRoot() {
     BackHandler {
         when {
             legacyScreen != null -> legacyScreen = null
+            musicSheetOpen -> musicSheetOpen = false
             sheetOpen -> sheetOpen = false
             currentPage != "home" -> goPage("home")
             else -> activity?.finish()
@@ -391,15 +489,18 @@ fun SonicAppRoot() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
                             val json = buildPlasmaStateJson(hub.state.value, hub.profiles.value)
+                            lastPushed.value = json
                             evaluateJavascript("window.Sonic&&window.Sonic.applyState($json)", null)
+                            evaluateJavascript("window.Sonic&&window.Sonic.setForeground(${if (renderActiveNow) "true" else "false"})", null)
                         }
                     }
                     addJavascriptInterface(
                         PlasmaBridge(
                             hub = hub,
                             onNav = { url -> mainHandler.post { handleNav(url) }; Unit },
-                            onReady = { mainHandler.post { pushState() }; Unit },
+                            onReady = { mainHandler.post { forcePushState() }; Unit },
                             onTools = { mainHandler.post { sheetOpen = true }; Unit },
+                            onMusic = { mainHandler.post { sheetOpen = false; musicSheetOpen = true }; Unit },
                         ),
                         "SonicBridge",
                     )
@@ -451,9 +552,24 @@ fun SonicAppRoot() {
                         modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
                     )
                     ToolRow(
-                        title = if (state.playing) "Arrêter la lecture" else "Lire (générateur interne)",
-                        subtitle = if (state.playing) "Lecture en cours — ${state.activeModeName}" else "Démarre la source de démonstration 48 kHz",
-                    ) { sheetOpen = false; hub.togglePlay() }
+                        title = "Musique locale (lecteur)",
+                        subtitle = when {
+                            state.musicActive && state.musicPlaying -> "En cours : ${state.musicTitle}${if (state.musicArtist.isNotBlank()) " — ${state.musicArtist}" else ""}"
+                            state.musicActive -> "En pause : ${state.musicTitle} · ${state.musicPositionMs / 1000}s / ${state.musicDurationMs / 1000}s"
+                            state.libraryCount > 0 -> "${state.libraryCount} morceau${if (state.libraryCount > 1) "x" else ""} · bibliothèque, file d'attente, A/B"
+                            else -> "Importer des fichiers audio (SAF), lire, file d'attente, A/B"
+                        },
+                    ) { sheetOpen = false; musicSheetOpen = true }
+                    ToolRow(
+                        title = "Générateur interne (démo)",
+                        subtitle = "Ancienne source de démonstration 48 kHz (sans fichier importé)",
+                    ) { sheetOpen = false; hub.playLegacyDemo() }
+                    if (state.playing || state.musicPlaying) {
+                        ToolRow(
+                            title = "Pause lecture",
+                            subtitle = "Met en pause la musique ou le générateur interne",
+                        ) { sheetOpen = false; hub.pausePlayback() }
+                    }
                     ToolRow(
                         title = "Widget 4×2 (HTML)",
                         subtitle = "Ouvre la page widget dans la même fenêtre",
@@ -478,6 +594,27 @@ fun SonicAppRoot() {
                         }
                     }
                 }
+            }
+        }
+
+        if (musicSheetOpen) {
+            ModalBottomSheet(
+                onDismissRequest = { musicSheetOpen = false },
+                containerColor = SonicColors.Graphite800,
+                contentColor = SonicColors.TextPrimary,
+            ) {
+                MusicSheetContent(
+                    hub = hub,
+                    state = state,
+                    onImport = {
+                        try {
+                            importLauncher.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream", "application/x-flac"))
+                        } catch (_: Throwable) {
+                            toast("Sélecteur de fichiers indisponible sur cet appareil")
+                        }
+                    },
+                    onClose = { musicSheetOpen = false },
+                )
             }
         }
     }

@@ -12,6 +12,15 @@ AndroidX libraries (Jetpack Compose, Activity Compose, Core KTX, Lifecycle)
   License: Apache License 2.0
   https://developer.android.com/jetpack/androidx
 
+AndroidX Media3 1.5.1 (media3-exoplayer, media3-session, via media3-common / media3-datasource /
+media3-decoder / media3-extractor)
+  Copyright The Android Open Source Project / ExoPlayer authors
+  License: Apache License 2.0
+  https://github.com/androidx/media
+  Used for local audio decoding, PCM transport to the Sonic Sphere DSP audio processor,
+  MediaSession and the background playback notification. Media3 does not perform any DSP:
+  all audio processing is done by the original com.sonicsphere.core.* engine.
+
 Kotlin standard library and Kotlin Gradle plugin
   Copyright JetBrains s.r.o.
   License: Apache License 2.0
@@ -46,9 +55,21 @@ algorithm descriptions:
   W/X/Y, ACN/SN3D) and the ITD/head-shadow binaural panner ("HRTF-lite") were
   written from scratch for Sonic Sphere.
 
-No third-party DSP library (Oboe, SAF, SPARTA, libspatialaudio, Steam Audio,
-libmysofa, TarsosDSP, Superpowered, Media3...) is integrated. See
-docs/OPEN_SOURCE_AUDIT.md for the evaluation of each candidate.
+No third-party DSP library (Oboe, fxdsp, MWEngine, SPARTA, libspatialaudio, Steam Audio,
+libmysofa, TarsosDSP, Superpowered...) is integrated. Media3 is used only as the media
+transport layer (decoding, MediaSession, notification), not as a DSP engine. See
+docs/OPEN_SOURCE_AUDIT.md, docs/OPEN_SOURCE_RESEARCH_V04.md and
+docs/OPEN_SOURCE_RESEARCH_V05.md for the evaluation of each candidate.
+
+--------------------------------------------------------------------------------
+Test material
+--------------------------------------------------------------------------------
+
+The seven validation tracks in app/src/test/resources/music/ (bass_heavy_48k.wav,
+acoustic_44k.wav, vocal_focus_48k_mono.wav, electronic_48k.wav, orchestral_44k.wav,
+wide_stereo_48k.wav, dynamic_48k.wav) are original computer-generated signals
+created by tools/gen_test_music.py for this project and dedicated to the public
+domain (CC0 1.0). They are test resources only and are not packaged in the APK.
 
 --------------------------------------------------------------------------------
 Trademarks

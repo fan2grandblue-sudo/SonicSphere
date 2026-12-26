@@ -175,6 +175,8 @@ data class EngineParams(
     val limiterReleaseMs: Float = 140f,
     /** Optional label of what produced this configuration (mode name, MIX scene, SMART decision). */
     val sourceLabel: String = "",
+    /** Optional loudness-matched A/B validation mode (off by default: bypass stays bit-exact). */
+    val abLoudnessMatch: Boolean = false,
 )
 
 /** Parameter metadata, defaults and clamping for every effect type. */
