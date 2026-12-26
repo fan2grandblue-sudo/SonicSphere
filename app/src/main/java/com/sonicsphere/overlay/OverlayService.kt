@@ -90,6 +90,8 @@ class OverlayService : Service() {
     private var panelView: View? = null
     private var statusView: TextView? = null
     private var modeView: TextView? = null
+    private val spatialModeBtns = mutableListOf<TextView>()
+    private var lastModeChipKey = ""
     private var intensityLabel: TextView? = null
     private var intensityBar: SeekBar? = null
     private var bypassBtn: TextView? = null
@@ -285,6 +287,8 @@ class OverlayService : Service() {
         smartBtn = null
         favsContainer = null
         dotView = null
+        spatialModeBtns.clear()
+        lastModeChipKey = ""
         lastStatusKey = ""
         lastModeKey = ""
         lastButtonsKey = ""
@@ -479,6 +483,31 @@ class OverlayService : Service() {
         panel.addView(mode)
         statusView = status
         modeView = mode
+
+        // Spatial mode chips (3D/4D/8D/16D/360) — real hub.selectMode calls.
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(6))
+        }
+        val modeLabels = listOf("3D", "4D", "8D", "16D", "360")
+        val modeIds = listOf(
+            com.sonicsphere.core.modes.ModeId.SPATIAL_3D,
+            com.sonicsphere.core.modes.ModeId.MOTION_4D,
+            com.sonicsphere.core.modes.ModeId.ORBIT_8D,
+            com.sonicsphere.core.modes.ModeId.MULTILAYER_16D,
+            com.sonicsphere.core.modes.ModeId.IMMERSIVE_360,
+        )
+        spatialModeBtns.clear()
+        for ((i, label) in modeLabels.withIndex()) {
+            val chip = makeChip(label, false) { hub.selectMode(modeIds[i]) }
+            chip.textSize = 10f
+            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i > 0) marginStart = dp(4)
+            }
+            modeRow.addView(chip, lp)
+            spatialModeBtns.add(chip)
+        }
+        panel.addView(modeRow)
 
         // Global intensity (0..150 % -> hub masterIntensity 0..1.5)
         val intensityRow = LinearLayout(this).apply {
@@ -682,6 +711,18 @@ class OverlayService : Service() {
                 it.text = getString(if (smartOn) R.string.ow_overlay_smart_on else R.string.ow_overlay_smart)
                 it.background = ripple(buttonBg(smartOn))
                 it.setTextColor(if (smartOn) COLOR_ACCENT else COLOR_TEXT)
+            }
+        }
+
+        // Spatial mode chip highlight.
+        val modeChipKey = "${state.activeMode}|${state.automation}|${state.bypass}"
+        if (modeChipKey != lastModeChipKey) {
+            lastModeChipKey = modeChipKey
+            for ((i, chip) in spatialModeBtns.withIndex()) {
+                val active = state.automation == "NONE" && state.activeMode == com.sonicsphere.core.engine.QuickControls.SPATIAL_CYCLE.getOrNull(i)
+                chip.setTextColor(if (active) COLOR_ACCENT else COLOR_TEXT)
+                val bg = if (active) rounded(COLOR_CHIP_ACTIVE, 14f, COLOR_ACCENT, 1f) else rounded(COLOR_BTN, 14f, COLOR_BTN_STROKE, 1f)
+                chip.background = ripple(bg)
             }
         }
 

@@ -21,6 +21,9 @@ object WidgetActions {
     const val ACTION_MIX = "com.sonicsphere.action.WIDGET_MIX"
     const val ACTION_SMART = "com.sonicsphere.action.WIDGET_SMART"
     const val ACTION_APPLY_FAVORITE = "com.sonicsphere.action.WIDGET_APPLY_FAVORITE"
+    const val ACTION_CYCLE_MODE = "com.sonicsphere.action.WIDGET_CYCLE_MODE"
+    const val ACTION_INTENSITY_UP = "com.sonicsphere.action.WIDGET_INTENSITY_UP"
+    const val ACTION_INTENSITY_DOWN = "com.sonicsphere.action.WIDGET_INTENSITY_DOWN"
     const val EXTRA_PROFILE_ID = "profile_id"
 
     /** Sent by EngineHub (debounced) and by the system to refresh widgets. */
@@ -181,6 +184,17 @@ internal object WidgetRenderer {
             views.setContentDescription(R.id.widget_btn_smart, context.getString(R.string.ow_widget_smart_desc))
             views.setOnClickPendingIntent(R.id.widget_btn_smart, broadcastPi(context, providerClass, WidgetActions.ACTION_SMART, reqBase + 4))
 
+            // Mode cycle (3D -> 4D -> 8D -> 16D -> 360 -> 3D)
+            views.setTextViewText(R.id.widget_btn_mode, context.getString(R.string.ow_widget_mode_cycle))
+            views.setTextColor(R.id.widget_btn_mode, cPrimary)
+            views.setInt(R.id.widget_btn_mode, "setBackgroundResource", R.drawable.widget_bg_chip)
+            views.setContentDescription(R.id.widget_btn_mode, context.getString(R.string.ow_widget_mode_cycle_desc))
+            views.setOnClickPendingIntent(R.id.widget_btn_mode, broadcastPi(context, providerClass, WidgetActions.ACTION_CYCLE_MODE, reqBase + 5))
+
+            // Intensity +/-
+            views.setOnClickPendingIntent(R.id.widget_btn_intensity_down, broadcastPi(context, providerClass, WidgetActions.ACTION_INTENSITY_DOWN, reqBase + 6))
+            views.setOnClickPendingIntent(R.id.widget_btn_intensity_up, broadcastPi(context, providerClass, WidgetActions.ACTION_INTENSITY_UP, reqBase + 7))
+
             // Global intensity display only (the safe range 0..150 % is read from the hub).
             views.setProgressBar(R.id.widget_intensity, 150, (state.masterIntensity * 100f).roundToInt().coerceIn(0, 150), false)
 
@@ -234,6 +248,9 @@ internal object WidgetRenderer {
         when (intent.action) {
             WidgetActions.ACTION_TOGGLE_PLAY -> hub.togglePlay()
             WidgetActions.ACTION_TOGGLE_BYPASS -> hub.toggleBypass()
+            WidgetActions.ACTION_CYCLE_MODE -> hub.selectMode(com.sonicsphere.core.engine.QuickControls.nextSpatialMode(hub.state.value.activeMode))
+            WidgetActions.ACTION_INTENSITY_UP -> hub.setMasterIntensity(com.sonicsphere.core.engine.QuickControls.stepIntensity(hub.state.value.masterIntensity, com.sonicsphere.core.engine.QuickControls.INTENSITY_STEP))
+            WidgetActions.ACTION_INTENSITY_DOWN -> hub.setMasterIntensity(com.sonicsphere.core.engine.QuickControls.stepIntensity(hub.state.value.masterIntensity, -com.sonicsphere.core.engine.QuickControls.INTENSITY_STEP))
             WidgetActions.ACTION_MIX -> if (hub.state.value.automation == "MIX") hub.stopMix() else hub.startMix()
             WidgetActions.ACTION_SMART -> if (hub.state.value.automation == "SMART") hub.stopSmart() else hub.startSmart()
             WidgetActions.ACTION_APPLY_FAVORITE -> {
@@ -288,6 +305,9 @@ abstract class SonicWidgetProviderBase : AppWidgetProvider() {
         when (action) {
             WidgetActions.ACTION_TOGGLE_PLAY,
             WidgetActions.ACTION_TOGGLE_BYPASS,
+            WidgetActions.ACTION_CYCLE_MODE,
+            WidgetActions.ACTION_INTENSITY_UP,
+            WidgetActions.ACTION_INTENSITY_DOWN,
             WidgetActions.ACTION_MIX,
             WidgetActions.ACTION_SMART,
             WidgetActions.ACTION_APPLY_FAVORITE -> {

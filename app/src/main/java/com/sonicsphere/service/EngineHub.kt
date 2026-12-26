@@ -413,11 +413,23 @@ class EngineHub private constructor(private val appContext: Context) {
             captureMessage = "Permission micro (RECORD_AUDIO) requise pour la capture externe."
         }
         buildInternalSource()
+        // Restart the persisted automation engine (MIX/SMART) so the saved choice is really active.
+        if (automation == "MIX") {
+            mix.updateConfig(mixConfig)
+            mix.start(System.nanoTime() / 1_000_000L)
+        } else if (automation == "SMART") {
+            smart.updateConfig(smartConfig)
+            smart.reset()
+        }
         control.scheduleWithFixedDelay({ safeTick() }, 0, 50, TimeUnit.MILLISECONDS)
     }
 
     private fun loadSettings() {
         energyMode = prefs.getBoolean("energy_mode", false)
+        // Persisted automation mode (MIX/SMART) is restored so the user's choice survives a restart.
+        // Engine objects are (re)started in init() after loadSettings().
+        automation = runCatching { prefs.getString("automation", "NONE") ?: "NONE" }
+            .getOrDefault("NONE").let { if (it in setOf("NONE", "MIX", "SMART")) it else "NONE" }
         preferLowLatency = prefs.getBoolean("prefer_low_latency", true)
         // The overlay service is not restarted with the process: its live state always starts as disabled.
         overlayEnabled = false
@@ -499,6 +511,7 @@ class EngineHub private constructor(private val appContext: Context) {
             .putString("ui_theme", uiTheme)
             .putBoolean("rhythm_sync", rhythmSync)
             .putBoolean("bt_detect", btDetect)
+            .putString("automation", automation)
             .apply()
     }
 
@@ -1011,12 +1024,13 @@ class EngineHub private constructor(private val appContext: Context) {
             lastMixSig = ""
             mix.updateConfig(mixConfig)
             mix.start(nowMs())
+            saveSettings()
             tick()
         }
     }
 
     fun stopMix() {
-        post { if (automation == "MIX") { automation = "NONE"; mix.stop(); lastStaticSig = ""; lastMixSig = "" }; tick() }
+        post { if (automation == "MIX") { automation = "NONE"; mix.stop(); lastStaticSig = ""; lastMixSig = ""; saveSettings() }; tick() }
     }
 
     fun pauseMix(paused: Boolean) {
@@ -1048,6 +1062,7 @@ class EngineHub private constructor(private val appContext: Context) {
             smart.reset()
             smartDecision = null
             lastSmartSig = ""
+            saveSettings()
             tick()
         }
     }
@@ -1060,6 +1075,7 @@ class EngineHub private constructor(private val appContext: Context) {
                 lastStaticSig = ""
                 beatPulse = 0f
                 engine.beatPulse = 0f
+                saveSettings()
             }
             tick()
         }
@@ -1080,6 +1096,7 @@ class EngineHub private constructor(private val appContext: Context) {
             smartConfig = smartConfig.copy(locked = locked, lockedProfile = if (locked) profile else null)
             smart.updateConfig(smartConfig)
             lastSmartSig = ""
+            saveSettings()
             tick()
         }
     }

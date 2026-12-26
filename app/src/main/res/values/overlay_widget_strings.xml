@@ -51,4 +51,8 @@
     <string name="ow_widget_mix_on">MIX ✓</string>
     <string name="ow_widget_smart">SMART</string>
     <string name="ow_widget_smart_on">SMART ✓</string>
+    <string name="ow_widget_mode_cycle">MODE</string>
+    <string name="ow_widget_mode_cycle_desc">Changer le mode spatial (3D/4D/8D/16D/360)</string>
+    <string name="ow_widget_intensity_up">+</string>
+    <string name="ow_widget_intensity_down">−</string>
 </resources>

@@ -99,7 +99,13 @@
         <TextView
             android:id="@+id/widget_btn_smart"
             style="@style/WidgetPillButton"
+            android:layout_marginEnd="6dp"
             android:text="@string/ow_widget_smart" />
+
+        <TextView
+            android:id="@+id/widget_btn_mode"
+            style="@style/WidgetPillButton"
+            android:text="@string/ow_widget_mode_cycle" />
     </LinearLayout>
 
     <LinearLayout
@@ -116,16 +122,40 @@
             android:textColor="@color/text_secondary"
             android:textSize="10sp" />
 
+        <TextView
+            android:id="@+id/widget_btn_intensity_down"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_bg_button"
+            android:gravity="center"
+            android:text="@string/ow_widget_intensity_down"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
         <ProgressBar
             android:id="@+id/widget_intensity"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:max="150"
             android:progress="100"
             android:progressTint="@color/electric_blue" />
+
+        <TextView
+            android:id="@+id/widget_btn_intensity_up"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_bg_button"
+            android:gravity="center"
+            android:text="@string/ow_widget_intensity_up"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout

@@ -3,6 +3,17 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.0-alpha01] - 2026-12-26
+
+**MISSION « SOUND OPEN SOURCE — DÉVELOPPEMENT COMPLET V0.7 » — PERSISTANCE DE L'AUTOMATION, CONTRÔLES RAPIDES WIDGET/OVERLAY, DOCUMENTATION.** APK **Release signé** : `SonicSphere.apk`, SHA-256 `1a7a218927c2b99cb315d528ec1433bfacadc6270583c7b87390b57b2d79cc16`, versionCode 9. **262 tests JVM réussis, 0 échec, 0 ignoré** (30 suites) ; lint 0 erreur (14 avertissements). Smoke test émulateur OK. Rapport : `docs/PRODUCT_AUDIT_V07.md` · notes : `docs/releases/v0.7.0-alpha01.md`.
+
+- Persistance du mode automation (NONE/MIX/SMART) + redémarrage des moteurs MIX/SMART dans `init()`.
+- Widget 4×2 : cycle de mode spatial + intensité +/−.
+- Overlay : puces de mode spatial (3D/4D/8D/16D/360).
+- `QuickControls` (pur, testable) + `QuickControlsTest` (3).
+- Documentation v0.7 complète (audit, architecture, moteur audio, SMART, MIX, compatibilité Android, rapport de tests).
+- `EngineHub.kt`, `OverlayService.kt`, `SonicWidgetProvider.kt`, `widget_wide.xml`, `overlay_widget_strings.xml`, `QuickControls.kt`.
+
 ## [0.6.0-alpha01] - 2026-12-26
 
 **MISSION « PRODUCT COMPLETION » — CORRECTIONS FONCTIONNELLES P0/P1, AUDIT COMPLET ET VALIDATION.** APK **Release signé** : `SonicSphere.apk`, `27 339 117` octets, SHA-256 `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3` (fichier `SonicSphere.apk.sha256` joint), versionCode 8. **259 tests JVM réussis, 0 échec, 0 ignoré** (29 suites) ; lint 0 erreur (14 avertissements, 5 informations). Validation sur émulateur Android 15 sans sortie audio (installation neuve + mise à jour depuis v0.5.1.1) ; **aucun appareil physique ni écoute réelle : non vérifiés**. Rapport complet : `docs/PRODUCT_AUDIT_V06.md` · notes : `docs/releases/v0.6.0-alpha01.md`.

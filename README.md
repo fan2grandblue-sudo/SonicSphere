@@ -1,30 +1,40 @@
 # Sonic Sphere
 
-## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.6.0-alpha01/SonicSphere.apk)
+## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.0-alpha01/SonicSphere.apk)
 
-[![Version](https://img.shields.io/badge/version-0.6.0--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.6.0-alpha01)
+[![Version](https://img.shields.io/badge/version-0.7.0--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.0-alpha01)
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
 
 **Téléchargement direct (APK Release signé) :**  
-👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.6.0-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.6.0-alpha01/SonicSphere.apk)** 👈
+👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.0-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.0-alpha01/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · `27 339 117` octets · paquet `com.sonicsphere` · version **`0.6.0-alpha01`** (versionCode 8)  
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.0-alpha01`** (versionCode 9)  
 SHA-256 : `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3` (fichier `SonicSphere.apk.sha256` joint à la release)
 
-> Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.6.0-alpha01`.
+> Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.7.0-alpha01`.
 
 **Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, 29 modes, MIX, SMART, Auto EQ), un **lecteur de musique local** (import sans copie, file d'attente, lecture en arrière-plan avec MediaSession et notification, A/B fiable dans tous les modes, SMART sur PCM réel), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
 
-**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.6.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.6.0-alpha01) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Rapport d'audit v0.6 :** [docs/PRODUCT_AUDIT_V06.md](docs/PRODUCT_AUDIT_V06.md).
+**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.7.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.0-alpha01) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Rapport d'audit v0.7 :** [docs/PRODUCT_AUDIT_V07.md](docs/PRODUCT_AUDIT_V07.md).
 
 ## Installer sur Android
 
-1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.6.0-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
+1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.0-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
 2. Ouvrez le fichier téléchargé. Si Android le demande, autorisez l'installation depuis cette source.
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
 4. Au premier lancement, l'accueil affiche la barre **« Importer de la musique — Appuyer pour importer »** : touchez-la → **+ Importer** → choisissez vos fichiers audio (MP3, M4A/AAC, OGG/Vorbis, FLAC, WAV ; aucune copie). Touchez un morceau pour l'écouter ; autorisez les notifications au premier lancement de la lecture pour voir les commandes média. Sans fichier importé, l'orbe **ON** lance le générateur interne (démo, aucune permission nécessaire). Appui long sur le logo → tiroir **Outils Sonic Sphere** (MIX, SMART détaillé, Appareils, Diagnostic, Guide, overlay, démo).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 8 > 7). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit égaler `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3`.
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 9 > 8). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit égaler `1a7a218927c2b99cb315d528ec1433bfacadc6270583c7b87390b57b2d79cc16`.
+
+## Nouveautés v0.7.0 (mission « sound open source — développement complet »)
+
+- **Persistance de l'automation** : le mode actif (NONE / MIX / SMART) est sauvegardé et restauré au redémarrage, moteurs MIX/SMART réinitialisés dans `init()`. `saveSettings()` appelé à chaque transition.
+- **Widget 4×2** : bouton de cycle de mode spatial (3D → 4D → 8D → 16D → 360 → 3D) et boutons +/− d'intensité à côté de la barre existante ; nouvelles actions `WIDGET_CYCLE_MODE`, `WIDGET_INTENSITY_UP`, `WIDGET_INTENSITY_DOWN`.
+- **Overlay flottant** : rangée de 5 puces de mode spatial (3D/4D/8D/16D/360) appelant `EngineHub.selectMode(...)` avec surbrillance de la puce active.
+- **`QuickControls`** : helper pur testable sur JVM (`nextSpatialMode`, `stepIntensity`, `clampIntensity`).
+- **Version** : `versionCode` 8 → **9**, `versionName` `0.7.0-alpha01`. Aucune nouvelle dépendance, permission, Activity, WebView ni page HTML.
+- **Documentation** : `docs/PRODUCT_AUDIT_V07.md`, `ARCHITECTURE_V07.md`, `AUDIO_ENGINE_V07.md`, `SMART_ENGINE_V07.md`, `MIX_ENGINE_V07.md`, `ANDROID_COMPATIBILITY_V07.md`, `TEST_REPORT_V07.md`, `docs/releases/v0.7.0-alpha01.md`.
+- **Tests** : **262 tests JVM, 0 échec** (30 suites ; +3 `QuickControlsTest`) ; lint 0 erreur (14 avertissements) ; builds debug + release OK ; APK Release signé, SHA-256 `1a7a218927c2b99cb315d528ec1433bfacadc6270583c7b87390b57b2d79cc16`. Smoke test émulateur OK.
 
 ## Nouveautés v0.6.0 (mission « product completion »)
 
@@ -141,7 +151,9 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 
 ## Documentation
 
-- [docs/PRODUCT_AUDIT_V06.md](docs/PRODUCT_AUDIT_V06.md) — audit produit complet v0.6.0 (écarts, corrections, tests, limites, validations restantes, changements HTML recommandés)
+- [docs/PRODUCT_AUDIT_V07.md](docs/PRODUCT_AUDIT_V07.md) — audit produit complet v0.7.0 (écarts, corrections, tests, limites, validations restantes)
+- [docs/PRODUCT_AUDIT_V06.md](docs/PRODUCT_AUDIT_V06.md) — audit produit complet v0.6.0
+- [docs/releases/v0.7.0-alpha01.md](docs/releases/v0.7.0-alpha01.md) — notes de release v0.7.0-alpha01
 - [docs/releases/v0.6.0-alpha01.md](docs/releases/v0.6.0-alpha01.md) — notes de release v0.6.0-alpha01
 - [docs/releases/v0.5.1.1-alpha01.md](docs/releases/v0.5.1.1-alpha01.md) — notes de release v0.5.1.1 (correction métadonnées, audit Media3 1.9.5, régressions)
 - [docs/releases/v0.5.1-alpha01.md](docs/releases/v0.5.1-alpha01.md) — notes de release v0.5.1 (validation MP3, Media3 1.9.3, stabilisation ; historique)
