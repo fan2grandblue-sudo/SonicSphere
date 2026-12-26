@@ -1,10 +1,19 @@
 package com.sonicsphere.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Favorite
@@ -17,12 +26,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -34,7 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -44,19 +53,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonicsphere.service.EngineHub
 import kotlinx.coroutines.launch
 
-/** All destinations of the application: 5 main tabs + 3 secondary screens. */
+/** All destinations: 7 main tabs + 5 secondary screens. */
 enum class AppScreen(val title: String, val subtitle: String, val icon: ImageVector, val isMainTab: Boolean) {
-    HOME("Accueil", "Moteur & lecture", Icons.Default.Home, true),
+    HOME("Accueil", "Sonic Core & lecture", Icons.Default.Home, true),
     MODES("Modes", "Catalogue & CUSTOM", Icons.AutoMirrored.Filled.List, true),
-    MIX("MIX", "Automatisation par règles", Icons.Default.Build, true),
-    SMART("SMART", "Analyse locale du signal", Icons.Default.Star, true),
-    PROFILES("Profils", "Favoris, import, export", Icons.Default.Favorite, true),
-    VISUALIZER("Visualiseur", "Sphère, spectre & couches", Icons.Default.Place, false),
-    SETTINGS("Réglages", "Sortie, sources, permissions", Icons.Default.Settings, false),
+    STUDIO("Studio", "EQ, basses & clarté", Icons.Default.Build, true),
+    PROFILES("Préréglages", "Profils, favoris, import", Icons.Default.Favorite, true),
+    DEVICES("Appareils", "Head Tracking, source, sortie, overlay", Icons.Default.Place, true),
+    VISUALIZER("Visualiseur", "Six rendus temps réel", Icons.Default.Star, true),
+    SETTINGS("Paramètres", "Apparence, aide, système", Icons.Default.Settings, true),
+
+    MIX("MIX", "Automatisation par règles", Icons.Default.Build, false),
+    SMART("SMART", "Analyse locale du signal", Icons.Default.Star, false),
     DIAGNOSTICS("Diagnostic", "Capacités & mesures", Icons.Default.Info, false),
+    DISCOVER("Découvrir", "Sonic Sphere en 5 étapes", Icons.Default.Info, false),
+    GUIDE("Guide des fonctionnalités", "Documentation intégrée", Icons.Default.Info, false),
 }
 
-private val SecondaryScreens = listOf(AppScreen.VISUALIZER, AppScreen.SETTINGS, AppScreen.DIAGNOSTICS)
+private val mainTabs = AppScreen.entries.filter { it.isMainTab }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,6 +87,17 @@ fun SonicAppRoot() {
             scope.launch { snackbarHostState.showSnackbar(msg) }
         }
     }
+    val navigate: (AppScreen) -> Unit = { dest -> screenName = dest.name }
+
+    // Bouton Retour système : depuis un écran secondaire (MIX, SMART, Diagnostic, Découvrir,
+    // Guide) ou un onglet autre que l'Accueil, revenir à l'Accueil au lieu de quitter l'application.
+    // Sur l'Accueil, Retour quitte l'application (comportement Android normal).
+    BackHandler(enabled = current != AppScreen.HOME) { navigate(AppScreen.HOME) }
+
+    // Apply the stored accent as soon as the hub state is available.
+    LaunchedEffect(state.accentKey) {
+        SonicColors.setAccent(AccentTheme.fromKey(state.accentKey))
+    }
 
     LaunchedEffect(state.message) {
         val msg = state.message
@@ -87,71 +112,106 @@ fun SonicAppRoot() {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (!current.isMainTab) {
+                        IconButton(onClick = { navigate(AppScreen.HOME) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = SonicColors.TextPrimary)
+                        }
+                    }
+                },
                 title = {
                     Column {
                         Text(
-                            "Sonic Sphere",
+                            current.title,
                             style = MaterialTheme.typography.titleLarge,
                             color = SonicColors.TextPrimary,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             current.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = SonicColors.TextSecondary,
+                            maxLines = 1,
                         )
                     }
                 },
                 actions = {
-                    for (dest in SecondaryScreens) {
-                        IconButton(onClick = { screenName = dest.name }) {
-                            Icon(
-                                imageVector = dest.icon,
-                                contentDescription = dest.title,
-                                tint = if (current == dest) SonicColors.Blue else SonicColors.TextSecondary,
-                            )
-                        }
+                    IconButton(onClick = { navigate(AppScreen.DISCOVER) }) {
+                        Icon(Icons.Default.Info, contentDescription = "Découvrir Sonic Sphere", tint = if (current == AppScreen.DISCOVER) SonicColors.Blue else SonicColors.TextSecondary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0D1322),
+                    containerColor = Color(0xFF070A12),
                     titleContentColor = SonicColors.TextPrimary,
                     actionIconContentColor = SonicColors.TextSecondary,
                 ),
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = SonicColors.Graphite800, tonalElevation = 0.dp) {
-                for (tab in AppScreen.entries.filter { it.isMainTab }) {
-                    NavigationBarItem(
-                        selected = current == tab,
-                        onClick = { screenName = tab.name },
-                        icon = { Icon(tab.icon, contentDescription = tab.title) },
-                        label = { Text(tab.title, fontSize = 11.sp, maxLines = 1) },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = SonicColors.Blue,
-                            selectedTextColor = SonicColors.Blue,
-                            indicatorColor = SonicColors.Blue.copy(alpha = 0.16f),
-                            unselectedIconColor = SonicColors.TextSecondary,
-                            unselectedTextColor = SonicColors.TextSecondary,
-                        ),
-                    )
+            Surface(color = Color(0xFF0A0F1B), tonalElevation = 0.dp) {
+                Column {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(Color(0x14FFFFFF)).size(width = 1.dp, height = 1.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        for (tab in mainTabs) {
+                            val selected = current == tab
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { navigate(tab) }
+                                    .padding(vertical = 6.dp, horizontal = 1.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (selected) SonicColors.Blue.copy(alpha = 0.16f) else Color.Transparent)
+                                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                                ) {
+                                    Icon(tab.icon, contentDescription = tab.title, tint = if (selected) SonicColors.Blue else SonicColors.TextSecondary, modifier = Modifier.size(20.dp))
+                                }
+                                Text(
+                                    tab.title,
+                                    fontSize = 8.5.sp,
+                                    maxLines = 1,
+                                    color = if (selected) SonicColors.Blue else SonicColors.TextSecondary,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (current) {
-                AppScreen.HOME -> HomeScreen(hub, state, onNavigate = { dest -> screenName = dest.name }, notify = notify)
+                AppScreen.HOME -> HomeScreen(hub, state, onNavigate = navigate, notify = notify)
                 AppScreen.MODES -> ModesScreen(hub, state, notify = notify)
+                AppScreen.STUDIO -> StudioScreen(hub, state, notify = notify)
+                AppScreen.PROFILES -> ProfilesScreen(hub, state, profiles, notify = notify, onNavigate = navigate)
+                AppScreen.DEVICES -> DevicesScreen(hub, state, notify = notify)
+                AppScreen.VISUALIZER -> VisualizerScreen(hub, state)
+                AppScreen.SETTINGS -> SettingsScreen(hub, state, notify = notify, onNavigate = navigate)
                 AppScreen.MIX -> MixScreen(hub, state, notify = notify)
                 AppScreen.SMART -> SmartScreen(hub, state, notify = notify)
-                AppScreen.PROFILES -> ProfilesScreen(hub, state, profiles, notify = notify, onNavigate = { dest -> screenName = dest.name })
-                AppScreen.VISUALIZER -> VisualizerScreen(hub, state)
-                AppScreen.SETTINGS -> SettingsScreen(hub, state, notify = notify)
                 AppScreen.DIAGNOSTICS -> DiagnosticsScreen(hub, state)
+                AppScreen.DISCOVER -> DiscoverScreen(state, onNavigate = navigate, onReplayTutorial = { hub.replayTutorial() })
+                AppScreen.GUIDE -> GuideScreen()
             }
         }
+    }
+
+    // First-launch tutorial (replayable from Settings / Discover).
+    if (!state.tutorialSeen) {
+        TutorialDialog(onDone = { hub.markTutorialSeen() })
     }
 }

@@ -1,8 +1,13 @@
 package com.sonicsphere.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,30 +21,44 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonicsphere.core.engine.Conflict
-import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.service.EngineHub
 import com.sonicsphere.service.HubState
 import kotlin.math.roundToInt
 
+/**
+ * Main screen organised around the Sonic Core. The hero view is always live
+ * (real engine data), with the essential controls overlaid and secondary
+ * settings folded into a collapsible panel.
+ */
 @Composable
 fun HomeScreen(
     hub: EngineHub,
@@ -47,266 +66,315 @@ fun HomeScreen(
     onNavigate: (AppScreen) -> Unit,
     notify: (String) -> Unit,
 ) {
+    var quickPanel by remember { mutableStateOf(false) }
+    val activeLayers = state.layers.count { it.enabled && it.mix > 0.001f }
+
     GradientBackground(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // ------------------------------------------------------------ Engine status
-            SectionCard(title = "Moteur audio", subtitle = state.activeModeName) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Button(
-                        onClick = { hub.togglePlay() },
-                        shape = CircleShape,
-                        modifier = Modifier.size(64.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (state.playing) SonicColors.Blue else SonicColors.Violet,
-                            contentColor = Color(0xFF04121C),
+            // ------------------------------------------------------------ Hero: Sonic Core
+            val heroShape = RoundedCornerShape(28.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(352.dp)
+                    .clip(heroShape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF0D1526), Color(0xFF05070D))))
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(SonicColors.Blue.copy(alpha = 0.55f), Color(0x11FFFFFF), SonicColors.Violet.copy(alpha = 0.45f)),
+                            ),
                         ),
-                    ) {
-                        if (state.playing) {
-                            Text("❚❚", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = Color(0xFF04121C))
-                        } else {
-                            Icon(Icons.Default.PlayArrow, contentDescription = "Lecture", modifier = Modifier.size(34.dp))
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StatusDot(if (state.playing) SonicColors.Success else SonicColors.TextSecondary)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (state.playing) "En lecture" else "En pause",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (state.playing) SonicColors.Success else SonicColors.TextPrimary,
-                            )
-                        }
-                        Text(
-                            if (state.playing) "Le moteur traite : ${state.sourceKind.label}" else "Aucun flux traité pour l'instant",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (state.playing) SonicColors.TextSecondary else SonicColors.Warning,
-                        )
-                        if (state.automation != "NONE") {
-                            Spacer(Modifier.height(4.dp))
-                            PillBadge(
-                                when (state.automation) {
-                                    "MIX" -> "MIX · ${state.mixScene}"
-                                    "SMART" -> "SMART · ${state.smartDecision?.let { com.sonicsphere.core.modes.Modes.spec(it.profile).name } ?: "analyse…"}"
-                                    else -> state.automation
-                                },
-                                color = if (state.automation == "MIX") SonicColors.Violet else SonicColors.Success,
-                            )
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    StatPill("CPU", "%.1f %%".format(state.cpuPercent), modifier = Modifier.weight(1f), valueColor = if (state.cpuPercent > 80f) SonicColors.Danger else SonicColors.TextPrimary)
-                    StatPill("Latence est.", "%.0f ms".format(state.output.estimatedLatencyMs), modifier = Modifier.weight(1f))
-                    StatPill("Format", "${state.output.sampleRate / 1000} kHz", modifier = Modifier.weight(1f))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusDot(SonicColors.Cyan)
-                    Text(
-                        "Sortie : ${state.output.label}" + if (state.output.lowLatencyGranted) " · basse latence accordée" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SonicColors.TextSecondary,
-                    )
-                }
-            }
-
-            // ------------------------------------------------------------ Presets
-            val presets = listOf(
-                ModeId.CONCERT to "Concert",
-                ModeId.CINEMA to "Cinéma",
-                ModeId.GAMING to "Gaming",
-                ModeId.FOCUS to "Focus",
-            )
-            SectionCard(
-                title = "Préréglages intégrés",
-                subtitle = "Concert · Cinéma · Gaming · Focus — chaque préréglage applique un traitement DSP réel",
-                accent = SonicColors.Violet,
+                        heroShape,
+                    ),
             ) {
-                ChipRow(
-                    options = presets.map { it.second },
-                    selectedIndex = presets.indexOfFirst { it.first == state.activeMode && state.automation == "NONE" && state.activeProfileId == null },
-                    onSelect = { index ->
-                        val (id, label) = presets[index]
-                        hub.selectMode(id)
-                        notify("Préréglage « $label » appliqué")
-                    },
-                    accent = SonicColors.Violet,
+                SonicCoreView(
+                    hub = hub,
+                    state = state,
+                    kind = VisualizerKind.SONIC_CORE,
+                    modifier = Modifier.fillMaxSize(),
+                    visualMode = VisualMode.fromKey(state.visualMode),
+                    treatmentKey = "${state.activeModeName}|${state.activeProfileId ?: ""}|${state.layers.size}|${state.bypass}",
+                    showIdleBadge = false,
                 )
-                Text(
-                    "Concert : scène large et réverbération de salle. Cinéma : dialogue clair, champ large et dynamique contrôlée. Gaming : repères directionnels (binaural), présence des détails et compression douce, sans réverbération. Focus : voix claires, compression douce et crossfeed, sans mouvement. Couches détaillées et limites dans l'onglet Modes.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SonicColors.TextSecondary,
-                )
-            }
 
-            // ------------------------------------------------------------ Bypass
-            SectionCard(
-                title = "Bypass A/B",
-                subtitle = "Référence : signal original sans aucun traitement",
-                accent = if (state.bypass) SonicColors.Warning else SonicColors.Blue,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (state.bypass) SonicColors.Warning.copy(alpha = 0.14f) else SonicColors.Graphite700,
-                    border = BorderStroke(1.dp, if (state.bypass) SonicColors.Warning.copy(alpha = 0.6f) else SonicColors.Outline),
-                    modifier = Modifier.fillMaxWidth(),
+                // Top-left: engine state and source.
+                Row(
+                    modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Surface(color = Color(0x99070A12), shape = RoundedCornerShape(14.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StatusDot(if (state.playing) SonicColors.Success else SonicColors.TextSecondary)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (state.playing) "Moteur actif" else "En veille",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (state.playing) SonicColors.Success else SonicColors.TextSecondary,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(color = Color(0x99070A12), shape = RoundedCornerShape(14.dp)) {
+                        Text(
+                            state.sourceKind.label,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = SonicColors.TextPrimary,
+                        )
+                    }
+                }
+
+                // Top-right: active mode / profile (tap → Modes).
+                Column(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(14.dp).clickable { onNavigate(AppScreen.MODES) },
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    Surface(color = SonicColors.Blue.copy(alpha = 0.14f), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, SonicColors.Blue.copy(alpha = 0.5f))) {
+                        Text(
+                            state.activeModeName,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = SonicColors.Blue,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    if (state.automation != "NONE") {
+                        Spacer(Modifier.height(6.dp))
+                        val col = if (state.automation == "MIX") SonicColors.Violet else SonicColors.Success
+                        Surface(color = Color(0x99070A12), shape = RoundedCornerShape(12.dp)) {
+                            Text(
+                                when (state.automation) {
+                                    "MIX" -> "MIX · ${state.mixScene.ifBlank { "actif" }}"
+                                    else -> "SMART · ${state.smartDecision?.content?.label ?: "analyse"}"
+                                },
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = col,
+                            )
+                        }
+                    }
+                    if (state.bypass) {
+                        Spacer(Modifier.height(6.dp))
+                        Surface(color = SonicColors.Warning.copy(alpha = 0.16f), shape = RoundedCornerShape(12.dp)) {
+                            Text(
+                                "Bypass — signal original",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SonicColors.Warning,
+                            )
+                        }
+                    }
+                }
+
+                // Bottom overlay: essential controls only.
+                Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp)) {
+                    // Activity meter (real output RMS).
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+                        LevelMeter(level = (state.levels.rms * 3.5f).coerceIn(0f, 1f), modifier = Modifier.weight(1f), color = if (state.bypass) SonicColors.TextSecondary else SonicColors.Blue)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "%.3f".format(state.levels.rms),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SonicColors.TextSecondary,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                if (state.bypass) "Bypass actif : son original" else "Traitement actif",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (state.bypass) SonicColors.Warning else SonicColors.TextPrimary,
-                            )
-                            Text(
-                                if (state.bypass) "Le graphe DSP est court-circuité (fondu de 5 ms pour éviter les clics)."
-                                else "Le signal passe par les couches du mode « ${state.activeModeName} ».",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = SonicColors.TextSecondary,
-                            )
+                        HeroChip(
+                            text = if (state.bypass) "Bypass actif" else "Bypass",
+                            color = if (state.bypass) SonicColors.Warning else SonicColors.TextSecondary,
+                            active = state.bypass,
+                            onClick = { hub.toggleBypass() },
+                        )
+                        Button(
+                            onClick = { hub.togglePlay() },
+                            shape = CircleShape,
+                            modifier = Modifier.size(62.dp),
+                            contentPadding = PaddingValues(0.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (state.playing) SonicColors.Blue else SonicColors.Violet,
+                                contentColor = Color(0xFF04121C),
+                            ),
+                        ) {
+                            if (state.playing) {
+                                Text("❚❚", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = Color(0xFF04121C))
+                            } else {
+                                Icon(Icons.Default.PlayArrow, contentDescription = "Lecture", modifier = Modifier.size(34.dp))
+                            }
                         }
-                        OutlinedButton(onClick = { hub.toggleBypass() }) {
-                            Text(if (state.bypass) "Réactiver" else "Bypass")
-                        }
+                        HeroChip(
+                            text = "Réglages",
+                            color = if (quickPanel) SonicColors.Blue else SonicColors.TextSecondary,
+                            active = quickPanel,
+                            onClick = { quickPanel = !quickPanel },
+                            icon = Icons.Default.Settings,
+                        )
                     }
                 }
             }
 
-            // ------------------------------------------------------------ Global intensity
-            SectionCard(title = "Intensité globale", subtitle = "Bornée : 0–150 % · le volume matériel n'est jamais modifié") {
-                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("Intensité des couches", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
-                    Text("${(state.masterIntensity * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
+            // ------------------------------------------------------------ Live facts
+            SectionCard(accent = SonicColors.Blue) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    StatPill("Source", state.sourceKind.label, Modifier.weight(1f))
+                    StatPill("Mode", state.activeModeName, Modifier.weight(1f), SonicColors.Blue)
                 }
-                Slider(
-                    value = state.masterIntensity.coerceIn(0f, 1.5f),
-                    onValueChange = { hub.setMasterIntensity(it) },
-                    valueRange = 0f..1.5f,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("Gain master", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
-                    Text(formatDb(state.masterGainDb), style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    StatPill("Préréglage", state.activeProfileName ?: "Mode seul", Modifier.weight(1f), SonicColors.Violet)
+                    StatPill("Traitement", when (state.automation) { "MIX" -> "MIX"; "SMART" -> "SMART"; else -> "$activeLayers couche${if (activeLayers > 1) "s" else ""}" }, Modifier.weight(1f), SonicColors.Success)
                 }
-                Slider(
-                    value = state.masterGainDb.coerceIn(-12f, 12f),
-                    onValueChange = { hub.setMasterGainDb(it) },
-                    valueRange = -12f..12f,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    "Le limiteur de sécurité reste actif en permanence (plafond ≤ 98 %).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SonicColors.TextSecondary,
-                )
             }
 
-            // ------------------------------------------------------------ MIX / SMART quick access
-            SectionCard(title = "Automatisation", subtitle = "MIX suit vos règles · SMART analyse le signal") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    val mixOn = state.automation == "MIX"
-                    Button(
-                        onClick = { if (mixOn) hub.stopMix() else hub.startMix() },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (mixOn) SonicColors.Violet else SonicColors.Graphite700,
-                            contentColor = if (mixOn) Color.White else SonicColors.TextPrimary,
-                        ),
-                    ) { Text(if (mixOn) "Arrêter MIX" else "Démarrer MIX") }
-                    val smartOn = state.automation == "SMART"
-                    Button(
-                        onClick = { if (smartOn) hub.stopSmart() else hub.startSmart() },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (smartOn) SonicColors.Success else SonicColors.Graphite700,
-                            contentColor = if (smartOn) Color(0xFF04140F) else SonicColors.TextPrimary,
-                        ),
-                    ) { Text(if (smartOn) "Arrêter SMART" else "Démarrer SMART") }
-                }
-                if (state.automation == "MIX") {
-                    Text(
-                        "MIX · ${state.mixScene.ifBlank { "—" }}" + if (state.mixInTransition) " → ${state.mixNextScene.ifBlank { "—" }} (${(state.mixProgress * 100).roundToInt()} %)" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SonicColors.Violet,
+            // ------------------------------------------------------------ Quick access
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                QuickTile("Modes", Icons.AutoMirrored.Filled.List, SonicColors.Blue, Modifier.weight(1f)) { onNavigate(AppScreen.MODES) }
+                QuickTile("Studio", Icons.Default.Build, SonicColors.Cyan, Modifier.weight(1f)) { onNavigate(AppScreen.STUDIO) }
+                QuickTile("Préréglages", Icons.Default.Favorite, SonicColors.Violet, Modifier.weight(1f)) { onNavigate(AppScreen.PROFILES) }
+                QuickTile("Appareils", Icons.Default.Settings, SonicColors.Success, Modifier.weight(1f)) { onNavigate(AppScreen.DEVICES) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                val mixOn = state.automation == "MIX"
+                val smartOn = state.automation == "SMART"
+                QuickTile(if (mixOn) "MIX actif" else "MIX", Icons.Default.Build, if (mixOn) SonicColors.Violet else SonicColors.TextSecondary, Modifier.weight(1f)) { onNavigate(AppScreen.MIX) }
+                QuickTile(if (smartOn) "SMART actif" else "SMART", Icons.Default.Star, if (smartOn) SonicColors.Success else SonicColors.TextSecondary, Modifier.weight(1f)) { onNavigate(AppScreen.SMART) }
+                QuickTile("Visualiseur", Icons.Default.Star, SonicColors.Cyan, Modifier.weight(1f)) { onNavigate(AppScreen.VISUALIZER) }
+                QuickTile("Guide", Icons.Default.Favorite, SonicColors.TextSecondary, Modifier.weight(1f)) { onNavigate(AppScreen.DISCOVER) }
+            }
+
+            // ------------------------------------------------------------ Collapsible quick settings
+            if (quickPanel) {
+                SectionCard(title = "Réglages rapides", subtitle = "Intensité globale, gain et garde-fous", accent = SonicColors.Blue) {
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Intensité globale", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                        Text("${(state.masterIntensity * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
+                    }
+                    Slider(
+                        value = state.masterIntensity.coerceIn(0f, 1.5f),
+                        onValueChange = { hub.setMasterIntensity(it) },
+                        valueRange = 0f..1.5f,
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Gain global", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                        Text(formatDb(state.masterGainDb), style = MaterialTheme.typography.labelMedium, color = SonicColors.Cyan)
+                    }
+                    Slider(
+                        value = state.masterGainDb.coerceIn(-12f, 12f),
+                        onValueChange = { hub.setMasterGainDb(it) },
+                        valueRange = -12f..12f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ToggleRow(
+                        title = "Mode économie d'énergie",
+                        subtitle = "État publié à 5 Hz, visuels allégés. Le DSP audio n'est pas dégradé.",
+                        checked = state.energyMode,
+                        onCheckedChange = { hub.setEnergyMode(it) },
+                    )
+                    MeterRow("Crête de sortie", state.levels.peak, "%.2f".format(state.levels.peak), SonicColors.Blue)
+                    MeterRow("RMS de sortie", state.levels.rms * 3f, "%.3f".format(state.levels.rms), SonicColors.Cyan)
+                    MeterRow("Réduction limiteur", (state.levels.limiterGrDb / 12f).coerceIn(0f, 1f), "%.1f dB".format(state.levels.limiterGrDb), if (state.levels.limiterGrDb > 3f) SonicColors.Warning else SonicColors.Success)
+                    MeterRow("Réduction compresseur", (state.levels.compressorGrDb / 18f).coerceIn(0f, 1f), "%.1f dB".format(state.levels.compressorGrDb), SonicColors.Violet)
+                    StatRow("Corrélation L/R", "%.2f".format(state.levels.correlation), valueColor = if (state.levels.correlation < 0f) SonicColors.Warning else SonicColors.TextPrimary)
+                    StatRow("CPU moteur (bloc audio)", "%.1f %% · %.2f ms / bloc".format(state.cpuPercent, state.avgBlockMs))
+                    StatRow("Sortie", state.output.label)
                 }
-                if (state.automation == "SMART") {
+            }
+
+            // ------------------------------------------------------------ SMART / MIX live explanation
+            if (state.automation == "SMART") {
+                SectionCard(title = "SMART en cours", accent = SonicColors.Success) {
                     val d = state.smartDecision
+                    if (d == null) {
+                        Text("Analyse du signal en cours…", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                    } else {
+                        Text(d.reason, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary)
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Text("Contenu estimé : ${d.content.label}", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                            Text("Confiance ${(d.confidence * 100).roundToInt()} %", style = MaterialTheme.typography.labelSmall, color = SonicColors.Success)
+                        }
+                    }
+                }
+            } else if (state.automation == "MIX") {
+                SectionCard(title = "MIX en cours", accent = SonicColors.Violet) {
                     Text(
-                        if (d == null) "SMART · analyse en cours…" else "SMART · ${d.reason}",
+                        "Scène « ${state.mixScene.ifBlank { "—" }} »" + if (state.mixInTransition) " → « ${state.mixNextScene.ifBlank { "—" }} » (${(state.mixProgress * 100).roundToInt()} %)" else "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = SonicColors.Success,
+                        color = SonicColors.TextPrimary,
                     )
                 }
             }
 
-            // ------------------------------------------------------------ Live visualizer preview
-            SectionCard(title = "Visualisation temps réel", subtitle = "Sphère, sources et spectre issus du moteur") {
-                SpatialVisualizer(
-                    hub = hub,
-                    modifier = Modifier.fillMaxWidth().height(200.dp),
-                    compact = true,
-                    active = state.playing,
-                    playing = state.playing,
-                    lowPower = state.energyMode,
-                )
-                if (state.layers.none { it.enabled && it.mix > 0.001f }) {
-                    EmptyHint("Aucune source spatiale active (bypass ou couches désactivées).")
-                }
-                OutlinedButton(onClick = { onNavigate(AppScreen.VISUALIZER) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Ouvrir le visualiseur complet")
-                }
-            }
-
-            // ------------------------------------------------------------ Meters
-            SectionCard(title = "Niveaux & garde-fous", subtitle = "Mesures réelles de la sortie du moteur") {
-                MeterRow("Crête de sortie", state.levels.peak, "%.2f".format(state.levels.peak), SonicColors.Blue)
-                MeterRow("RMS de sortie", state.levels.rms * 3f, "%.3f".format(state.levels.rms), SonicColors.Cyan)
-                MeterRow("Réduction limiteur", (state.levels.limiterGrDb / 12f).coerceIn(0f, 1f), "%.1f dB".format(state.levels.limiterGrDb), if (state.levels.limiterGrDb > 3f) SonicColors.Warning else SonicColors.Success)
-                MeterRow("Réduction compresseur", (state.levels.compressorGrDb / 18f).coerceIn(0f, 1f), "%.1f dB".format(state.levels.compressorGrDb), SonicColors.Violet)
-                StatRow("Corrélation L/R", "%.2f".format(state.levels.correlation), valueColor = if (state.levels.correlation < 0f) SonicColors.Warning else SonicColors.TextPrimary)
-            }
-
-            // ------------------------------------------------------------ Conflicts
+            // ------------------------------------------------------------ Conflicts (short)
             if (state.conflicts.isNotEmpty()) {
                 SectionCard(title = "Conflits signalés", subtitle = "Rien n'est modifié sans votre accord", accent = SonicColors.Warning) {
-                    for (c in state.conflicts) {
+                    for (c in state.conflicts.take(2)) {
                         ConflictRow(c)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    if (state.conflicts.size > 2) {
+                        Text("+ ${state.conflicts.size - 2} autre(s) — voir Diagnostic", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
                     }
                     OutlinedButton(onClick = { onNavigate(AppScreen.MODES) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Voir et corriger dans Modes / CUSTOM")
                     }
                 }
             }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}
 
-            // ------------------------------------------------------------ Active layers
-            SectionCard(title = "Couches actives", subtitle = "Graphe DSP effectivement appliqué") {
-                val active = state.layers.filter { it.enabled && it.mix > 0.001f }
-                if (active.isEmpty()) {
-                    EmptyHint("Aucune couche active : le signal original est renvoyé.")
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (l in active) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PillBadge(l.type.label, sourceColor(l.type))
-                                Text("${(l.mix * 100).roundToInt()} %", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+@Composable
+private fun HeroChip(text: String, color: Color, active: Boolean, onClick: () -> Unit, icon: ImageVector? = null) {
+    Surface(
+        color = if (active) color.copy(alpha = 0.18f) else Color(0x99070A12),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, if (active) color.copy(alpha = 0.7f) else Color(0x22FFFFFF)),
+        modifier = Modifier.clickable { onClick() },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+            Text(text, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun QuickTile(label: String, icon: ImageVector, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = SonicColors.Graphite800.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, SonicColors.Outline),
+        modifier = modifier.clickable { onClick() },
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 11.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = SonicColors.TextPrimary, maxLines = 1, fontWeight = FontWeight.Medium)
         }
     }
 }

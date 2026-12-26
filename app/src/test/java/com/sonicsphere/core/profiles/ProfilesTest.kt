@@ -337,8 +337,15 @@ class ProfilesTest {
     fun freshStoreContainsBuiltInsDemosAndModeProfiles() {
         val store = ProfileStore(null, nowMs = { 1_000L }, random = Random(1))
         val all = store.all()
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, all.size)
-        assertEquals(38, all.size) // 29 modes + 4 demo presets + 5 profils casques
+        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, all.size)
+        assertEquals(48, all.size) // 29 modes + 10 profils audio + 4 démos + 5 profils casques
+
+        // v0.3: ten audio profiles (Music, Cinema, Gaming, Podcast, Classical, Electronic, Rock, Acoustic, Night, Neutral).
+        val audio = all.filter { it.id.startsWith("ap_") }
+        assertEquals(10, audio.size)
+        assertEquals(listOf("Music", "Cinema", "Gaming", "Podcast", "Classical", "Electronic", "Rock", "Acoustic", "Night", "Neutral"), audio.map { it.name })
+        assertTrue(audio.all { it.builtIn && it.modeId == ModeId.CUSTOM && it.layers.isNotEmpty() })
+        assertTrue(audio.map { it.id }.distinct().size == 10)
         assertTrue(all.all { it.builtIn })
         assertEquals(all.size, all.map { it.id }.distinct().size)
 
@@ -526,7 +533,7 @@ class ProfilesTest {
         assertFalse(deux.builtIn)
         assertEquals(store.all().first { it.name == "Un" }.layers, un.layers)
         assertEquals(store.all().first { it.name == "Deux" }.layers, deux.layers)
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 2, fresh.all().size)
+        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 2, fresh.all().size)
 
         // Importing again keeps every profile but renames duplicates.
         assertEquals(2, fresh.importMany(bundle))
@@ -558,19 +565,19 @@ class ProfilesTest {
         assertEquals(0.5f, loaded.masterGainDb, 0f)
         assertEquals(created.layers, loaded.layers)
         assertFalse(loaded.builtIn)
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 1, store2.all().size)
+        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 1, store2.all().size)
         assertNotNull(store2.byId("mode_orbit_8d"))
 
         // Deleting the user profile updates the persisted payload.
         assertTrue(store2.delete(created.id))
         val store3 = ProfileStore(mem, nowMs = { 7_000L }, random = Random(12))
         assertNull(store3.byId(created.id))
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store3.all().size)
+        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store3.all().size)
 
         // Corrupted storage is ignored gracefully (built-ins still load).
         val broken = MemoryPersistence().also { it.json = "not-a-store" }
         val store4 = ProfileStore(broken, nowMs = { 8_000L }, random = Random(13))
-        assertEquals(Modes.all.size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store4.all().size)
+        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store4.all().size)
     }
 
     @Test

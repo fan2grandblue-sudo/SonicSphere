@@ -1,189 +1,86 @@
 # Sonic Sphere
 
-## [⬇️ Télécharger Sonic Sphere — APK Android](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)
+## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)
 
 [![Dernière version](https://img.shields.io/github/v/release/fan2grandblue-sudo/SonicSphere?label=version&color=38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest)
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
-[![Release](https://img.shields.io/badge/release-GitHub-8b5cf6)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest)
 
-**APK Release signé** (schéma de signature APK v2, non debuggable) · Android 10 à 15 (API 29–35) · 19 084 498 octets · paquet `com.sonicsphere` · version `0.2.0-alpha01` (versionCode 2).
+**Téléchargement direct (APK Release signé) :**  
+👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** 👈
 
-**Sonic Sphere** est une application Android d'amélioration sonore, de spatialisation audio, de mixage dynamique et d'analyse locale du signal. C'est un **moteur DSP réel** écrit en Kotlin : 22 blocs de traitement, 29 modes statiques dont les quatre préréglages **Concert, Cinéma, Gaming et Focus**, 2 modes d'automatisation (MIX et SMART), Auto EQ, basses adaptatives, profils casques génériques, profils import/export, un overlay flottant et deux widgets d'écran d'accueil. Le traitement est **100 % local** : l'application ne demande même pas la permission `INTERNET`.
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · `19 363 030` octets · paquet `com.sonicsphere` · version **`0.3.0-alpha01`** (versionCode 3)  
+SHA-256 : `9827e9578c7d9926e84660667b25ef3598246f49ea3ff24c98d24e8ca2756e4d` (fichier `SonicSphere.apk.sha256` joint à la release)
 
-**Dépôt public :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) — **Dernière release :** [v0.2.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest) — **Téléchargement direct :** [`SonicSphere.apk`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk).
+**Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, 29 modes, MIX, SMART, Auto EQ), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
 
-> ⚠️ **État du projet : alpha `0.2.0-alpha01`, non validée sur appareil.** L'APK release est construit, signé et vérifié statiquement (signature v2, package, version, activité de lancement, absence de `debuggable`). L'application n'a **pas encore été lancée sur un téléphone ou un émulateur Android** (aucun appareil dans l'environnement de développement) : le test physique d'installation et de démarrage reste à faire. La release `v0.2.0-alpha01` est publiée comme release GitHub normale (et non comme pré-release) uniquement pour que le lien stable `/releases/latest/download/SonicSphere.apk` fonctionne ; elle reste une **alpha** avec les limites listées ci-dessous. L'ancienne pré-release de test `v0.1.0-alpha01` (APK debug) est conservée dans l'historique.
+**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.3.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées).
 
 ## Installer sur Android
 
-1. Touchez **[Télécharger Sonic Sphere — APK Android](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** : le téléchargement du fichier `SonicSphere.apk` démarre directement.
-2. Ouvrez le fichier téléchargé (Notifications ou dossier Téléchargements). Si Android le demande, autorisez l'installation d'applications depuis cette source (navigateur ou gestionnaire de fichiers).
-3. Touchez **Installer**, puis ouvrez **Sonic Sphere** depuis son icône.
-4. Au premier lancement, appuyez sur **Lecture** pour entendre le morceau de démonstration interne (aucune permission nécessaire). Les autres sources (WAV, capture externe) et l'overlay se règlent dans l'onglet **Réglages**.
+1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
+2. Ouvrez le fichier téléchargé. Si Android le demande, autorisez l'installation depuis cette source.
+3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
+4. Au premier lancement, suivez le tutoriel, puis appuyez sur **Play** sur l'écran d'accueil pour lancer la démo interne (aucune permission nécessaire).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature). Désinstallation : appui long sur l'icône → Désinstaller. Compatibilité : Android 10 (API 29) à Android 15 (API 35) ; processeurs arm64-v8a, armeabi-v7a, x86 et x86_64. Vérification de l'empreinte : `SHA-256 = 5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968` (le fichier `.sha256` est joint à la release).
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit égaler `9827e9578c7d9926e84660667b25ef3598246f49ea3ff24c98d24e8ca2756e4d`.
+
+## Nouveautés v0.3
+
+- **Sonic Core** : sphère noire liquide qui réagit au flux réellement traité (basses, médiums, aigus, niveau de sortie, sources spatiales). Réagit aux changements de mode/profil, mode détaillé / léger / désactivé, adaptation automatique aux performances.
+- **6 visualiseurs** : Sonic Core, Waveform (forme d'onde réelle), Spectrum (48 bandes), Particle Field, Orbital (sources spatiales réelles), Neural. Lecture sans verrou des tampons du moteur : le thread audio n'est jamais bloqué.
+- **7 sections** : Accueil, Modes, Studio, Préréglages, Appareils, Visualiseur, Paramètres.
+- **Studio** : égaliseur graphique 10 bandes (±9 dB, 7 préréglages), Bass Engine (Boost, Enhancement, Adaptive Bass), Clarté (Voix, Dialogues), comparaison A/B, sauvegarde en profil.
+- **10 profils audio** : Music, Cinema, Gaming, Podcast, Classical, Electronic, Rock, Acoustic, Night, Neutral.
+- **Head Tracking** : activation, méthode (simulée ou capteurs du téléphone), sensibilité, recentrage, compatibilité. Les capteurs du téléphone sont une **approximation de l'orientation de l'appareil**, pas un suivi de la tête. Le suivi natif (casque compatible) et la caméra ne sont **pas implémentés** et sont affichés comme indisponibles. La caméra n'est jamais ouverte ; le capteur s'arrête en pause.
+- **Découvrir Sonic Sphere**, **Guide des fonctionnalités** (14 fiches : nom, description, fonctionnement, utilité, paramètres, compatibilité, limites) et **tutoriel** rejouable.
+- **Personnalisation** : 4 couleurs d'accent, visualiseur par défaut, réinitialisation des paramètres (profils conservés).
+
+## Validation de cette version
+
+- **Validation réelle du 25/12/2026** : `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease` → **183 tests JVM, 0 échec**, lint 0 erreur (11 avertissements), APK Release signé 19 363 030 octets (SHA-256 ci-dessus, signature v2, zipalign OK). **Émulateur Android 15** : installation, lancement, 7 onglets, lecture réelle (« Moteur actif »), Studio (EQ 10 bandes réelles, préréglage Basses appliqué → mode CUSTOM), A/B, visualiseurs Waveform et Spectrum alimentés par le signal réel, Head Tracking par capteurs (capteur de rotation actif à 50 Hz, lacet/tangage réels, recentrage, capteur arrêté en pause), overlay (activation, panneau, Pause, ✕, position mémorisée, retrait de permission → fermeture propre, 75 s en arrière-plan). Téléchargement anonyme du lien stable, SHA-256 et installation vérifiés après publication.
+- **Non testé faute d'appareil physique** : casques filaire/Bluetooth, changements de route, appels et interruptions, latence et consommation réelles, redémarrage du téléphone. Head Tracking natif et caméra : non implémentés (affichés indisponibles). Détails : [docs/releases/v0.3.0-alpha01.md](docs/releases/v0.3.0-alpha01.md).
+
+Détails : [docs/releases/v0.3.0-alpha01.md](docs/releases/v0.3.0-alpha01.md) · [docs/FEATURE_AUDIT.md](docs/FEATURE_AUDIT.md) · [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md) · [CHANGELOG.md](CHANGELOG.md).
 
 ## Statut honnête par fonctionnalité
 
-Statuts utilisés : **TERMINÉE ET TESTÉE** (validée par des tests automatisés exécutés), **IMPLÉMENTÉE MAIS NON VALIDÉE** (code écrit, compile, mais pas testé sur appareil), **PARTIELLE**, **ABSENTE**, **IMPOSSIBLE OU LIMITÉE PAR ANDROID / LE MATÉRIEL**, **NON COMMENCÉE**.
-
-> Résultats réels du 25/12/2026 (version `0.2.0-alpha01`) : **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** (15 classes) ; lint **0 erreur, 11 avertissements** en local (3 informations) ; APK debug 25 475 641 octets ; **APK release signé** 19 084 498 octets (SHA-256 `5ac3b146…f968`), signature v2 vérifiée par `apksigner`, `zipalign` OK. Détails et limites dans [docs/FEATURE_AUDIT.md](docs/FEATURE_AUDIT.md) et [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md).
-
 | Fonctionnalité | Statut | Remarque |
 |---|---|---|
-| Moteur DSP (filtres, EQ, compresseur, limiteur, réverbe, widening, crossfeed, basses, Haas, Auto EQ) | TERMINÉE ET TESTÉE (JVM) | Tests unitaires sur signaux synthétiques ; pas de mesure sur appareil réel |
-| Bypass A/B (original / traité) | TERMINÉE ET TESTÉE (JVM) | Bypass vrai avec fondu court : sortie = entrée une fois le fondu terminé ; bascule accessible depuis Accueil, Diagnostic, notification, overlay et widgets |
-| Modes 3D, 4D, 8D, 16D, Immersive 360 | TERMINÉE ET TESTÉE (JVM) | Comportements distincts mesurés dans les tests ; à écouter sur appareil |
-| Profil immersif « Atmos-inspired » | TERMINÉE ET TESTÉE (JVM) | Profil indépendant, **non certifié Dolby**, aucun décodage Dolby Atmos |
-| Ambisonics FOA (W/X/Y) | TERMINÉE ET TESTÉE (JVM) | Ordre 1, 2D, sortie stéréo/binaurale ; pas de lecture de fichiers AmbiX |
-| Binaural / HRTF | PARTIELLE | Modèle « HRTF-lite » (ITD, ombre de tête, distance) ; pas de jeu HRTF mesuré (SOFA) |
-| Préréglages intégrés Concert, Cinéma, Gaming, Focus | TERMINÉE ET TESTÉE (JVM) | 4 préréglages accessibles en un toucher sur l'Accueil ; chacun applique de vraies couches DSP (tests dédiés `fourBuiltInPresetsCarryRealDspLayers` + distinctivité) ; à écouter sur appareil |
-| 22 types de couches, 29 modes | TERMINÉE ET TESTÉE (JVM) | Voir [docs/DSP_ENGINE.md](docs/DSP_ENGINE.md) |
-| Basses adaptatives (`ADAPTIVE_BASS`, mode Adaptive Bass) | TERMINÉE ET TESTÉE (JVM) | Shelf 90 Hz piloté par la part d'énergie sous 120 Hz (0,4 s / 0,8 s, +9 dB max) ; tests processeur + moteur ; pas d'écoute réelle |
-| Auto EQ | TERMINÉE ET TESTÉE (JVM) pour l'algorithme ; IMPLÉMENTÉE MAIS NON VALIDÉE pour l'interface | Mesure 10 bandes du signal, correction bornée ±3,5 dB appliquée dans une couche Graphic EQ (mode CUSTOM) ; bouton dans SMART ; ce n'est pas une calibration de casque mesurée |
-| Profils casques | TERMINÉE ET TESTÉE (JVM) | 5 profils génériques (`hp_*`) par catégorie de casque ; Android ne donne pas le modèle exact : ce ne sont pas des courbes mesurées |
-| Mixage libre de couches + détection de conflits | TERMINÉE ET TESTÉE (JVM) | Avertit et propose une correction, ne modifie jamais silencieusement |
-| MIX (automatisation par règles) | TERMINÉE ET TESTÉE (JVM) | Crossfades, anti-oscillation, pause, verrou, retour manuel, historique |
-| SMART (analyse locale + décisions expliquées) | TERMINÉE ET TESTÉE (JVM) | Règles déterministes, hystérésis, confiance, historique, verrouillage |
-| Profils : créer, modifier, renommer, supprimer (confirmation), favoris, export/import | TERMINÉE ET TESTÉE (JVM) | « Modifier » charge le profil dans Modes ; « Enregistrer l'état actuel » peut remplacer un profil ; export/import d'un profil ou de tous les profils ; JSON versionné validé |
-| Conservation des réglages après redémarrage | TERMINÉE ET TESTÉE (JVM) pour le codec ; IMPLÉMENTÉE MAIS NON VALIDÉE pour le redémarrage réel | Profil, mode actif, intensité, gain, bypass, couches CUSTOM (enregistrées à chaque édition) et réglages MIX/SMART stockés dans les SharedPreferences privées ; redémarrage réel à vérifier sur appareil |
-| Visualiseur audio « 3D » | IMPLÉMENTÉE MAIS NON VALIDÉE | Sphère 2D (Canvas) alimentée par les positions réelles des sources et le spectre FFT du moteur ; pas de rendu stéréoscopique |
-| Suivi de tête (head tracking) | IMPOSSIBLE OU LIMITÉE PAR ANDROID / LE MATÉRIEL | Aucune API Android standard n'expose l'orientation d'un casque à suivi de tête ; nécessite un matériel compatible et un SDK propriétaire. Non simulé, non revendiqué |
-| Interface Compose (8 écrans) | IMPLÉMENTÉE MAIS NON VALIDÉE | Compile ; non ouverte sur appareil |
-| Lecture audio interne (synthé de démo, sinusoïde, WAV) | IMPLÉMENTÉE MAIS NON VALIDÉE | `AudioTrack` 48 kHz, blocs de 256 échantillons ; parseur WAV testé en JVM |
-| Capture externe (`AudioPlaybackCapture`, bêta) | IMPLÉMENTÉE MAIS NON VALIDÉE | Consentement obligatoire ; restrictions Android documentées ; latence/écho non mesurés |
-| Overlay flottant | IMPLÉMENTÉE MAIS NON VALIDÉE | Permission `SYSTEM_ALERT_WINDOW`, bulle/panneau, déplacement mémorisé |
-| Widgets d'écran d'accueil (compact + étendu) | IMPLÉMENTÉE MAIS NON VALIDÉE | `RemoteViews`, 2 fournisseurs, actions directes |
-| Service de premier plan | IMPLÉMENTÉE MAIS NON VALIDÉE | Types `mediaPlayback` et `mediaProjection` |
-| APK Release signé | TERMINÉE (construction et vérification statique) | `./gradlew assembleRelease` avec clé locale ; signature v2, non debuggable, activité de lancement `com.sonicsphere.ui.MainActivity` vérifiés ; non installé sur appareil |
-| Tests instrumentés Android / validation sur appareil | NON COMMENCÉE | Pas d'appareil ni d'émulateur dans l'environnement |
-| CI GitHub Actions (`Android CI`) | TERMINÉE ET TESTÉE | `.github/workflows/android-ci.yml` : tests JVM, lint, APK debug, **APK release**, artefacts ; badge et onglet Actions |
-| Workflow `Android Release` (tag → build signé → release) | PRÉPARÉ, NON EXÉCUTÉ EN MODE SIGNÉ | `.github/workflows/android-release.yml` prêt (checkout du tag, vérification `apksigner`, `gh release upload`) ; déclenché par le tag `v0.2.0-alpha01`, il s'est arrêté proprement avec une notice (4 secrets de signature GitHub absents ; voir docs/BUILD_AND_INSTALL.md §4 et §7) |
-| Dépôt GitHub, tag, release `v0.2.0-alpha01` | TERMINÉE | Dépôt public [fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere), branche `main`, tag annoté `v0.2.0-alpha01`, release avec `SonicSphere.apk` et `.sha256` |
+| Moteur DSP (22 blocs, 29 modes, MIX, SMART, Auto EQ) | TERMINÉE ET TESTÉE (JVM) | Tests sur signaux synthétiques ; écoute réelle non faite |
+| Sonic Core + 5 autres visualiseurs | COMPILÉE, TESTÉE SUR ÉMULATEUR | Données réelles uniquement ; fluidité sur téléphone non mesurée |
+| Studio (EQ, Bass Engine, Clarté, A/B) | TERMINÉE ET TESTÉE (JVM + ÉMULATEUR) | Couches réelles appliquées en mode CUSTOM ; UI et application testées sur émulateur Android 15 |
+| 10 profils audio (Music…Neutral) | TERMINÉE ET TESTÉE (JVM) | 48 profils intégrés au total (29 modes + 10 audio + 4 démos + 5 casque) |
+| Head Tracking par capteurs du téléphone | PARTIELLE, HONNÊTE, TESTÉE SUR ÉMULATEUR | Approximation de l'orientation (vecteur de rotation, lissage, recentrage) ; pas un suivi de tête. Lacet/tangage réels vérifiés par injection de capteurs émulés |
+| Head Tracking natif / caméra | NON RÉALISABLE ICI | Non implémenté ; listé indisponible dans l'application |
+| Overlay flottant | TESTÉ SUR ÉMULATEUR | Voir rapport ; restrictions Android documentées |
+| Profils, import/export, persistance | TERMINÉE ET TESTÉE (JVM) | Format JSON versionné |
+| Widgets, service de premier plan | COMPILÉS | Non testés sur launcher réel |
+| Capture externe (AudioPlaybackCapture) | IMPLÉMENTÉE (bêta) | Consentement requis ; dépend des applications sources |
+| APK Release signé | CONSTRUIT ET VÉRIFIÉ | Signature v2, zipalign, hash vérifié après téléchargement anonyme |
 
-## Fonctionnalités principales
+## Limites connues
 
-- **Moteur temps réel** : graphe DSP préalloué, zéro allocation dans le rendu, paramètres lissés, limiteur de sécurité obligatoire, garde NaN/Inf.
-- **Préréglages intégrés** : **Concert** (spatialisation, réverbération de salle, élargissement léger, clarté vocale), **Cinéma** (spatialisation + champ immersif, EQ dialogue, compresseur 3:1, réverbération courte), **Gaming** (binaural, présence 3,5 kHz, compresseur doux, crossfeed discret, sans réverbération), **Focus** (clarté vocale, compression douce, crossfeed, sans mouvement). Un toucher sur l'Accueil, couches complètes dans Modes.
-- **Modes centraux** : Original/Bypass, 3D Spatial, 4D Motion, 8D Orbit, 16D Multilayer (4 couches spatiales réelles), Immersive 360 (Atmos-inspired), Binaural, Ambisonics FOA.
-- **Tonalité et dynamique** : EQ graphique 10 bandes, Bass Enhancement (shelf + harmoniques), **Adaptive Bass** (basses adaptatives), Treble/Detail, Vocal Clarity, Dialogue/Podcast, Compressor, Limiter/Peak Guard, Loudness Balance, Crossfeed, Stereo Widening.
-- **Espace et ambiance** : Reverb/Room, Concert/Live, Cinema, **Gaming**, Ambient/Atmosphere, Focus, Night/Low-level.
-- **Adaptatif et libre** : Headphone Adapt (selon le type de sortie détecté), Adaptive Audio, Custom.
-- **MIX** : scènes ordonnées ou aléatoires contrôlées, tempo (stable → expérimental), intensités min/max, durée de transition, courbe (linéaire, puissance constante, S), imprévisibilité, transitions autorisées/interdites, pause, verrouillage, retour manuel.
-- **SMART** : RMS, crête, crête facteur, énergie par bandes (10 bandes d'octave), centroïde spectral, flux spectral, transitoires, tempo estimé, silences, modulation syllabique, heuristique de voix, clipping, signal faible → décision expliquée avec confiance, hystérésis et anti-oscillation. **Auto EQ** : mesure 10 bandes puis correction bornée ±3,5 dB dans une couche Graphic EQ.
-- **Profils** : favoris, création, **modification** (charger → éditer les couches → remplacer), duplication, renommage, suppression, **profils casques génériques**, export/import d'un profil ou de tous les profils (JSON versionné, aucune exécution de code), persistance des couches CUSTOM et des réglages MIX/SMART.
-- **Visualiseur** : sources virtuelles et positions réelles du moteur, spectre FFT du signal de sortie, niveaux et réduction de gain.
-
-## Les 29 modes statiques
-
-Chaque mode est un préréglage de couches DSP réelles (`core/modes/Modes.kt`). Détail des couches : [docs/DSP_ENGINE.md](docs/DSP_ENGINE.md).
-
-- **Origine (1)** : Original / Bypass.
-- **Spatial (7)** : 3D Spatial, 4D Motion, 8D Orbit, 16D Multilayer (4 couches spatiales réelles), Immersive 360 (Atmos-inspired, non certifié Dolby), Binaural / Headphone 3D, Ambisonics FOA.
-- **Tonalité (6)** : Graphic EQ, Bass Enhancement, Adaptive Bass, Treble / Detail, Vocal Clarity, Dialogue / Podcast.
-- **Dynamique (3)** : Compressor, Limiter / Peak Guard, Loudness Balance.
-- **Stéréo (2)** : Crossfeed, Stereo Widening.
-- **Espace (7)** : Reverb / Room, Concert / Live, Cinema, Gaming, Ambient / Atmosphere, Focus, Night / Low-level.
-- **Adaptatif et libre (3)** : Headphone Adapt, Adaptive Audio, Custom.
-
-Deux modes d'automatisation s'ajoutent aux 29 modes statiques : **MIX** (scènes, transitions, anti-oscillation) et **SMART** (analyse locale, décisions expliquées, Auto EQ).
-
-## Architecture en un coup d'œil
-
-```
-app/src/main/java/com/sonicsphere/
-├── core/                 Kotlin pur, testable sur JVM, aucune dépendance Android
-│   ├── dsp/              Biquads, EQ, compresseur, limiteur, réverbe, widening, crossfeed, Haas, basses, AdaptiveBass, AutoEq
-│   ├── spatial/          Panneur binaural (ITD/ombre de tête), trajectoires, Ambisonics FOA, Immersive 360
-│   ├── engine/           Modèle (22 types d'effets), EngineCore, détection de conflits
-│   ├── modes/            29 modes statiques
-│   ├── mix/              Moteur MIX (scènes, crossfades, anti-oscillation)
-│   ├── smart/            Analyseur de signal (10 bandes) + moteur de décision SMART
-│   └── profiles/         Profils, codec JSON versionné, magasin local (modes, démos, profils casques)
-├── audio/                Sources (synthé démo, sinusoïde, WAV), route de sortie, capture externe (bêta)
-├── service/              EngineHub (cerveau), AudioService (service de premier plan)
-├── overlay/              OverlayService (bulle + panneau flottant)
-├── widget/               SonicWidgetProvider (compact) et SonicWidgetWideProvider (étendu)
-└── ui/                   Interface Jetpack Compose (8 écrans)
-```
-
-Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Démarrage rapide (développement)
-
-Prérequis : JDK 17, Android SDK (plateforme 35, build-tools 35.0.0), Gradle wrapper fourni.
-
-```bash
-# Tests unitaires JVM (cœur DSP, MIX, SMART, Auto EQ, profils)
-./gradlew testDebugUnitTest
-
-# Lint + APK de debug + APK de release
-./gradlew lintDebug assembleDebug assembleRelease
-# APK debug   : app/build/outputs/apk/debug/app-debug.apk
-# APK release : app/build/outputs/apk/release/app-release.apk (signé si keystore configuré)
-
-# Installation (appareil avec débogage USB)
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-Sans clé de signature configurée, `assembleRelease` produit `app-release-unsigned.apk` (non installable tel quel). Guide complet (signature, secrets CI, release) : [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md).
-
-## Télécharger l'alpha
-
-- **Release actuelle : [v0.2.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest)** — APK Release signé **[`SonicSphere.apk`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/latest/download/SonicSphere.apk)** (19 084 498 octets, SHA-256 `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968`), plus `SonicSphere.apk.sha256`. **Alpha non validée sur appareil.**
-- **Ancienne pré-release de test : [v0.1.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.1.0-alpha01)** — APK debug `sonic-sphere-0.1.0-alpha01-debug-test.apk` (25 426 489 octets, SHA-256 `d6de8ae702cbacd46a87ea6eae68af07c78d45d21b04b95f4e4a71c5e14bdee3`), conservée dans l'historique.
-- Installation : voir [Installer sur Android](#installer-sur-android) ou `adb install -r SonicSphere.apk`.
-
-## Feuille de route
-
-1. **P0 — Publication** : **faite le 25/12/2026** — dépôt public [SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere), `main` publiée, CI verte, tag `v0.1.0-alpha01` et pré-release de test, puis `v0.2.0-alpha01` avec APK Release signé et lien de téléchargement stable.
-2. **P1 — Validation sur appareil** : checklist manuelle (installation de l'APK release, lancement, sources internes, bypass, 29 modes, préréglages, MIX longue durée, SMART, Auto EQ, routes audio, focus/appels, overlay, widgets, capture externe, batterie) et tests instrumentés.
-3. **P2 — Renforcement** : reconfiguration de route propre, HRTF mesuré, éditeur MIX, file de lecture WAV/OGG/MP3, profils casques mesurés, Auto EQ avec cible configurable, réduction de taille de l'APK release (R8).
-4. **P3 — Évolutions** : NDK/Oboe si les mesures le justifient, Ambisonics d'ordre supérieur, suivi de tête si un matériel + SDK compatibles sont disponibles, client desktop, modules Gradle séparés.
-5. **Non prévu** : traitement audio système global, décodage Dolby Atmos, séparation d'instruments, cloud, contournement DRM/sandbox/permissions, simulation factice du suivi de tête.
-
-Détails : [docs/ROADMAP.md](docs/ROADMAP.md).
+- Pas de traitement audio système global : Android ne le permet pas sans root ni contournement. Sonic Sphere traite ses propres sources et, en bêta, les flux d'applications qui autorisent la capture.
+- La spatialisation est un rendu binaire stéréo (HRTF-lite local) : ce n'est pas un système multicanal physique.
+- Le suivi de tête par capteurs est une approximation ; le vrai suivi natif nécessite un périphérique compatible et une API dédiée, absent de cette version.
+- Les profils casque sont génériques par catégorie (Android ne révèle pas le modèle).
+- L'égaliseur du Studio est graphique (pas de Q/fréquence libres).
 
 ## Documentation
 
-- [Audit fonctionnel et correctifs (0.2.0-alpha01)](docs/FEATURE_AUDIT.md)
-- [Notes de version 0.2.0-alpha01](docs/releases/v0.2.0-alpha01.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Moteur DSP](docs/DSP_ENGINE.md)
-- [Audio spatial](docs/SPATIAL_AUDIO.md)
-- [Mode MIX](docs/MIX_MODE.md)
-- [Mode SMART](docs/SMART_MODE.md)
-- [Compatibilité audio Android (limites honnêtes)](docs/ANDROID_AUDIO_COMPATIBILITY.md)
-- [Overlay et widgets](docs/OVERLAY_AND_WIDGET.md)
-- [Tests](docs/TESTING.md)
-- [Compilation, signature et installation](docs/BUILD_AND_INSTALL.md)
-- [Audit open source et licences](docs/OPEN_SOURCE_AUDIT.md)
-- [Feuille de route](docs/ROADMAP.md)
-- [Passation de session](docs/SESSION_HANDOFF.md)
-- [Journal des modifications](CHANGELOG.md)
+- [docs/SESSION_HANDOFF.md](docs/SESSION_HANDOFF.md) — état du projet et passation
+- [docs/FEATURE_AUDIT.md](docs/FEATURE_AUDIT.md) — audit des fonctionnalités
+- [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md) — compiler, signer, installer
+- [docs/TESTING.md](docs/TESTING.md) — tests JVM, lint, CI
+- [docs/DSP_ENGINE.md](docs/DSP_ENGINE.md), [docs/SPATIAL_AUDIO.md](docs/SPATIAL_AUDIO.md), [docs/OVERLAY_AND_WIDGET.md](docs/OVERLAY_AND_WIDGET.md)
+- [docs/OPEN_SOURCE_RESEARCH.md](docs/OPEN_SOURCE_RESEARCH.md) — recherche open source v0.3 (aucun code tiers intégré)
+- [docs/ROADMAP.md](docs/ROADMAP.md)
 
-## Limites Android (à lire avant d'utiliser la capture externe)
+## Développement
 
-Sonic Sphere **ne peut pas** modifier globalement le son de toutes les applications Android sans restriction. Android ne fournit aucun moyen officiel à une application ordinaire de s'insérer dans la sortie audio système. L'application traite :
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+```
 
-- **A. Ses propres flux** (synthé de démo, sinusoïde, WAV importé) : fonctionne toujours, c'est le chemin de validation du moteur.
-- **B. Certaines sources externes compatibles** avec `AudioPlaybackCapture` (Android 10+, consentement à chaque session, applications sources qui autorisent la capture, usages `MEDIA`/`GAME`/`UNKNOWN`) : **bêta**, le son original continue d'être joué par l'application source, ce qui peut créer écho/retard ; aucun contournement de DRM, de sandbox ou de permission.
-- **C. Traitement système global** : **non fourni**. Aucune promesse de ce type n'est faite.
-
-**Suivi de tête** : non fourni. Android n'expose aucune API standard pour l'orientation d'un casque à suivi de tête ; cela demande un matériel compatible et un SDK propriétaire. Le rendu binaural reste donc fixe par rapport à la tête de l'auditeur.
-
-Tout est détaillé dans [docs/ANDROID_AUDIO_COMPATIBILITY.md](docs/ANDROID_AUDIO_COMPATIBILITY.md).
-
-## Confidentialité
-
-- Traitement 100 % local, aucune permission réseau demandée (`INTERNET` absente du manifeste).
-- Aucun audio envoyé à un serveur, aucun enregistrement caché.
-- Les profils et réglages restent dans le stockage privé de l'application ; l'export est explicite.
-- La capture externe nécessite `RECORD_AUDIO` et le consentement système `MediaProjection` à chaque session.
-- Le volume matériel n'est jamais modifié automatiquement.
-
-## Licence et marques
-
-Code sous licence [Apache License 2.0](LICENSE). Voir [NOTICE](NOTICE) pour les composants tiers.
-
-**Dolby et Dolby Atmos sont des marques de Dolby Laboratories.** Sonic Sphere n'est ni affilié, ni certifié, ni approuvé par Dolby. Le mode « Immersive 360 (Atmos-inspired) » est un profil de traitement stéréo indépendant qui ne décode aucun flux Dolby Atmos.
+Sous Windows : `gradlew.bat testDebugUnitTest lintDebug assembleDebug assembleRelease`.  
+JDK 17, Android SDK API 35. La signature de release utilise `keystore.properties` ou les variables `RELEASE_KEYSTORE_*` (voir [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md)) ; aucun secret n'est stocké dans le dépôt.

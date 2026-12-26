@@ -4,38 +4,63 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Design tokens of the Sonic Sphere dark premium theme. */
-object SonicColors {
-    val Graphite900 = Color(0xFF0B0F1A)
-    val Graphite800 = Color(0xFF131A2B)
-    val Graphite700 = Color(0xFF1C2438)
-    val Graphite600 = Color(0xFF27324A)
-    val Outline = Color(0xFF1F2A44)
+/** Selectable accent identities. Only the luminous accents change; graphite bases stay sober. */
+enum class AccentTheme(val key: String, val label: String, val primary: Color, val secondary: Color) {
+    AZURE("azure", "Bleu électrique", Color(0xFF38BDF8), Color(0xFF8B5CF6)),
+    NEBULA("nebula", "Violet nébuleuse", Color(0xFFA78BFA), Color(0xFF22D3EE)),
+    CYAN("cyan", "Cyan holographique", Color(0xFF22D3EE), Color(0xFF60A5FA)),
+    EMBER("ember", "Rose froid", Color(0xFFF472B6), Color(0xFF8B5CF6));
 
-    val Blue = Color(0xFF38BDF8)
+    companion object {
+        fun fromKey(key: String?): AccentTheme = entries.firstOrNull { it.key == key } ?: AZURE
+    }
+}
+
+/**
+ * Design tokens of the Sonic Sphere dark premium theme.
+ * [Blue] (primary accent) and [Violet] (secondary accent) are Compose state
+ * getters, so every screen and canvas reacts when the user changes the accent.
+ */
+object SonicColors {
+    private var accentState by mutableStateOf(AccentTheme.AZURE)
+
+    val accent: AccentTheme get() = accentState
+    fun setAccent(theme: AccentTheme) { accentState = theme }
+
+    val Graphite900 = Color(0xFF070A12)
+    val Graphite800 = Color(0xFF0E1422)
+    val Graphite700 = Color(0xFF161F33)
+    val Graphite600 = Color(0xFF1F2B44)
+    val Outline = Color(0xFF1B2740)
+    val SurfaceGlass = Color(0x99101828)
+
+    val Blue: Color get() = accentState.primary
+    val Violet: Color get() = accentState.secondary
     val Cyan = Color(0xFF22D3EE)
-    val Violet = Color(0xFF8B5CF6)
     val Pink = Color(0xFFF472B6)
 
     val TextPrimary = Color(0xFFF1F5F9)
-    val TextSecondary = Color(0xFF94A3B8)
+    val TextSecondary = Color(0xFF93A3BA)
     val Success = Color(0xFF34D399)
     val Warning = Color(0xFFFBBF24)
     val Danger = Color(0xFFF87171)
 }
 
-private val SonicColorScheme = darkColorScheme(
-    primary = SonicColors.Blue,
+private fun sonicColorScheme(accent: AccentTheme) = darkColorScheme(
+    primary = accent.primary,
     onPrimary = Color(0xFF04121C),
-    primaryContainer = Color(0xFF0C4A6E),
+    primaryContainer = Color(0xFF0C3350),
     onPrimaryContainer = Color(0xFFE0F2FE),
-    secondary = SonicColors.Violet,
-    onSecondary = Color(0xFFF5F3FF),
+    secondary = accent.secondary,
+    onSecondary = Color(0xFF0B1020),
     secondaryContainer = Color(0xFF2E1065),
     onSecondaryContainer = Color(0xFFEDE9FE),
     tertiary = SonicColors.Cyan,
@@ -50,7 +75,7 @@ private val SonicColorScheme = darkColorScheme(
     onSurfaceVariant = SonicColors.TextSecondary,
     surfaceContainer = SonicColors.Graphite800,
     surfaceContainerHigh = SonicColors.Graphite700,
-    surfaceContainerLow = Color(0xFF101827),
+    surfaceContainerLow = Color(0xFF0B101C),
     outline = Color(0xFF334155),
     outlineVariant = SonicColors.Outline,
     error = SonicColors.Danger,
@@ -75,8 +100,9 @@ private val SonicTypography = Typography(
 
 @Composable
 fun SonicSphereTheme(content: @Composable () -> Unit) {
+    val accent = SonicColors.accent
     MaterialTheme(
-        colorScheme = SonicColorScheme,
+        colorScheme = sonicColorScheme(accent),
         typography = SonicTypography,
         content = content,
     )

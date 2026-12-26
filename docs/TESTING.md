@@ -87,3 +87,19 @@ Sinusoïdes (60 Hz, 440 Hz, 1 kHz, 8 kHz, balayages), bruit blanc déterministe,
 - Ajouter un test DSP pour chaque nouveau bloc (stabilité, sortie finie, effet mesurable).
 - Ajouter des tests instrumentés (service, lecture `AudioTrack`, capture) dès qu'un appareil ou un émulateur est disponible, et une validation manuelle guidée (checklist dans `docs/SESSION_HANDOFF.md`).
 - Consigner séparément échecs préexistants, nouveaux échecs et tests non exécutés.
+
+## 7. v0.3.0-alpha01 — tests ajoutés et tests sur émulateur (25/12/2026)
+
+### 7.1 Tests JVM (19 classes, 183 tests, 0 échec)
+
+- `core/spatial/HeadTrackingTest` : zone morte, sensibilité, lissage, bornes ±75°/±35°, recentrage, wrap ±180°, disponibilité des méthodes, `effectiveMethod` (PHONE_SENSOR seulement si capteur décrit, jamais CAMERA/NATIVE).
+- `core/studio/StudioPresetTest` : EQ 10 bandes, bornes ±9 dB, préréglages, Bass Engine (Boost/Enhance/Adaptive + saturation bornée), Clarté (Voix/Dialogues), `toLayers()`, `sanitized()`, `summary()`.
+- `core/help/HelpContentTest` : 14 fiches, 7 champs non vides, étapes Découvrir.
+- `core/engine/EngineCoreV03Test` : `setHeadPose` modifie réellement le rendu spatial (azimut/élévation, rotation Ambisonics), `copyWaveform` sans allocation sur le thread audio, `waveSeq`.
+- `core/profiles/ProfilesTest` : 48 profils intégrés (29 modes + 10 audio + 4 démos + 5 casques), formules DSP des profils audio, `audioProfiles()`.
+
+### 7.2 Tests réels sur émulateur Android 15 (API 35)
+
+Voir le détail dans `docs/SESSION_HANDOFF.md` §12.3 et les captures `docs/screenshots/v0.3/`. Couverts : installation/lancement, 7 onglets, lecture réelle, Studio (EQ, CUSTOM, A/B), visualiseurs Waveform/Spectrum, Head Tracking par capteur de rotation (injection `adb emu sensor set`), recentrage, arrêt du capteur en pause, overlay (panneau, Pause, ✕, glissement, position, masquage 1 min, retour app, retrait de permission, arrière-plan 75 s).
+
+Non couverts (pas d'appareil physique) : casques filaire/Bluetooth, routes audio et interruptions d'appel, latence/CPU/batterie réelles, widgets, capture externe, redémarrage du téléphone, Android 10–14.

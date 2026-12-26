@@ -10,6 +10,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         EngineHub.init(applicationContext)
+        // Apply the saved accent before the first frame to avoid a colour flash.
+        SonicColors.setAccent(AccentTheme.fromKey(EngineHub.get().state.value.accentKey))
         setContent {
             SonicSphereTheme {
                 SonicAppRoot()

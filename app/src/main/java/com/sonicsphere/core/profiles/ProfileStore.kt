@@ -212,6 +212,7 @@ class ProfileStore(
             }
         }
         items.addAll(builtInProfiles())
+        items.addAll(audioProfiles())
         items.addAll(demoProfiles())
         items.addAll(headphoneProfiles())
         mergeBuiltIns()
@@ -304,6 +305,140 @@ class ProfileStore(
                         l("hp_cross", EffectType.CROSSFEED, 0.15f, "level" to 0.15f),
                     ),
                     tags = listOf("casque", "oreillette"), builtIn = true,
+                ),
+            )
+        }
+
+        /**
+         * Ten audio-oriented profiles (ids ap_*). Each one is a complete,
+         * coherent DSP configuration (EQ + bass + clarity / space / dynamics),
+         * not a single-effect shortcut. They can be duplicated and customised.
+         */
+        fun audioProfiles(): List<Profile> {
+            fun eq(vararg g: Float): Map<String, Float> = g.mapIndexed { i, v -> "band$i" to v }.toMap()
+            fun l(id: String, type: EffectType, mix: Float, vararg params: Pair<String, Float>, gainDb: Float = 0f) =
+                LayerConfig(id = id, type = type, enabled = true, mix = mix, gainDb = gainDb, params = params.toMap())
+            fun spatial3d(mix: Float, focus: Float, width: Float, depth: Float, elev: Float, hrtf: Float, keep: Float) =
+                l("ap_3d", EffectType.SPATIAL_3D, mix, "focus" to focus, "width" to width, "depth" to depth, "elevation" to elev, "hrtf" to hrtf, "stereoKeep" to keep)
+            return listOf(
+                Profile(
+                    id = "ap_music", name = "Music",
+                    description = "Écoute musicale équilibrée : légère présence, basses propres, scène spatiale discrète et crossfeed modéré.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        LayerConfig(id = "ap_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(1.5f, 1f, 0f, 0f, 0f, 0.5f, 1f, 1.5f, 1f, 0.5f)),
+                        l("ap_bass", EffectType.BASS_ENHANCE, 0.45f, "boost" to 3.5f, "harmonics" to 0.2f),
+                        spatial3d(0.2f, 0f, 0.45f, 0.12f, 0f, 0.35f, 0.7f),
+                        l("ap_cross", EffectType.CROSSFEED, 0.2f, "level" to 0.2f),
+                    ),
+                    tags = listOf("audio", "musique", "music"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_cinema", name = "Cinema",
+                    description = "Film et séries : champ enveloppant, dialogues clairs, basses maîtrisées et réverbération courte de salle.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        l("ap_imm", EffectType.IMMERSIVE, 0.4f, "width" to 0.75f, "air" to 0.55f, "reflections" to 0.55f),
+                        l("ap_dlg", EffectType.DIALOGUE, 0.5f, "intelligibility" to 0.7f, "warmth" to 0.3f),
+                        l("ap_bass", EffectType.BASS_ENHANCE, 0.4f, "boost" to 4f, "harmonics" to 0.25f),
+                        l("ap_rev", EffectType.REVERB, 0.12f, "room" to 0.68f, "damping" to 0.45f, "width" to 1f, "preDelay" to 22f),
+                        l("ap_comp", EffectType.COMPRESSOR, 0.3f, "threshold" to -24f, "ratio" to 2.5f, "attack" to 20f, "release" to 240f, "knee" to 8f, "makeup" to 1.5f),
+                    ),
+                    tags = listOf("audio", "film", "cinema"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_gaming", name = "Gaming",
+                    description = "Jeu : repérage spatial net (placement large, HRTF marqué), médiums présents pour les pas et voix, graves contrôlés.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        spatial3d(0.45f, 0f, 0.7f, 0.2f, 0f, 0.7f, 0.3f),
+                        LayerConfig(id = "ap_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(1f, 0.5f, 0f, 0.5f, 1f, 2f, 2.5f, 1.5f, 0.5f, 0f)),
+                        l("ap_bass", EffectType.ADAPTIVE_BASS, 0.5f, "maxBoost" to 5f, "target" to 0.3f),
+                        l("ap_comp", EffectType.COMPRESSOR, 0.3f, "threshold" to -22f, "ratio" to 3f, "attack" to 8f, "release" to 140f, "knee" to 6f, "makeup" to 1.5f),
+                    ),
+                    tags = listOf("audio", "jeu", "gaming"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_podcast", name = "Podcast",
+                    description = "Parole : dialogue prioritaire, basses allégées, compression douce pour un niveau stable, aucun mouvement spatial.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        l("ap_dlg", EffectType.DIALOGUE, 0.75f, "intelligibility" to 0.75f, "warmth" to 0.35f),
+                        LayerConfig(id = "ap_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(-3f, -2f, -1f, 0f, 0.5f, 1f, 2f, 1.5f, 0.5f, -0.5f)),
+                        l("ap_comp", EffectType.COMPRESSOR, 0.5f, "threshold" to -24f, "ratio" to 2.5f, "attack" to 15f, "release" to 200f, "knee" to 8f, "makeup" to 1.5f),
+                        l("ap_lim", EffectType.LIMITER, 1f, "ceiling" to 0.9f, "release" to 140f),
+                    ),
+                    tags = listOf("audio", "voix", "podcast"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_classical", name = "Classical",
+                    description = "Classique et acoustique : respect du timbre, légère réverbération de salle, scène large sans exagération des basses.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        LayerConfig(id = "ap_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(0.5f, 0.5f, 0f, 0f, 0f, 0f, 0.5f, 1f, 1.5f, 1.5f)),
+                        l("ap_imm", EffectType.IMMERSIVE, 0.3f, "width" to 0.7f, "air" to 0.5f, "reflections" to 0.5f),
+                        l("ap_rev", EffectType.REVERB, 0.16f, "room" to 0.75f, "damping" to 0.4f, "width" to 1f, "preDelay" to 24f),
+                        l("ap_cross", EffectType.CROSSFEED, 0.25f, "level" to 0.25f),
+                    ),
+                    tags = listOf("audio", "classique", "classical"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_electronic", name = "Electronic",
+                    description = "Électro : basses profondes adaptatives, aigus détaillés, largeur stéréo contrôlée et pulse rythmique discret.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        l("ap_bass", EffectType.ADAPTIVE_BASS, 0.7f, "maxBoost" to 7f, "target" to 0.4f),
+                        l("ap_bass2", EffectType.BASS_ENHANCE, 0.4f, "boost" to 3f, "harmonics" to 0.35f),
+                        l("ap_treble", EffectType.TREBLE_DETAIL, 0.45f, "air" to 3f, "presence" to 1.5f),
+                        l("ap_wide", EffectType.STEREO_WIDENING, 0.3f, "width" to 1.3f, "bassMono" to 150f, "protectMono" to 1f),
+                        l("ap_3d", EffectType.ORBIT_8D, 0.18f, "speed" to 0.08f, "radius" to 0.5f, "depth" to 0.2f, "elevation" to 0.15f, "distance" to 0.3f, "hrtf" to 0.4f, "stereoKeep" to 0.5f, "wobble" to 0.1f, "rhythm" to 0.08f),
+                    ),
+                    tags = listOf("audio", "electro", "electronic"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_rock", name = "Rock",
+                    description = "Rock : guitares et batterie en avant (présence, médiums), graves solides, compression légère pour garder l'énergie.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        LayerConfig(id = "ap_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(2.5f, 2f, 1f, 0f, -0.5f, 0.5f, 1.5f, 2f, 2f, 1.5f)),
+                        l("ap_bass", EffectType.BASS_ENHANCE, 0.5f, "boost" to 4f, "harmonics" to 0.3f),
+                        l("ap_comp", EffectType.COMPRESSOR, 0.35f, "threshold" to -20f, "ratio" to 3f, "attack" to 12f, "release" to 160f, "knee" to 6f, "makeup" to 2f),
+                        l("ap_wide", EffectType.STEREO_WIDENING, 0.2f, "width" to 1.2f, "bassMono" to 140f, "protectMono" to 1f),
+                    ),
+                    tags = listOf("audio", "rock"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_acoustic", name = "Acoustic",
+                    description = "Acoustique et voix-guitare : naturel, chaleur légère, présence douce et petite réverbération boisée.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        LayerConfig(id = "ap_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(0.5f, 1f, 0.5f, 0f, 0.5f, 1f, 1.5f, 1.5f, 1f, 0.5f)),
+                        l("ap_clarity", EffectType.VOCAL_CLARITY, 0.35f, "presence" to 2f, "warmth" to 1.5f, "deharsh" to 0.5f),
+                        l("ap_rev", EffectType.REVERB, 0.1f, "room" to 0.6f, "damping" to 0.5f, "width" to 1f, "preDelay" to 18f),
+                        l("ap_cross", EffectType.CROSSFEED, 0.2f, "level" to 0.2f),
+                    ),
+                    tags = listOf("audio", "acoustique", "acoustic"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_night", name = "Night",
+                    description = "Écoute nocturne : dynamique contenue, voix plus lisibles, basses modérées et plafond de sortie prudent.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        l("ap_night", EffectType.NIGHT_MODE, 0.7f, "amount" to 0.7f),
+                        l("ap_dlg", EffectType.DIALOGUE, 0.4f, "intelligibility" to 0.6f, "warmth" to 0.35f),
+                        LayerConfig(id = "ap_eq", type = EffectType.CUSTOM_EQ, mix = 1f, params = eq(-2f, -1.5f, -0.5f, 0f, 0.5f, 1f, 1f, 0.5f, 0f, -1f)),
+                        l("ap_lim", EffectType.LIMITER, 1f, "ceiling" to 0.85f, "release" to 180f),
+                    ),
+                    tags = listOf("audio", "nuit", "night"), builtIn = true,
+                ),
+                Profile(
+                    id = "ap_neutral", name = "Neutral",
+                    description = "Référence neutre : aucune coloration ajoutée, crossfeed très léger. Point de comparaison pour juger les autres profils.",
+                    modeId = ModeId.CUSTOM,
+                    layers = listOf(
+                        l("ap_cross", EffectType.CROSSFEED, 0.12f, "level" to 0.12f),
+                    ),
+                    tags = listOf("audio", "neutre", "neutral", "reference"), builtIn = true,
                 ),
             )
         }

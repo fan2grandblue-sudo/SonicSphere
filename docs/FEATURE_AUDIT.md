@@ -87,3 +87,29 @@ Statuts : **FONCTIONNELLE (JVM)** = code présent, relié au moteur et couvert p
 - **Capture externe** : bêta, écho/latence possibles, applications non capturables, pas de traitement système global.
 - **Avertissements** : lint 11 avertissements en local (non bloquants ; le runner CI peut en ajouter un, `OldTargetApi`) ; Node.js 20 déprécié pour certaines actions CI.
 - **Dolby** : aucune affiliation ni certification ; « Immersive 360 (Atmos-inspired) » ne décode pas Dolby Atmos.
+
+## 5. Mise à jour 0.3.0-alpha01 — audit et validation (25/12/2026)
+
+Les constats ci-dessus décrivent l'audit 0.2.0-alpha01 (conservé pour l'historique). Pour 0.3.0-alpha01 :
+
+| Fonctionnalité v0.3 | Statut réel | Preuve |
+|---|---|---|
+| Sonic Core + 5 autres visualiseurs (Waveform, Spectrum, Particle Field, Orbital, Neural) | **TESTÉE SUR ÉMULATEUR** (données réelles) | `SonicCoreView` alimenté par `EngineCore` (spectre 48 bandes, `copyWaveform`, sources) ; captures `37_home_playing`, `38_visualizer_waveform`, `39_visualizer_spectrum` ; JVM : `EngineCoreV03Test` (forme d'onde sans allocation, `setHeadPose`) ; fluidité téléphone non mesurée |
+| Studio : EQ graphique 10 bandes, Bass Engine, Clarté, A/B, sauvegarde | **TESTÉE JVM + ÉMULATEUR** | `StudioPresetTest` ; sur émulateur : préréglage Basses affiché, « Appliquer au moteur » → mode CUSTOM + couche Graphic EQ, A/B « Mémoriser A » → « Écouter A » (mode Comparaison A) |
+| 10 profils audio (Music…Neutral) | **TESTÉE JVM** | `ProfilesTest` (48 profils, formules DSP, `audioProfiles`) ; liste dans Préréglages sur émulateur |
+| Head Tracking : activation, méthode, sensibilité, recentrage, compatibilité | **TESTÉE SUR ÉMULATEUR (approximation capteurs)** | `HeadTrackingTest` (zone morte, lissage, bornes, recentrage, wrap, méthodes) ; émulateur : Rotation Vector actif 50 Hz, lacet +1,7°/tangage −24,8° après injection capteurs, recentrage 0,0°, capteur arrêté en pause |
+| Head Tracking natif / caméra | **NON RÉALISABLE ICI** | Aucun protocole standard ni API Android ; listés « Indisponible » dans Appareils, caméra jamais ouverte |
+| Découvrir, Guide 14 fiches, tutoriel | **TESTÉE JVM + ÉMULATEUR (écrans)** | `HelpContentTest` (7 champs par fiche) ; écrans accessibles, tutoriel au premier lancement |
+| Accents, visualiseur par défaut, réinitialisation, éco énergie | **TESTÉE SUR ÉMULATEUR** (accent Cyan puis retour) / JVM (réinitialisation) | `SettingsScreen`, `AccentTheme` ; capture `36_settings_cyan` |
+| MIX / SMART (écrans, combinaisons, explications) | **TESTÉE JVM** (logique) + écran MIX ouvert sur émulateur | `MixEngineTest`, `SmartEngineTest`, `EngineCoreV03Test` ; capture `40_mix` ; écran SMART ouvert après correctif Retour |
+| Overlay flottant | **TESTÉ SUR ÉMULATEUR (Android 15)** | 18 scénarios couverts (voir §12.3 de `SESSION_HANDOFF.md`), dont retrait de permission → fermeture propre |
+| Retour système | **CORRIGÉ ET TESTÉ SUR ÉMULATEUR** | `BackHandler` dans `SonicAppRoot` : retour à l'Accueil depuis les écrans secondaires/onglets |
+| APK Release signé | **CONSTRUIT ET VÉRIFIÉ** | 19 363 030 octets, SHA-256 `9827e957…56e4d`, v2, zipalign, `aapt` OK ; installation et lancement sur émulateur |
+| Téléchargement public | **VÉRIFIÉ APRÈS PUBLICATION** | Lien README → `/releases/latest/download/SonicSphere.apk` → téléchargement anonyme, SHA-256 identique, installation/lancement (voir release et rapport final) |
+
+### Limites v0.3
+
+- Aucun test sur téléphone physique (audio au casque, routes Bluetooth/filaire, appels, latence, batterie, widgets, capture externe).
+- Suivi de tête natif/caméra non implémenté ; mode capteurs = approximation honnête de l'orientation de l'appareil.
+- Overlay : service non-foreground ; survit en arrière-plan tant que `AudioService` est au premier plan ; si le moteur est arrêté, Android peut arrêter le service en arrière-plan.
+- Pas de prétraitement audio système global ; EQ graphique seulement (pas paramétrique à Q libres) ; profils casques génériques.

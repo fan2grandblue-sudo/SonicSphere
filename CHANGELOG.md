@@ -3,6 +3,32 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.0-alpha01] - 2026-12-25
+
+**Expansion majeure.** APK **Release signé** (schéma v2) : `SonicSphere.apk`, `19 363 030` octets, SHA-256 `9827e9578c7d9926e84660667b25ef3598246f49ea3ff24c98d24e8ca2756e4d`. 183 tests JVM réussis, 0 échec. Voir `docs/releases/v0.3.0-alpha01.md` et le rapport final.
+
+### Ajouté
+
+- **Sonic Core** : écran d'accueil recentré sur une sphère noire liquide réactive au flux réel (spectre 48 bandes, basses, médiums, aigus, niveau de sortie, sources spatiales), flare au changement de mode/profil, mode détaillé / léger / désactivé, adaptation automatique si une image dépasse ~42 ms.
+- **6 visualiseurs** : Sonic Core, Waveform (forme d'onde réelle décimée publiée par `EngineCore.copyWaveform`), Spectrum, Particle Field, Orbital, Neural ; sélection, visualiseur par défaut, mode de rendu.
+- **Navigation 7 onglets** : Accueil, Modes, Studio, Préréglages, Appareils, Visualiseur, Paramètres ; écrans secondaires MIX, SMART, Diagnostic, Découvrir, Guide.
+- **Studio** (`core/studio/StudioPreset.kt`, `StudioScreen`) : EQ graphique 10 bandes ±9 dB avec 7 préréglages et réinitialisation, Bass Engine (Boost / Enhancement / Adaptive, intensité, profondeur, harmoniques), Clarté (Voix, Dialogues), comparaison A/B persistante, sauvegarde en profil.
+- **10 profils audio** (`ap_music` … `ap_neutral`) : Music, Cinema, Gaming, Podcast, Classical, Electronic, Rock, Acoustic, Night, Neutral.
+- **Head Tracking** (`core/spatial/HeadTracking.kt`, `audio/SensorHeadTracker.kt`, écran Appareils) : processeur JVM testé (zone morte, sensibilité 0,3–2,5×, lissage 90 ms, bornes ±75°/±35°, recentrage, wrap ±180°), source Android par vecteur de rotation (rotation monde yaw/pitch, repli sans magnétomètre), capteur actif seulement pendant la lecture, application au moteur (`setHeadPose` : azimut des sources spatiales, élévation, rotation Ambisonics). Méthodes caméra et périphérique natif listées **indisponibles**.
+- **Aide intégrée** : `core/help/HelpContent.kt` (14 fiches à 7 champs, 5 étapes de découverte), écrans Découvrir et Guide, tutoriel de première utilisation rejouable.
+- **Personnalisation** : 4 thèmes d'accent dynamiques (`AccentTheme`), visualiseur par défaut, réinitialisation des paramètres (profils et empreintes A/B conservés).
+- **Documentation** : `docs/OPEN_SOURCE_RESEARCH.md`, `docs/releases/v0.3.0-alpha01.md`, README refondu.
+
+### Corrigé / amélioré
+
+- `EngineCore` : export sans allocation d'une forme d'onde décimée (256 points, ~800 Hz) et pose d'orientation appliquée sans recompiler le plan ; le bypass vrai reste inchangé.
+- Overlay : vérifié sur émulateur Android 15 (panneau, Pause, MIX, SMART, ✕, glissement, position mémorisée, masquage 1 min, retour dans l'app, 75 s en arrière-plan). **Corrigé** : le retrait de la permission « Afficher par-dessus les autres applications » pendant l'utilisation ferme maintenant proprement l'overlay et remet le réglage à l'arrêt (écoute de l'AppOp `SYSTEM_ALERT_WINDOW`) ; le bouton retour système ramène à l'Accueil depuis les écrans secondaires et les autres onglets.
+- Tests : 183 tests (dont `HeadTrackingTest`, `StudioPresetTest`, `HelpContentTest`, `EngineCoreV03Test`).
+
+### Limites
+
+- Suivi de tête natif et caméra non implémentés ; aucun traitement audio système global ; pas de validation sur téléphone physique.
+
 ## [0.2.0-alpha01] - 2026-12-25
 
 **Alpha non validée sur appareil.** APK **Release signé** (schéma v2, non debuggable) : `SonicSphere.apk`, 19 084 498 octets, SHA-256 `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968`. **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local) ; `assembleDebug` et `assembleRelease` OK. Aucun test sur téléphone ou émulateur Android : le test physique d'installation et de lancement reste à faire. Détails : `docs/FEATURE_AUDIT.md`, `docs/releases/v0.2.0-alpha01.md`.

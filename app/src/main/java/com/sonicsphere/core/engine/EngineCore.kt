@@ -141,6 +141,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     companion object {
         const val MAX_SPATIAL = 4
         const val SPECTRUM_BANDS = 48
+        const val WAVE_POINTS = 256
         const val FFT_SIZE = 1024
         const val SUB_BLOCK = 64
         const val MAX_VIS = 6
@@ -201,6 +202,15 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private val fftPower = FloatArray(FFT_SIZE / 2 + 1)
     private val spectRing = FloatArray(FFT_SIZE)
     private var spectPos = 0
+    // Decimated output waveform (one sample every ~60 frames = 800 Hz at 48 kHz).
+    private val waveA = FloatArray(WAVE_POINTS)
+    private val waveB = FloatArray(WAVE_POINTS)
+    private val waveRing = FloatArray(WAVE_POINTS)
+    private var wavePos = 0
+    private var waveDecim = 0
+    @Volatile private var wavePublished = 0
+    @Volatile var waveSeq: Long = 0
+        private set
     private val spectrumA = FloatArray(SPECTRUM_BANDS)
     private val spectrumB = FloatArray(SPECTRUM_BANDS)
     @Volatile private var spectrumPublished = 0
@@ -217,6 +227,9 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     @Volatile private var pendingPlan: CompiledPlan? = null
     private var plan: CompiledPlan = CompiledPlan.silent()
     @Volatile var beatPulse: Float = 0f
+    // Head tracking offset (radians, applied on top of layer trajectories). Written by the control/sensor side only.
+    @Volatile private var headYawRad: Float = 0f
+    @Volatile private var headPitchShift: Float = 0f
     private var smoothMasterGain = 1f
     private var masterGainCoeff = 0.002f
     private var bypassBlend = 0f
@@ -262,14 +275,33 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         compressor.reset(); nightComp.reset(); loudness.reset(); adaptive.reset(); limiter.reset()
         Arrays.fill(spectRing, 0f)
         spectPos = 0
+        Arrays.fill(waveRing, 0f); Arrays.fill(waveA, 0f); Arrays.fill(waveB, 0f)
+        wavePos = 0; waveDecim = 0
         bypassBlend = if (plan.bypass) 1f else 0f
         timeSec = 0f
+    }
+
+    /**
+     * Applies an orientation offset from head tracking. [yawDeg] and [pitchDeg]
+     * are smoothed upstream; values are clamped so the scene can never flip.
+     * Safe to call from any thread: only volatile floats are written.
+     */
+    fun setHeadPose(yawDeg: Float, pitchDeg: Float) {
+        headYawRad = (DspMath.clamp(yawDeg, -90f, 90f) * (PI.toFloat() / 180f))
+        headPitchShift = -DspMath.clamp(pitchDeg, -45f, 45f) * (PI.toFloat() / 180f) * 0.65f
     }
 
     /** Copies the latest normalized spectrum (0..1 per band). */
     fun copySpectrum(dest: FloatArray) {
         val src = if (spectrumPublished == 0) spectrumA else spectrumB
         val n = min(dest.size, SPECTRUM_BANDS)
+        System.arraycopy(src, 0, dest, 0, n)
+    }
+
+    /** Copies the latest decimated output waveform (real samples, ~800 Hz, -1..1). */
+    fun copyWaveform(dest: FloatArray) {
+        val src = if (wavePublished == 0) waveA else waveB
+        val n = min(dest.size, WAVE_POINTS)
         System.arraycopy(src, 0, dest, 0, n)
     }
 
@@ -615,7 +647,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 var off = 0
                 while (off < n) {
                     val bn = min(SUB_BLOCK, n - off)
-                    val rot = DspMath.TWO_PI * am.rotationSpeed * (timeSec + off.toFloat() / sampleRate)
+                    val rot = DspMath.TWO_PI * am.rotationSpeed * (timeSec + off.toFloat() / sampleRate) + headYawRad
                     ambisonics.process(spInL, spInR, unitL, unitR, off, bn, rot, am.speakerAngle, am.binaural)
                     off += bn
                 }
@@ -627,7 +659,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 if (visIdx < MAX_VIS) {
                     val v = vis[visIdx++]
                     v.type = EffectType.AMBISONICS; v.mix = am.mix
-                    v.azimuthRad = DspMath.TWO_PI * am.rotationSpeed * (timeSec + n.toFloat() / sampleRate)
+                    v.azimuthRad = DspMath.TWO_PI * am.rotationSpeed * (timeSec + n.toFloat() / sampleRate) + headYawRad
                     v.elevation = 0f; v.distance = 0.25f
                 }
             }
@@ -782,13 +814,19 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     }
 
     private fun poseAt(sp: SpatialPlan, time: Float): SpatialPose {
-        return if (sp.moving) {
+        val base = if (sp.moving) {
             val pulse = DspMath.clamp(beatPulse, 0f, 1f)
             val speed = sp.speedHz * (1f + sp.rhythm * 0.7f * pulse)
             OrbitTrajectory.pose(time, speed, sp.radius, sp.depth, sp.elevationAmount, sp.phaseRad, sp.wobble, sp.baseDistance)
         } else {
             SpatialPose(azimuthRad = sp.focus * (PI.toFloat() / 2f), elevation = sp.elevationAmount, distance = sp.baseDistance)
         }
+        // Head tracking rotates the whole scene: the panner azimuth is limited to the sides
+        // (the HRTF-lite model has no front/back discrimination) and elevation cues shift with pitch.
+        val yaw = headYawRad
+        if (yaw == 0f && headPitchShift == 0f) return base
+        val az = (base.azimuthRad + yaw).coerceIn(-1.5533f, 1.5533f)
+        return base.copy(azimuthRad = az, elevation = (base.elevation + headPitchShift).coerceIn(-1f, 1f))
     }
 
     private fun publishMetersAndSpectrum(n: Int, outL: FloatArray, outR: FloatArray, limGr: Float, compGr: Float, dryBypass: Boolean) {
@@ -822,13 +860,25 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         t.clippingInput = clipCount > 0 && clipCount > n / 1000
         t.bypassBlend = bypassBlend
 
-        // Spectrum from the output mix.
+        // Spectrum and decimated waveform from the output mix.
         for (i in 0 until n) {
             val m = 0.5f * (outL[i] + outR[i])
             spectRing[spectPos++] = m
             if (spectPos >= FFT_SIZE) {
                 spectPos = 0
                 computeSpectrum()
+            }
+            waveDecim++
+            if (waveDecim >= 60) {
+                waveDecim = 0
+                waveRing[wavePos++] = m.coerceIn(-1f, 1f)
+                if (wavePos >= WAVE_POINTS) {
+                    wavePos = 0
+                    val dst = if (wavePublished == 0) waveB else waveA
+                    System.arraycopy(waveRing, 0, dst, 0, WAVE_POINTS)
+                    wavePublished = 1 - wavePublished
+                    waveSeq++
+                }
             }
         }
     }

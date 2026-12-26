@@ -20,6 +20,7 @@ import com.sonicsphere.audio.CaptureStatus
 import com.sonicsphere.audio.DemoSynthSource
 import com.sonicsphere.audio.DeviceMonitor
 import com.sonicsphere.audio.ExternalCapture
+import com.sonicsphere.audio.SensorHeadTracker
 import com.sonicsphere.audio.SignalSource
 import com.sonicsphere.audio.TestToneSource
 import com.sonicsphere.audio.WavLoader
@@ -49,6 +50,10 @@ import com.sonicsphere.core.smart.ContentClass
 import com.sonicsphere.core.smart.SmartConfig
 import com.sonicsphere.core.smart.SmartDecision
 import com.sonicsphere.core.smart.SmartEngine
+import com.sonicsphere.core.spatial.HeadTracking
+import com.sonicsphere.core.spatial.HeadTrackingConfig
+import com.sonicsphere.core.spatial.HeadTrackingMethod
+import com.sonicsphere.core.spatial.HeadTrackingProcessor
 import java.util.Random
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -124,6 +129,21 @@ data class HubState(
     val smartConfig: SmartConfig = SmartConfig(),
     val autoEqReport: String = "",
     val autoEqPending: Boolean = false,
+    val headEnabled: Boolean = false,
+    val headMethod: HeadTrackingMethod = HeadTrackingMethod.SIMULATED,
+    val headEffectiveMethod: HeadTrackingMethod = HeadTrackingMethod.SIMULATED,
+    val headSensitivity: Float = 1f,
+    val headYawDeg: Float = 0f,
+    val headPitchDeg: Float = 0f,
+    val headSensorAvailable: Boolean = false,
+    val headSensorDetail: String? = null,
+    val accentKey: String = "azure",
+    val defaultVisualizer: String = "sonic_core",
+    val visualMode: String = "detailed",
+    val tutorialSeen: Boolean = false,
+    val abStoredA: Boolean = false,
+    val abStoredB: Boolean = false,
+    val abActiveSlot: String = "",
     val message: String = "",
 )
 
@@ -171,6 +191,9 @@ class EngineHub private constructor(private val appContext: Context) {
         private const val MAX_WAV_FRAMES = 6_000_000
         /** Duration of the spectral measurement used by Auto EQ. */
         private const val AUTO_EQ_ANALYSIS_MS = 1600L
+        private val ACCENTS = setOf("azure", "nebula", "cyan", "ember")
+        private val VISUALIZERS = setOf("sonic_core", "waveform", "spectrum", "particles", "orbital", "neural")
+        private val VISUAL_MODES = setOf("detailed", "light", "off")
 
         @Volatile private var instance: EngineHub? = null
 
@@ -228,6 +251,23 @@ class EngineHub private constructor(private val appContext: Context) {
     private var wavName: String = ""
     private var energyMode: Boolean = false
     private var overlayEnabled: Boolean = false
+    // Head tracking (see core/spatial/HeadTracking.kt): phone sensors are only an approximation.
+    private var headEnabled: Boolean = false
+    private var headMethod: HeadTrackingMethod = HeadTrackingMethod.SIMULATED
+    private var headSensitivity: Float = 1f
+    @Volatile private var headYawDeg: Float = 0f
+    @Volatile private var headPitchDeg: Float = 0f
+    private var headSensorDetail: String? = null
+    private val headProcessor = HeadTrackingProcessor()
+    private var headTracker: SensorHeadTracker? = null
+    private var headSensorRunning: Boolean = false
+    private var accentKey: String = "azure"
+    private var defaultVisualizer: String = "sonic_core"
+    private var visualMode: String = "detailed"
+    private var tutorialSeen: Boolean = false
+    private var abA: List<LayerConfig>? = null
+    private var abB: List<LayerConfig>? = null
+    private var abActiveSlot: String = ""
     private var outputOverride: OutputRoute? = null
     private var preferLowLatency: Boolean = true
     private var message: String = ""
@@ -279,6 +319,12 @@ class EngineHub private constructor(private val appContext: Context) {
 
     init {
         loadSettings()
+        headSensorDetail = try { SensorHeadTracker.describe(appContext) } catch (_: Throwable) { null }
+        if (headMethod != HeadTrackingMethod.SIMULATED && !HeadTracking.isAvailable(headMethod, headSensorDetail)) {
+            headMethod = HeadTrackingMethod.SIMULATED
+        }
+        headTracker = SensorHeadTracker(appContext) { yaw, pitch, dt -> onHeadOrientation(yaw, pitch, dt) }
+        applyHeadTrackingLocked()
         deviceMonitor.start()
         currentRoute = deviceMonitor.currentRoute().first
         currentRouteLabel = deviceMonitor.currentRoute().second
@@ -312,6 +358,17 @@ class EngineHub private constructor(private val appContext: Context) {
         }
         prefs.getString("mix_config", null)?.let { stored -> ProfileCodec.decodeMixStored(stored)?.let { mixConfig = it } }
         prefs.getString("smart_config", null)?.let { stored -> ProfileCodec.decodeSmartStored(stored)?.let { smartConfig = it } }
+        headEnabled = prefs.getBoolean("head_enabled", false)
+        headMethod = HeadTrackingMethod.fromKey(prefs.getString("head_method", HeadTrackingMethod.SIMULATED.key))
+        headSensitivity = prefs.getFloat("head_sensitivity", 1f).coerceIn(HeadTrackingProcessor.MIN_SENSITIVITY, HeadTrackingProcessor.MAX_SENSITIVITY)
+        headProcessor.sensitivity = headSensitivity
+        accentKey = prefs.getString("accent_key", "azure") ?: "azure"
+        defaultVisualizer = prefs.getString("default_visualizer", "sonic_core") ?: "sonic_core"
+        visualMode = prefs.getString("visual_mode", "detailed") ?: "detailed"
+        tutorialSeen = prefs.getBoolean("tutorial_seen", false)
+        prefs.getString("ab_a", null)?.let { stored -> ProfileCodec.decodeLayers(stored)?.let { l -> if (l.isNotEmpty()) abA = l } }
+        prefs.getString("ab_b", null)?.let { stored -> ProfileCodec.decodeLayers(stored)?.let { l -> if (l.isNotEmpty()) abB = l } }
+        abActiveSlot = ""
         sourceKindVolatile = sourceKind
     }
 
@@ -329,6 +386,15 @@ class EngineHub private constructor(private val appContext: Context) {
             .putString("custom_layers", ProfileCodec.encodeLayers(customLayers))
             .putString("mix_config", ProfileCodec.encodeMix(mixConfig))
             .putString("smart_config", ProfileCodec.encodeSmart(smartConfig))
+            .putBoolean("head_enabled", headEnabled)
+            .putString("head_method", headMethod.key)
+            .putFloat("head_sensitivity", headSensitivity)
+            .putString("accent_key", accentKey)
+            .putString("default_visualizer", defaultVisualizer)
+            .putString("visual_mode", visualMode)
+            .putBoolean("tutorial_seen", tutorialSeen)
+            .putString("ab_a", abA?.let { ProfileCodec.encodeLayers(it) })
+            .putString("ab_b", abB?.let { ProfileCodec.encodeLayers(it) })
             .apply()
     }
 
@@ -398,6 +464,7 @@ class EngineHub private constructor(private val appContext: Context) {
 
     // ------------------------------------------------------------------ main tick (control thread)
     private fun tick() {
+        syncHeadSensorLocked()
         val now = nowMs()
         val route = effectiveRoute()
         var displayName = Modes.spec(activeMode).name
@@ -552,6 +619,21 @@ class EngineHub private constructor(private val appContext: Context) {
             smartConfig = smartConfig,
             autoEqReport = autoEqReport,
             autoEqPending = autoEqPending,
+            headEnabled = headEnabled,
+            headMethod = headMethod,
+            headEffectiveMethod = HeadTracking.effectiveMethod(HeadTrackingConfig(headEnabled, headMethod, headSensitivity), headSensorDetail),
+            headSensitivity = headSensitivity,
+            headYawDeg = headYawDeg,
+            headPitchDeg = headPitchDeg,
+            headSensorAvailable = headSensorDetail != null,
+            headSensorDetail = headSensorDetail,
+            accentKey = accentKey,
+            defaultVisualizer = defaultVisualizer,
+            visualMode = visualMode,
+            tutorialSeen = tutorialSeen,
+            abStoredA = abA != null,
+            abStoredB = abB != null,
+            abActiveSlot = abActiveSlot,
             message = message,
         )
     }
@@ -1147,6 +1229,218 @@ class EngineHub private constructor(private val appContext: Context) {
 
     fun clearTransientMessage() { post { message = "" } }
 
+    // ------------------------------------------------------------------ head tracking
+
+    /** Applies the current configuration. Control thread only. */
+    private fun applyHeadTrackingLocked() {
+        val effective = HeadTracking.effectiveMethod(HeadTrackingConfig(headEnabled, headMethod, headSensitivity), headSensorDetail)
+        if (headEnabled && effective == HeadTrackingMethod.PHONE_SENSOR) {
+            headProcessor.sensitivity = headSensitivity
+        } else {
+            try { headTracker?.stop() } catch (_: Throwable) {}
+            headSensorRunning = false
+            headProcessor.reset()
+            headYawDeg = 0f
+            headPitchDeg = 0f
+            engine.setHeadPose(0f, 0f)
+        }
+        syncHeadSensorLocked()
+    }
+
+    /**
+     * The orientation sensor only runs while a stream is really playing and the
+     * phone-sensor method is active: it stops on pause to save battery.
+     */
+    private fun syncHeadSensorLocked() {
+        val effective = HeadTracking.effectiveMethod(HeadTrackingConfig(headEnabled, headMethod, headSensitivity), headSensorDetail)
+        val shouldRun = headEnabled && playing && effective == HeadTrackingMethod.PHONE_SENSOR && headTracker?.isAvailable == true
+        if (shouldRun && !headSensorRunning) {
+            headProcessor.recenter()
+            headTracker?.start()
+            headSensorRunning = true
+        } else if (!shouldRun && headSensorRunning) {
+            try { headTracker?.stop() } catch (_: Throwable) {}
+            headSensorRunning = false
+            headProcessor.recenter()
+            headYawDeg = 0f
+            headPitchDeg = 0f
+            engine.setHeadPose(0f, 0f)
+        }
+    }
+
+    /** Called by the sensor thread for each raw orientation sample (device orientation in degrees). */
+    private fun onHeadOrientation(rawYawDeg: Float, rawPitchDeg: Float, dtSec: Float) {
+        if (!headEnabled) return
+        val effective = HeadTracking.effectiveMethod(HeadTrackingConfig(true, headMethod, headSensitivity), headSensorDetail)
+        if (effective != HeadTrackingMethod.PHONE_SENSOR) return
+        headProcessor.sensitivity = headSensitivity
+        headProcessor.process(rawYawDeg, rawPitchDeg, dtSec)
+        headYawDeg = headProcessor.yawDeg
+        headPitchDeg = headProcessor.pitchDeg
+        engine.setHeadPose(headYawDeg, headPitchDeg)
+    }
+
+    fun setHeadTrackingEnabled(enabled: Boolean) {
+        post {
+            headEnabled = enabled
+            applyHeadTrackingLocked()
+            saveSettings()
+            tick()
+        }
+    }
+
+    fun setHeadMethod(method: HeadTrackingMethod) {
+        post {
+            if (!HeadTracking.isAvailable(method, headSensorDetail)) {
+                message = when (method) {
+                    HeadTrackingMethod.CAMERA -> "Suivi par caméra non disponible : non implémenté dans cette version."
+                    HeadTrackingMethod.NATIVE_DEVICE -> "Aucun périphérique natif à suivi de tête pris en charge dans cette version."
+                    HeadTrackingMethod.PHONE_SENSOR -> "Aucun capteur d'orientation sur cet appareil : spatialisation simulée uniquement."
+                    else -> ""
+                }
+                tick()
+                return@post
+            }
+            headMethod = method
+            applyHeadTrackingLocked()
+            saveSettings()
+            tick()
+        }
+    }
+
+    fun setHeadSensitivity(value: Float) {
+        post {
+            headSensitivity = value.coerceIn(HeadTrackingProcessor.MIN_SENSITIVITY, HeadTrackingProcessor.MAX_SENSITIVITY)
+            headProcessor.sensitivity = headSensitivity
+            saveSettings()
+            tick()
+        }
+    }
+
+    fun recenterHead() {
+        post {
+            headProcessor.recenter()
+            headYawDeg = 0f
+            headPitchDeg = 0f
+            engine.setHeadPose(0f, 0f)
+            val effective = HeadTracking.effectiveMethod(HeadTrackingConfig(headEnabled, headMethod, headSensitivity), headSensorDetail)
+            if (headEnabled && effective == HeadTrackingMethod.PHONE_SENSOR) headTracker?.recenter()
+            message = "Scène sonore recentrée"
+            tick()
+        }
+    }
+
+    // ------------------------------------------------------------------ appearance & learning
+    fun setAccent(key: String) {
+        post { accentKey = if (key in ACCENTS) key else "azure"; saveSettings(); tick() }
+    }
+
+    fun setDefaultVisualizer(key: String) {
+        post { defaultVisualizer = if (key in VISUALIZERS) key else "sonic_core"; saveSettings(); tick() }
+    }
+
+    fun setVisualMode(mode: String) {
+        post { visualMode = if (mode in VISUAL_MODES) mode else "detailed"; saveSettings(); tick() }
+    }
+
+    fun markTutorialSeen() { post { tutorialSeen = true; saveSettings(); tick() } }
+
+    fun replayTutorial() { post { tutorialSeen = false; saveSettings(); tick() } }
+
+    // ------------------------------------------------------------------ A/B comparison
+    fun abCapture(slot: String) {
+        post {
+            val snapshot = effectiveLayers.ifEmpty {
+                if (activeMode == ModeId.CUSTOM) customLayers else staticLayersFor(activeMode, effectiveRoute())
+            }.map { it.copy() }
+            if (slot == "A") abA = snapshot else abB = snapshot
+            saveSettings()
+            message = "Empreinte $slot mémorisée (${snapshot.size} couche${if (snapshot.size > 1) "s" else ""})"
+            tick()
+        }
+    }
+
+    fun abApply(slot: String) {
+        post {
+            val snapshot = if (slot == "A") abA else abB
+            if (snapshot == null) {
+                message = "Empreinte $slot vide"
+                tick()
+                return@post
+            }
+            customLayers = snapshot.mapIndexed { i, l ->
+                l.copy(params = EffectSpecs.sanitize(l.type, l.params), mix = l.mix.coerceIn(0f, 1f), gainDb = l.gainDb.coerceIn(-24f, 12f), order = i)
+            }
+            automation = "NONE"
+            mix.stop()
+            smartDecision = null
+            activeMode = ModeId.CUSTOM
+            activeProfileId = null
+            activeProfileName = "Comparaison $slot"
+            bypass = false
+            abActiveSlot = slot
+            lastStaticSig = ""
+            saveSettings()
+            message = "Écoute de l'empreinte $slot"
+            tick()
+        }
+    }
+
+    // ------------------------------------------------------------------ studio
+    /**
+     * Applies Studio layers as CUSTOM and optionally saves them as a profile.
+     * Done entirely on the control thread so the snapshot is consistent.
+     */
+    fun applyStudio(layers: List<LayerConfig>, saveAsName: String? = null) {
+        post {
+            customLayers = layers.mapIndexed { i, l ->
+                l.copy(params = EffectSpecs.sanitize(l.type, l.params), mix = l.mix.coerceIn(0f, 1f), gainDb = l.gainDb.coerceIn(-24f, 12f), order = i)
+            }
+            automation = "NONE"
+            mix.stop()
+            smartDecision = null
+            activeMode = ModeId.CUSTOM
+            activeProfileId = null
+            activeProfileName = null
+            bypass = false
+            abActiveSlot = ""
+            lastStaticSig = ""
+            saveSettings()
+            if (!saveAsName.isNullOrBlank()) {
+                val saved = saveCurrentProfile(saveAsName.trim().take(60), "Réglage créé dans le Studio (EQ, Bass Engine, Clarté)")
+                message = "Studio appliqué et enregistré : « ${saved.name} »"
+            } else {
+                message = "Studio appliqué (mode CUSTOM)"
+            }
+            tick()
+        }
+    }
+
+    // ------------------------------------------------------------------ reset settings
+    fun resetSettings() {
+        post {
+            masterIntensity = 1f
+            masterGainDb = 0f
+            bypass = false
+            energyMode = false
+            outputOverride = null
+            preferLowLatency = true
+            headEnabled = false
+            headMethod = HeadTrackingMethod.SIMULATED
+            headSensitivity = 1f
+            headProcessor.sensitivity = 1f
+            accentKey = "azure"
+            defaultVisualizer = "sonic_core"
+            visualMode = "detailed"
+            testToneHz = 440f
+            applyHeadTrackingLocked()
+            saveSettings()
+            lastStaticSig = ""
+            message = "Paramètres réinitialisés (profils conservés)"
+            tick()
+        }
+    }
+
     // ------------------------------------------------------------------ diagnostics
     fun diagnostics(): DiagnosticsInfo {
         val s = _state.value
@@ -1175,8 +1469,10 @@ class EngineHub private constructor(private val appContext: Context) {
 
     // ------------------------------------------------------------------ visualizer helpers (thread-safe reads)
     fun copySpectrum(dest: FloatArray) = engine.copySpectrum(dest)
+    fun copyWaveform(dest: FloatArray) = engine.copyWaveform(dest)
     fun copySources(dest: Array<LayerVis>): Int = engine.copySources(dest)
     val spectrumSeq: Long get() = engine.spectrumSeq
+    val waveSeq: Long get() = engine.waveSeq
 
     // ------------------------------------------------------------------ service callbacks
     fun onServiceCreated() {

@@ -1,6 +1,7 @@
 package com.sonicsphere.overlay
 
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -124,6 +125,25 @@ class OverlayService : Service() {
         }
     }
 
+    /**
+     * Android 10+ : si l'utilisateur retire SYSTEM_ALERT_WINDOW pendant que l'overlay est
+     * affiché, le système masque la fenêtre sans arrêter le service. On écoute l'AppOp pour
+     * fermer proprement l'overlay (et non laisser un service fantôme avec un toggle « actif »).
+     */
+    private val overlayOpListener = AppOpsManager.OnOpChangedListener { _, _ ->
+        if (overlayView != null && !Settings.canDrawOverlays(this)) {
+            mainHandler.post { onOverlayPermissionLost() }
+        }
+    }
+
+    private fun onOverlayPermissionLost() {
+        if (overlayView == null && !collectorsStarted) return
+        Log.w(TAG, "SYSTEM_ALERT_WINDOW revoked: closing overlay")
+        removeOverlay()
+        if (::hub.isInitialized) runCatching { hub.onOverlayClosedByUser() }
+        stopSelf()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -139,6 +159,12 @@ class OverlayService : Service() {
             return
         }
         collapsed = prefs.getBoolean(KEY_COLLAPSED, true)
+        if (::hub.isInitialized) {
+            runCatching {
+                val appOps = getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+                appOps?.startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, packageName, overlayOpListener)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -175,6 +201,9 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        runCatching {
+            (getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager)?.stopWatchingMode(overlayOpListener)
+        }
         mainHandler.removeCallbacksAndMessages(null)
         removeOverlay()
         scope?.cancel()
