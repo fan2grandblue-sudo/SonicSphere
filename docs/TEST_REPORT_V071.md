@@ -86,8 +86,9 @@ détaillées dans `DSP_VALIDATION_V071.md` et `SPATIAL_VALIDATION_V071.md`. Poin
   la release `v0.7.1-alpha01` (assets `SonicSphere.apk` + `SonicSphere.apk.sha256`) : le
   workflow `Android Release` (run 52005128045) s'est terminé sans construire d'APK car les
   quatre secrets de signature ne sont pas configurés dans le dépôt (étapes 3 à 13 ignorées) ;
-  l'arborescence du tag distant est identique à celle du build local (arbre Git
-  `d13d196a9147fce77d9a975c80e0c6625d043ba0`). L'APK a été joint par un workflow temporaire
+  l'arborescence applicative du tag distant est identique à celle du build local (arbre
+  applicatif Git `d13d196a9147fce77d9a975c80e0c6625d043ba0` ; le tag ajoute des commits de
+  documentation). L'APK a été joint par un workflow temporaire
   après vérification du SHA-256 ; le lien direct de la release a été retéléchargé et son
   SHA-256 comparé (`4ea1bcaa…`).
 - CI : `Android CI` run `52005766973` sur la branche `v0.7.1-alpha01` (commit `50733236`) →
