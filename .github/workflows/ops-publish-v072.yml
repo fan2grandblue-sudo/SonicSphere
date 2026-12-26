@@ -54,10 +54,8 @@ jobs:
           cp -a "$RUNNER_TEMP/payload/." .
           test "$(git status --porcelain | wc -l)" -eq 41
           git add -A
-          git commit -m "feat: Sonic Sphere v0.7.2-alpha01 — normalisation loudness, volume logiciel, navigation Parametres, visualisations" -m "Ajoute la normalisation EBU R128 (OFF/TRACK/SMART), le volume logiciel 0-150 %, les parametres accessibles partout et les 6 visualisations reelles. 344 tests JVM, versionCode 11." -m "🤖 Generated with Freebuff
-Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git commit -m "feat: Sonic Sphere v0.7.2-alpha01 — normalisation loudness, volume logiciel, navigation Parametres, visualisations" -m "Ajoute la normalisation EBU R128 (OFF/TRACK/SMART), le volume logiciel 0-150 %, les parametres accessibles partout et les 6 visualisations reelles. 344 tests JVM, versionCode 11." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git push origin HEAD:refs/heads/v0.7.2-alpha01
-          git rev-parse HEAD > "$RUNNER_TEMP/branch_sha.txt"
           cp docs/releases/v0.7.2-alpha01.md "$RUNNER_TEMP/notes.md"
           echo "BRANCH_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Tag et release preliminaire avec APK signe
