@@ -1,0 +1,92 @@
+name: Ops publish v071 assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag de la release
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 attendu de l'APK
+        required: true
+        type: string
+      part0:
+        description: URL partie 0 (base64)
+        required: true
+        type: string
+      part1:
+        description: URL partie 1 (base64)
+        required: true
+        type: string
+      part2:
+        description: URL partie 2 (base64)
+        required: true
+        type: string
+      part3:
+        description: URL partie 3 (base64)
+        required: true
+        type: string
+      part4:
+        description: URL partie 4 (base64)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Telecharger les parties, reconstruire l'APK et l'attacher a la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          EXPECTED: ${{ inputs.sha256 }}
+          P0: ${{ inputs.part0 }}
+          P1: ${{ inputs.part1 }}
+          P2: ${{ inputs.part2 }}
+          P3: ${{ inputs.part3 }}
+          P4: ${{ inputs.part4 }}
+        run: |
+          set -euo pipefail
+          mkdir -p out dl
+          i=0
+          for u in "$P0" "$P1" "$P2" "$P3" "$P4"; do
+            curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "$u" -o "dl/part$i.b64"
+            i=$((i+1))
+          done
+          ls -l dl
+          cat dl/part0.b64 dl/part1.b64 dl/part2.b64 dl/part3.b64 dl/part4.b64 > dl/all.b64
+          echo "b64 sha256: $(sha256sum dl/all.b64 | cut -d' ' -f1) size $(wc -c < dl/all.b64)"
+          base64 -d dl/all.b64 > out/SonicSphere.apk
+          ls -l out/SonicSphere.apk
+          ACTUAL="$(sha256sum out/SonicSphere.apk | cut -d' ' -f1)"
+          echo "attendu=$EXPECTED actuel=$ACTUAL"
+          test "$EXPECTED" = "$ACTUAL"
+          printf '%s  SonicSphere.apk\n' "$ACTUAL" > out/SonicSphere.apk.sha256
+          cat out/SonicSphere.apk.sha256
+          gh release upload "$TAG" out/SonicSphere.apk out/SonicSphere.apk.sha256 --clobber
+          gh release view "$TAG" --json tagName,isPrerelease,isDraft,url,assets
+      - name: Verifier les liens de telechargement et le SHA-256
+        env:
+          TAG: ${{ inputs.tag }}
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
+          code="$(curl -sIL -o /dev/null -w '%{http_code}' "$BASE/SonicSphere.apk")"
+          echo "HTTP $code pour $BASE/SonicSphere.apk"
+          test "$code" = "200"
+          curl -fsSL "$BASE/SonicSphere.apk" -o /tmp/dl.apk
+          ACTUAL="$(sha256sum /tmp/dl.apk | cut -d' ' -f1)"
+          echo "APK telecharge: $ACTUAL ($(wc -c < /tmp/dl.apk) octets)"
+          test "$EXPECTED" = "$ACTUAL"
+          curl -fsSL "$BASE/SonicSphere.apk.sha256" -o /tmp/dl.sha256
+          cat /tmp/dl.sha256
+          grep -q "$EXPECTED" /tmp/dl.sha256
