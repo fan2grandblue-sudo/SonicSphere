@@ -195,16 +195,24 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
     o.put("playing", state.playing)
     o.put("bypass", state.bypass)
     o.put("accent", state.accentKey)
-    o.put("mode", state.activeMode.name)
+    // Effective mode: during SMART the highlighted mode card must follow the profile SMART really
+    // applies; during MIX no static mode card is active.
+    val effectiveMode = when (state.automation) {
+        "SMART" -> state.smartDecision?.profile ?: state.activeMode
+        "MIX" -> null
+        else -> state.activeMode
+    }
+    o.put("mode", effectiveMode?.name ?: "MIX")
     o.put("modeName", state.activeModeName)
     o.put("profileId", state.activeProfileId ?: JSONObject.NULL)
     o.put("profileName", state.activeProfileName ?: JSONObject.NULL)
     val homeNames = mapOf("ap_music" to "Music", "ap_cinema" to "Cinema", "ap_gaming" to "Gaming", "ap_night" to "Night")
     val id = state.activeProfileId
     val label = when {
+        state.automation == "SMART" -> "SMART"
+        state.automation == "MIX" -> "MIX"
         id != null && homeNames.containsKey(id) -> homeNames[id]
         id != null -> profiles.firstOrNull { it.id == id }?.name ?: "Custom"
-        state.automation == "SMART" -> "SMART"
         state.activeMode == ModeId.ORIGINAL -> "Original"
         else -> state.activeModeName
     }

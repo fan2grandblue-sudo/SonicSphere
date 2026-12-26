@@ -26,6 +26,7 @@ import com.sonicsphere.audio.TestToneSource
 import com.sonicsphere.audio.WavLoader
 import com.sonicsphere.audio.WavSource
 import com.sonicsphere.core.dsp.AutoEq
+import com.sonicsphere.core.engine.AutomationStack
 import com.sonicsphere.core.engine.Conflict
 import com.sonicsphere.core.engine.ConflictDetector
 import com.sonicsphere.core.engine.EffectSpecs
@@ -343,6 +344,7 @@ class EngineHub private constructor(private val appContext: Context) {
     private var autoEqReport: String = ""
 
     private var lastStaticSig: String = ""
+    private var lastMixSig: String = ""
     private var lastMixFrame: com.sonicsphere.core.mix.MixFrame? = null
     private var lastSmartSig: String = ""
     private var lastLayersForConflicts: List<LayerConfig>? = null
@@ -525,38 +527,8 @@ class EngineHub private constructor(private val appContext: Context) {
         if (mode == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(Modes.spec(mode), route)
 
     /** Home "Bass / Clarity / Space" quick controls: real DSP layers appended to the active mode. */
-    private fun withQuickLayers(base: List<LayerConfig>): List<LayerConfig> {
-        if (quickBassDb < 0.05f && quickClarity < 0.005f && quickSpace < 0.005f) return base
-        val out = ArrayList<LayerConfig>(base.size + 3)
-        out.addAll(base)
-        if (quickBassDb >= 0.05f) out += LayerConfig(
-            id = "quick_bass", type = EffectType.BASS_ENHANCE, enabled = true,
-            mix = (0.35f + 0.65f * quickBassDb / 12f).coerceIn(0f, 1f), gainDb = 0f,
-            params = mapOf("boost" to quickBassDb, "harmonics" to 0.3f),
-        )
-        if (quickClarity >= 0.005f) out += LayerConfig(
-            id = "quick_clarity", type = EffectType.VOCAL_CLARITY, enabled = true, mix = 1f, gainDb = 0f,
-            params = mapOf("presence" to (quickClarity * 6f).coerceIn(0f, 6f), "warmth" to 1f, "deharsh" to 0.6f),
-        )
-        if (quickSpace >= 0.005f) out += LayerConfig(
-            id = "quick_space", type = EffectType.SPATIAL_3D, enabled = true, mix = 1f, gainDb = 0f,
-            params = mapOf(
-                "focus" to 0f,
-                "width" to (0.25f + 0.7f * quickSpace).coerceIn(0f, 1f),
-                "depth" to (0.25f * quickSpace).coerceIn(0f, 1f),
-                "elevation" to 0f,
-                "hrtf" to (0.45f * quickSpace).coerceIn(0f, 1f),
-                "stereoKeep" to (1f - 0.45f * quickSpace).coerceIn(0f, 1f),
-            ),
-        )
-        return out.mapIndexed { i, l -> l.copy(order = i) }
-    }
-
-    private fun freezeMotion(layers: List<LayerConfig>): List<LayerConfig> = layers.map { l ->
-        if (l.type == EffectType.ORBIT_4D || l.type == EffectType.ORBIT_8D || l.type == EffectType.LAYER_16D) {
-            l.copy(params = l.params + ("speed" to 0f) + ("rhythm" to 0f))
-        } else l
-    }
+    private fun withQuickLayers(base: List<LayerConfig>): List<LayerConfig> =
+        AutomationStack.withQuickLayers(base, quickBassDb, quickClarity, quickSpace)
 
     private fun compileParams(layers: List<LayerConfig>, layerBypass: Boolean, label: String): EngineParams {
         val limiter = layers.firstOrNull { it.type == EffectType.LIMITER && it.enabled }
@@ -619,33 +591,37 @@ class EngineHub private constructor(private val appContext: Context) {
             "MIX" -> {
                 val frame = mix.frame(now)
                 lastMixFrame = frame
-                val params = compileParams(frame.layers, false, "MIX · ${frame.sceneName}")
-                engine.setParams(params)
-                effectiveLayers = frame.layers
-                stateBypass = false
-                displayName = "MIX · ${frame.sceneName}"
-                updateConflictsIfNeeded(frame.layers)
+                // Quick layers and the A/B bypass stay effective while MIX drives the scenes.
+                val plan = AutomationStack.mixPlan(frame.layers, frame.sceneName, bypass, quickBassDb, quickClarity, quickSpace)
+                val sig = layersSignature(activeMode, plan.engineLayers, plan.bypass)
+                if (sig != lastMixSig) {
+                    lastMixSig = sig
+                    engine.setParams(compileParams(plan.engineLayers, plan.bypass, plan.label))
+                }
+                effectiveLayers = plan.layers
+                stateBypass = plan.bypass
+                displayName = plan.label
+                updateConflictsIfNeeded(plan.layers)
             }
             "SMART" -> {
                 val decision = smart.tick(now)
                 val profileSpec = Modes.spec(decision.profile)
                 val base = if (decision.profile == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(profileSpec, route)
-                val layers = if (decision.freezeMotion) freezeMotion(base) else base
-                val params = compileParams(layers, false, "SMART · ${profileSpec.name}")
-                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile, layers, false)}"
+                // Quick layers and the A/B bypass stay effective while SMART adapts the profile.
+                val plan = AutomationStack.smartPlan(
+                    base, profileSpec.name, decision.freezeMotion, bypass,
+                    quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
+                )
+                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile, plan.layers, plan.bypass)}"
                 if (sig != lastSmartSig) {
                     lastSmartSig = sig
-                    // Decision intensity scales the layers through masterIntensity-independent mixing.
-                    val scaled = params.copy(
-                        layers = params.layers.map { it.copy(mix = (it.mix * (decision.intensity / max(masterIntensity, 0.001f)).coerceIn(0f, 1f)).coerceIn(0f, 1f)) },
-                        masterIntensity = masterIntensity,
-                    )
-                    engine.setParams(scaled)
+                    // Decision intensity scales every layer (quick layers included) in engineLayers.
+                    engine.setParams(compileParams(plan.engineLayers, plan.bypass, plan.label))
                 }
-                effectiveLayers = layers
-                stateBypass = false
-                displayName = "SMART · ${profileSpec.name}"
-                updateConflictsIfNeeded(layers)
+                effectiveLayers = plan.layers
+                stateBypass = plan.bypass
+                displayName = plan.label
+                updateConflictsIfNeeded(plan.layers)
                 smartDecision = decision
             }
             else -> {
@@ -789,7 +765,7 @@ class EngineHub private constructor(private val appContext: Context) {
             musicActive = ms.trackId != null,
             musicPlaying = ms.playing,
             musicBuffering = ms.buffering,
-            musicPreparing = ms.playWhenReady && !ms.playing,
+            musicPreparing = ms.playWhenReady && !ms.playing && !ms.ended,
             musicTrackId = ms.trackId,
             musicTitle = ms.title,
             musicArtist = ms.artist,
@@ -842,16 +818,18 @@ class EngineHub private constructor(private val appContext: Context) {
         post { lastStaticSig = ""; lastSmartSig = ""; tick() }
     }
 
-    /** Routes the main Play control: local music when a track is loaded or preferred, demo source otherwise. */
+    /** Routes the main Play control to the last source the user chose: local music, demo source otherwise. */
     fun play() = post { requestPlay() }
 
     fun pausePlayback() = post { pauseEverything() }
 
-    fun togglePlay() = post { if (playing || music.snapshot.playWhenReady) pauseEverything() else requestPlay() }
+    fun togglePlay() = post { if (playing || music.snapshot.isActive) pauseEverything() else requestPlay() }
 
     private fun requestPlay() {
-        val ms = music.snapshot
-        if (ms.trackId != null || ms.queueSize > 0 || ms.musicPreferred) startMusicPlayback() else startPlayback()
+        // musicPreferred is set when a local track starts (and cleared by the demo generator), so the
+        // main Play button always resumes the source the user was listening to. A loaded library
+        // alone does not hijack playback from the internal demo generator.
+        if (music.snapshot.musicPreferred) startMusicPlayback() else startPlayback()
     }
 
     private fun pauseEverything() {
@@ -887,7 +865,7 @@ class EngineHub private constructor(private val appContext: Context) {
     /** Bridge / mini-player: play or pause the local music player (leaving the legacy demo alone otherwise). */
     fun musicPlayPause() = post {
         val ms = music.snapshot
-        if (ms.playing || ms.playWhenReady) {
+        if (ms.isActive) {
             music.pause()
         } else {
             startMusicPlayback()
@@ -1030,6 +1008,7 @@ class EngineHub private constructor(private val appContext: Context) {
         post {
             automation = "MIX"
             smartDecision = null
+            lastMixSig = ""
             mix.updateConfig(mixConfig)
             mix.start(nowMs())
             tick()
@@ -1037,7 +1016,7 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     fun stopMix() {
-        post { if (automation == "MIX") { automation = "NONE"; mix.stop(); lastStaticSig = "" }; tick() }
+        post { if (automation == "MIX") { automation = "NONE"; mix.stop(); lastStaticSig = ""; lastMixSig = "" }; tick() }
     }
 
     fun pauseMix(paused: Boolean) {

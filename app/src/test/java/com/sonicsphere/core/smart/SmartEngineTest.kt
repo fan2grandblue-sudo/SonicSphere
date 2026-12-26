@@ -4,8 +4,10 @@ import com.sonicsphere.core.modes.ModeId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -158,6 +160,69 @@ class SmartEngineTest {
         assertEquals(0.5f, d.intensity, 0f)
         assertFalse(d.clippingWarning)
         assertFalse(d.freezeMotion)
+    }
+
+    @Test
+    fun audioThreadAnalysisResetKeepsDecisionAndMarksMetricsInvalid() {
+        val engine = SmartEngine()
+        val (l, r) = clickTrack(8.0)
+        feed(engine, l, r)
+        val first = engine.tick(0L)
+        assertTrue("analyzer must be valid before the reset", engine.analyzer.current().valid)
+        val historyBefore = engine.history.size
+
+        // PcmDspStage.reset() calls this from the audio thread on seek / track change / format change.
+        engine.resetAnalysis()
+        assertFalse("the measurement window must be invalid right after a reset", engine.analyzer.current().valid)
+
+        // While the window is invalid SMART holds its previous decision and history (no flapping on seek).
+        val held = engine.tick(1_000L)
+        assertEquals(first.profile, held.profile)
+        assertEquals(first.content, held.content)
+        assertEquals("the decision history must survive a seek", historyBefore, engine.history.size)
+
+        // Fresh audio makes the analyzer valid again.
+        val (l2, r2) = clickTrack(3.0)
+        feed(engine, l2, r2)
+        assertTrue("new audio must publish fresh measurements", engine.analyzer.current().valid)
+        engine.tick(2_000L)
+    }
+
+    @Test
+    fun concurrentAnalysisAndResetRequestsNeverThrow() {
+        val engine = SmartEngine()
+        val (l, r) = clickTrack(2.0)
+        val error = AtomicReference<Throwable?>(null)
+        val audio = Thread {
+            try {
+                val bl = FloatArray(256); val br = FloatArray(256)
+                var off = 0
+                while (off + 256 <= l.size) {
+                    System.arraycopy(l, off, bl, 0, 256)
+                    System.arraycopy(r, off, br, 0, 256)
+                    engine.analyze(bl, br, 256)
+                    off += 256
+                }
+            } catch (t: Throwable) {
+                error.set(t)
+            }
+        }
+        val control = Thread {
+            try {
+                for (i in 0 until 200) {
+                    engine.resetAnalysis()
+                    engine.tick(i * 10L)
+                }
+            } catch (t: Throwable) {
+                error.set(t)
+            }
+        }
+        audio.start(); control.start()
+        audio.join(); control.join()
+        assertNull("concurrent analysis and reset requests must never throw: ${error.get()}", error.get())
+        val (l2, r2) = clickTrack(1.0)
+        feed(engine, l2, r2)
+        assertTrue("analysis must still work after concurrent resets", engine.analyzer.current().valid)
     }
 
     @Test

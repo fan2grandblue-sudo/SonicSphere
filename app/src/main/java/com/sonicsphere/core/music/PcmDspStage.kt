@@ -104,6 +104,7 @@ class PcmDspStage(
         configured = true
         engine.reset()
         resetAlignment()
+        try { smart.resetAnalysis() } catch (_: Throwable) {}
         hooks.onInputFormat(sampleRate, channelCount, isFloat)
     }
 
@@ -113,7 +114,8 @@ class PcmDspStage(
         leftoverCount = 0
         engine.reset()
         resetAlignment()
-        try { smart.reset() } catch (_: Throwable) {}
+        // Audio-thread safe: clears the measurement window only, never the SMART decision state.
+        try { smart.resetAnalysis() } catch (_: Throwable) {}
         hooks.onStreamReset()
     }
 

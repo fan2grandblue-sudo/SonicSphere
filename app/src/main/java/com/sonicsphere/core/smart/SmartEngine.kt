@@ -131,6 +131,7 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
     private val snapB = AnalysisMetrics()
     @Volatile private var published: AnalysisMetrics = snapA
     @Volatile private var publishedIsA = true
+    @Volatile private var resetRequested = false
     private var sampleClockMs = 0L
 
     init {
@@ -148,7 +149,18 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         }
     }
 
+    /**
+     * Requests a reset of the analysis window. Safe to call from any thread: the buffers are
+     * cleared on the next [analyze] call (audio thread) and the published snapshot is marked
+     * invalid immediately so the control thread never reads stale measurements.
+     */
     fun reset() {
+        resetRequested = true
+        published.valid = false
+    }
+
+    /** Audio thread only: clears every analysis buffer and accumulator. */
+    private fun resetBuffers() {
         ringPos = 0; hopCounter = 0; prevMagValid = false
         envFollower.reset()
         java.util.Arrays.fill(prevMag, 0f); java.util.Arrays.fill(envHistory, 0f); java.util.Arrays.fill(rmsHistory, 0f)
@@ -158,7 +170,9 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         onsetSerial = 0; refinedSerial = -1; refinedPeriod = 0f
         onsetPos = 0; onsetCount = 0; lastOnsetSample = -100000L
         totalSamples = 0; silenceSamples = 0
-        published.valid = false
+        sampleClockMs = 0L
+        hopPeak = 0f; hopSqSum = 0.0; hopCount = 0; hopClip = 0
+        hopEnvSum = 0f; hopEnvSqSum = 0f; hopEnvCount = 0
     }
 
     /** Latest published snapshot. Do not modify it. */
@@ -166,6 +180,10 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
 
     /** Audio thread: feeds interleaved-free stereo samples. No allocation. */
     fun analyze(l: FloatArray, r: FloatArray, frames: Int) {
+        if (resetRequested) {
+            resetRequested = false
+            resetBuffers()
+        }
         for (n in 0 until frames) {
             val left = l[n]; val right = r[n]
             val safeL = if (DspMath.isFinite(left)) left else 0f
@@ -519,6 +537,13 @@ class SmartEngine(val sampleRate: Int = 48000) {
             while (_history.size > cfg.historyLimit) _history.removeFirst()
         }
     }
+
+    /**
+     * Audio thread (seek, track change, format change): clears only the analysis window.
+     * The current decision and its history belong to the control thread and stay untouched,
+     * so a seek never mutates the decision state from the audio thread.
+     */
+    fun resetAnalysis() = analyzer.reset()
 
     fun reset() {
         analyzer.reset()
