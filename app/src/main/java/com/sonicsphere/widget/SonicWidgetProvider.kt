@@ -103,6 +103,9 @@ internal object WidgetRenderer {
         }
         val modeText: String = if (bypass) {
             context.getString(R.string.ow_widget_bypass_mode)
+        } else if (state.automation != "NONE") {
+            // Automation stays visible; the base spatial mode chosen with MODE is shown next to it.
+            context.getString(R.string.ow_widget_mode_automation, state.activeModeName, com.sonicsphere.core.modes.Modes.spec(state.activeMode).name)
         } else {
             context.getString(R.string.ow_widget_mode, state.activeModeName)
         }

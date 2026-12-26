@@ -673,9 +673,12 @@ class OverlayService : Service() {
             statusView?.setTextColor(if (state.playing) COLOR_SUCCESS else COLOR_SECONDARY)
         }
 
-        // Mode line.
+        // Mode line. Under MIX/SMART the automation label stays visible and the base spatial
+        // mode selected by the chips is shown next to it.
         val modeText = if (state.bypass) {
             getString(R.string.ow_overlay_bypass_line)
+        } else if (state.automation != "NONE") {
+            getString(R.string.ow_overlay_mode_automation, state.activeModeName, com.sonicsphere.core.modes.Modes.spec(state.activeMode).name)
         } else {
             getString(R.string.ow_overlay_mode, state.activeModeName)
         }
@@ -715,11 +718,12 @@ class OverlayService : Service() {
         }
 
         // Spatial mode chip highlight.
-        val modeChipKey = "${state.activeMode}|${state.automation}|${state.bypass}"
+        val modeChipKey = "${state.activeMode}|${state.bypass}"
         if (modeChipKey != lastModeChipKey) {
             lastModeChipKey = modeChipKey
             for ((i, chip) in spatialModeBtns.withIndex()) {
-                val active = state.automation == "NONE" && state.activeMode == com.sonicsphere.core.engine.QuickControls.SPATIAL_CYCLE.getOrNull(i)
+                // The chips show the base spatial mode, which stays selected while MIX/SMART runs.
+                val active = state.activeMode == com.sonicsphere.core.engine.QuickControls.SPATIAL_CYCLE.getOrNull(i)
                 chip.setTextColor(if (active) COLOR_ACCENT else COLOR_TEXT)
                 val bg = if (active) rounded(COLOR_CHIP_ACTIVE, 14f, COLOR_ACCENT, 1f) else rounded(COLOR_BTN, 14f, COLOR_BTN_STROKE, 1f)
                 chip.background = ripple(bg)

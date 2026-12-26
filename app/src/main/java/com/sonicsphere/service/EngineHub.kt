@@ -37,7 +37,9 @@ import com.sonicsphere.core.engine.EngineTelemetry
 import com.sonicsphere.core.engine.LayerConfig
 import com.sonicsphere.core.engine.LayerVis
 import com.sonicsphere.core.engine.OutputRoute
+import com.sonicsphere.core.engine.SpatialSelection
 import com.sonicsphere.core.mix.MixConfig
+import com.sonicsphere.core.mix.MixFrame
 import com.sonicsphere.core.mix.MixEngine
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
@@ -46,6 +48,7 @@ import com.sonicsphere.core.studio.ClarityMode
 import com.sonicsphere.core.studio.StudioState
 import com.sonicsphere.core.music.Track
 import com.sonicsphere.music.MusicController
+import com.sonicsphere.core.profiles.AutomationRuntimeState
 import com.sonicsphere.core.profiles.ImportResult
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.core.profiles.ProfileCodec
@@ -292,6 +295,11 @@ class EngineHub private constructor(private val appContext: Context) {
     // ------------------------------------------------------------------ control state (control thread only)
     // Read by the audio thread (SMART analysis gate), hence @Volatile.
     @Volatile private var automation: String = "NONE" // NONE | MIX | SMART
+    /** Persisted MIX runtime state (scene, pause, lock); never restarts audio playback by itself. */
+    private var automationState: AutomationRuntimeState = AutomationRuntimeState()
+    private var lastPersistedMixScene: Int = -1
+    private var lastPersistedMixPaused: Boolean = false
+    private var lastPersistedMixLocked: Boolean = false
     private var activeMode: ModeId = ModeId.SPATIAL_3D
     private var customLayers: List<LayerConfig> = defaultCustomLayers()
     private var masterIntensity: Float = 1f
@@ -414,9 +422,17 @@ class EngineHub private constructor(private val appContext: Context) {
         }
         buildInternalSource()
         // Restart the persisted automation engine (MIX/SMART) so the saved choice is really active.
+        // This restores the configuration only: audio playback still needs an explicit user action.
         if (automation == "MIX") {
             mix.updateConfig(mixConfig)
-            mix.start(System.nanoTime() / 1_000_000L)
+            val now = nowMs()
+            val scene = automationState.mixSceneIndex.coerceIn(0, max(0, mixConfig.scenes.size - 1))
+            mix.start(now, scene)
+            if (automationState.mixPaused) mix.pause(now)
+            if (automationState.mixLocked) mix.lock(now)
+            lastPersistedMixScene = scene
+            lastPersistedMixPaused = automationState.mixPaused
+            lastPersistedMixLocked = automationState.mixLocked
         } else if (automation == "SMART") {
             smart.updateConfig(smartConfig)
             smart.reset()
@@ -428,8 +444,7 @@ class EngineHub private constructor(private val appContext: Context) {
         energyMode = prefs.getBoolean("energy_mode", false)
         // Persisted automation mode (MIX/SMART) is restored so the user's choice survives a restart.
         // Engine objects are (re)started in init() after loadSettings().
-        automation = runCatching { prefs.getString("automation", "NONE") ?: "NONE" }
-            .getOrDefault("NONE").let { if (it in setOf("NONE", "MIX", "SMART")) it else "NONE" }
+        automation = SpatialSelection.normalizeAutomation(runCatching { prefs.getString("automation", "NONE") }.getOrNull())
         preferLowLatency = prefs.getBoolean("prefer_low_latency", true)
         // The overlay service is not restarted with the process: its live state always starts as disabled.
         overlayEnabled = false
@@ -450,6 +465,10 @@ class EngineHub private constructor(private val appContext: Context) {
         }
         prefs.getString("mix_config", null)?.let { stored -> ProfileCodec.decodeMixStored(stored)?.let { mixConfig = it } }
         prefs.getString("smart_config", null)?.let { stored -> ProfileCodec.decodeSmartStored(stored)?.let { smartConfig = it } }
+        // Runtime state of MIX (scene, pause, lock). Corrupted or unknown data falls back to defaults.
+        automationState = prefs.getString("automation_state", null)
+            ?.let { runCatching { ProfileCodec.decodeAutomationState(it) }.getOrNull() }
+            ?: AutomationRuntimeState()
         headEnabled = prefs.getBoolean("head_enabled", false)
         headMethod = HeadTrackingMethod.fromKey(prefs.getString("head_method", HeadTrackingMethod.SIMULATED.key))
         headSensitivity = prefs.getFloat("head_sensitivity", 1f).coerceIn(HeadTrackingProcessor.MIN_SENSITIVITY, HeadTrackingProcessor.MAX_SENSITIVITY)
@@ -512,6 +531,7 @@ class EngineHub private constructor(private val appContext: Context) {
             .putBoolean("rhythm_sync", rhythmSync)
             .putBoolean("bt_detect", btDetect)
             .putString("automation", automation)
+            .putString("automation_state", ProfileCodec.encodeAutomationState(automationState))
             .apply()
     }
 
@@ -559,9 +579,9 @@ class EngineHub private constructor(private val appContext: Context) {
         )
     }
 
-    private fun layersSignature(mode: ModeId, layers: List<LayerConfig>, b: Boolean): String {
+    private fun layersSignature(modeKey: String, layers: List<LayerConfig>, b: Boolean): String {
         val sb = StringBuilder(64 + layers.size * 48)
-        sb.append(mode).append('|').append(b).append('|').append(masterIntensity).append('|').append(masterGainDb).append('|').append(effectiveRoute()).append("|lm=").append(music.snapshot.loudnessMatch)
+        sb.append(modeKey).append('|').append(b).append('|').append(masterIntensity).append('|').append(masterGainDb).append('|').append(effectiveRoute()).append("|lm=").append(music.snapshot.loudnessMatch)
         for (l in layers) {
             sb.append('|').append(l.id).append(',').append(l.type).append(',').append(l.enabled).append(',').append(l.mix).append(',').append(l.gainDb)
             if (l.params.isNotEmpty()) {
@@ -604,9 +624,12 @@ class EngineHub private constructor(private val appContext: Context) {
             "MIX" -> {
                 val frame = mix.frame(now)
                 lastMixFrame = frame
+                persistMixRuntimeIfChanged(frame)
                 // Quick layers and the A/B bypass stay effective while MIX drives the scenes.
                 val plan = AutomationStack.mixPlan(frame.layers, frame.sceneName, bypass, quickBassDb, quickClarity, quickSpace)
-                val sig = layersSignature(activeMode, plan.engineLayers, plan.bypass)
+                // The base spatial mode does not drive the sound while MIX runs: it is not part of
+                // the signature, so selecting 3D/4D/8D/16D/360 never recompiles or restarts the engine.
+                val sig = layersSignature("MIX", plan.engineLayers, plan.bypass)
                 if (sig != lastMixSig) {
                     lastMixSig = sig
                     engine.setParams(compileParams(plan.engineLayers, plan.bypass, plan.label))
@@ -625,7 +648,7 @@ class EngineHub private constructor(private val appContext: Context) {
                     base, profileSpec.name, decision.freezeMotion, bypass,
                     quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
                 )
-                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile, plan.layers, plan.bypass)}"
+                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile.name, plan.layers, plan.bypass)}"
                 if (sig != lastSmartSig) {
                     lastSmartSig = sig
                     // Decision intensity scales every layer (quick layers included) in engineLayers.
@@ -639,7 +662,7 @@ class EngineHub private constructor(private val appContext: Context) {
             }
             else -> {
                 val layers = if (activeMode == ModeId.ORIGINAL) emptyList() else withQuickLayers(staticLayersFor(activeMode, route))
-                val sig = layersSignature(activeMode, layers, bypass)
+                val sig = layersSignature(activeMode.name, layers, bypass)
                 if (sig != lastStaticSig) {
                     lastStaticSig = sig
                     val params = if (activeMode == ModeId.ORIGINAL) {
@@ -675,6 +698,25 @@ class EngineHub private constructor(private val appContext: Context) {
         }
         // Widgets refresh on significant state changes; the provider also applies its own rate limit.
         maybeRefreshWidgets(displayName, stateBypass)
+    }
+
+    /**
+     * Persists the stable MIX position (target scene when a crossfade is in progress), pause and
+     * lock flags. Called from the control thread only and writes only on an actual change.
+     */
+    private fun persistMixRuntimeIfChanged(frame: MixFrame) {
+        val scenes = mixConfig.scenes
+        val stableIndex = if (frame.inTransition) {
+            val idx = scenes.indexOfFirst { it.name == frame.nextSceneName }
+            if (idx >= 0) idx else frame.sceneIndex
+        } else frame.sceneIndex
+        if (stableIndex != lastPersistedMixScene || frame.paused != lastPersistedMixPaused || frame.locked != lastPersistedMixLocked) {
+            lastPersistedMixScene = stableIndex
+            lastPersistedMixPaused = frame.paused
+            lastPersistedMixLocked = frame.locked
+            automationState = automationState.copy(mixSceneIndex = stableIndex, mixPaused = frame.paused, mixLocked = frame.locked)
+            prefs.edit().putString("automation_state", ProfileCodec.encodeAutomationState(automationState)).apply()
+        }
     }
 
     private var lastWidgetKey: String = ""
@@ -980,13 +1022,15 @@ class EngineHub private constructor(private val appContext: Context) {
 
     fun selectMode(id: ModeId) {
         post {
-            automation = "NONE"
-            mix.stop()
-            smartDecision = null
-            activeMode = id
+            // v0.7.1: the base spatial mode and the automation mode are independent.
+            // Selecting 3D/4D/8D/16D/360 never stops MIX or SMART and never restarts them.
+            val next = SpatialSelection.select(SpatialSelection.State(activeMode, automation), id)
+            activeMode = next.activeMode
             activeProfileId = null
             activeProfileName = null
-            bypass = false
+            // A static selection leaves bypass so the chosen mode is audible; under automation
+            // the bypass switch is left untouched (only the spatial mode changes).
+            if (!next.automationActive) bypass = false
             lastStaticSig = ""
             saveSettings()
             tick()
@@ -1005,11 +1049,11 @@ class EngineHub private constructor(private val appContext: Context) {
     fun setCustomLayers(layers: List<LayerConfig>) {
         post {
             customLayers = layers.mapIndexed { i, l -> l.copy(params = EffectSpecs.sanitize(l.type, l.params), mix = l.mix.coerceIn(0f, 1f), gainDb = l.gainDb.coerceIn(-24f, 12f), order = i) }
-            automation = "NONE"
+            // Same rule as selectMode: the base mode changes, the automation mode is preserved.
             activeMode = ModeId.CUSTOM
             activeProfileId = null
             activeProfileName = null
-            bypass = false
+            if (automation == "NONE") bypass = false
             lastStaticSig = ""
             saveSettings()
             tick()
@@ -1023,14 +1067,34 @@ class EngineHub private constructor(private val appContext: Context) {
             smartDecision = null
             lastMixSig = ""
             mix.updateConfig(mixConfig)
-            mix.start(nowMs())
+            // Resume on the persisted scene (the scene is part of the saved MIX state).
+            val scene = automationState.mixSceneIndex.coerceIn(0, max(0, mixConfig.scenes.size - 1))
+            mix.start(nowMs(), scene)
+            lastPersistedMixScene = scene
+            lastPersistedMixPaused = false
+            lastPersistedMixLocked = false
+            automationState = automationState.copy(mixSceneIndex = scene, mixPaused = false, mixLocked = false)
             saveSettings()
             tick()
         }
     }
 
     fun stopMix() {
-        post { if (automation == "MIX") { automation = "NONE"; mix.stop(); lastStaticSig = ""; lastMixSig = ""; saveSettings() }; tick() }
+        post {
+            if (automation == "MIX") {
+                automation = "NONE"
+                mix.stop()
+                lastStaticSig = ""
+                lastMixSig = ""
+                lastMixFrame = null
+                // The scene is kept for the next start; pause and lock are engine-transient.
+                automationState = automationState.copy(mixPaused = false, mixLocked = false)
+                lastPersistedMixPaused = false
+                lastPersistedMixLocked = false
+                saveSettings()
+            }
+            tick()
+        }
     }
 
     fun pauseMix(paused: Boolean) {
@@ -1048,6 +1112,9 @@ class EngineHub private constructor(private val appContext: Context) {
     fun updateMixConfig(cfg: MixConfig) {
         post {
             mixConfig = cfg
+            automationState = automationState.copy(
+                mixSceneIndex = automationState.mixSceneIndex.coerceIn(0, max(0, cfg.scenes.size - 1)),
+            )
             mix.updateConfig(cfg)
             saveSettings()
             tick()
@@ -1093,7 +1160,10 @@ class EngineHub private constructor(private val appContext: Context) {
 
     fun lockSmart(locked: Boolean, profile: ModeId? = null) {
         post {
-            smartConfig = smartConfig.copy(locked = locked, lockedProfile = if (locked) profile else null)
+            // Locking without an explicit profile keeps the profile SMART is currently applying,
+            // and persists it so a restart stays locked on the same profile.
+            val effective = if (locked) (profile ?: smartDecision?.profile ?: smart.current().profile) else null
+            smartConfig = smartConfig.copy(locked = locked, lockedProfile = effective)
             smart.updateConfig(smartConfig)
             lastSmartSig = ""
             saveSettings()
