@@ -5,7 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.7.1-alpha01] - 2026-12-26
 
-**MISSION « CONSOLIDATION — STABILITÉ — VALIDATION AUDIO RÉELLE ».** APK **Release signé** : `SonicSphere.apk` (reconstruit par GitHub Actions pour le tag `v0.7.1-alpha01`), SHA-256 dans `SonicSphere.apk.sha256` joint (build local de référence : `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d`), versionCode 10. **296 tests JVM réussis, 0 échec, 0 ignoré** (34 suites) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (protocole livré). Rapport : `docs/PRODUCT_AUDIT_V071.md` · notes : `docs/releases/v0.7.1-alpha01.md`.
+**MISSION « CONSOLIDATION — STABILITÉ — VALIDATION AUDIO RÉELLE ».** APK **Release signé** : `SonicSphere.apk`, 27 358 209 octets, SHA-256 `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d` (fichier `SonicSphere.apk.sha256` joint ; build Release signé local des mêmes sources que le tag `v0.7.1-alpha01`, les secrets de signature n'étant pas configurés dans GitHub Actions), versionCode 10. **296 tests JVM réussis, 0 échec, 0 ignoré** (34 suites) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (protocole livré). Rapport : `docs/PRODUCT_AUDIT_V071.md` · notes : `docs/releases/v0.7.1-alpha01.md`.
 
 ### Corrigé
 

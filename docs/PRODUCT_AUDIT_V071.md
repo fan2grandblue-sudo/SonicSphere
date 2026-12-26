@@ -151,12 +151,24 @@ contournement de protection, aucune double lecture cachée, aucun détournement 
 
 ## J. GitHub et publication
 
-- Branche dédiée `v0.7.1-alpha01` créée depuis `v0.7.0-alpha01` ; `main` non fusionnée.
-- Commits cohérents (voir journal du dépôt).
-- Release préliminaire `v0.7.1-alpha01` : APK Release signé + `SonicSphere.apk.sha256` + notes
-  (`docs/releases/v0.7.1-alpha01.md`), marquée pré-release, ne remplace pas la « latest release ».
-- CI : `Android Release` (build du tag, tests, lint, APK signé, assets) et `Android CI`
-  (déclenché sur la branche) — résultat consigné dans les notes de release publiées.
+- Branche dédiée `v0.7.1-alpha01` créée depuis `v0.7.0-alpha01` (`a880b23`), 3 commits :
+  corrections P0, tests de validation, documentation/version. Tête distante
+  `50733236e76535b8d28d629b85e58ca8ffa3bfd8`, arbre `d13d196a9147fce77d9a975c80e0c6625d043ba0`
+  identique à l'arbre local (`938be81`). `main` n'est pas fusionnée avec la branche.
+- Tag annoté `v0.7.1-alpha01` (`df934218…`) sur la tête de branche.
+- Release préliminaire `v0.7.1-alpha01` (id `498837372`), `prerelease=true`,
+  `make_latest=false` : `SonicSphere.apk` (27 358 209 octets, SHA-256
+  `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d`), `SonicSphere.apk.sha256`
+  et notes (`docs/releases/v0.7.1-alpha01.md`). La « latest release » GitHub reste
+  `v0.5.0-alpha01`.
+- CI : `Android CI` run `52005766973` sur la branche `v0.7.1-alpha01` → **succès** (tests JVM,
+  lint, APK debug, APK release). `Android Release` run `52005128045` sur le tag → succès mais
+  étapes de build ignorées : les quatre secrets de signature ne sont pas configurés dans le
+  dépôt. L'APK publié est donc le build Release signé local des mêmes sources (arbre identique
+  au tag), joint après vérification SHA-256 ; aucun APK non signé n'est publié.
+- Échafaudage de publication temporaire (`ops-push.yml`, `ops-publish-asset.yml`,
+  `ops/v071.part*`) supprimé de `main` (commit `e57d77a6…`) ; `main` ne contient plus aucun
+  fichier de publication.
 
 ## K. Problèmes restants
 

@@ -79,12 +79,21 @@ détaillées dans `DSP_VALIDATION_V071.md` et `SPATIAL_VALIDATION_V071.md`. Poin
 ## 5. Build, lint, manifeste
 
 - `app/build/outputs/apk/debug/app-debug.apk` : 35 311 876 octets.
-- `app/build/outputs/apk/release/app-release.apk` (build local) : 27 358 209 octets, SHA-256
+- `app/build/outputs/apk/release/app-release.apk` : 27 358 209 octets, SHA-256
   `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d`, `versionCode=10`,
   `versionName=0.7.1-alpha01`, `package com.sonicsphere`, signature APK v2 vérifiée
-  (`apksigner verify`), `zipalign -c 4` OK, non debuggable. L'APK publié est reconstruit par
-  GitHub Actions à partir du même commit ; son SHA-256 est consigné dans les notes de release
-  et dans `SonicSphere.apk.sha256` joint.
+  (`apksigner verify`), `zipalign -c 4` OK, non debuggable. **C'est cet APK qui est publié** sur
+  la release `v0.7.1-alpha01` (assets `SonicSphere.apk` + `SonicSphere.apk.sha256`) : le
+  workflow `Android Release` (run 52005128045) s'est terminé sans construire d'APK car les
+  quatre secrets de signature ne sont pas configurés dans le dépôt (étapes 3 à 13 ignorées) ;
+  l'arborescence du tag distant est identique à celle du build local (arbre Git
+  `d13d196a9147fce77d9a975c80e0c6625d043ba0`). L'APK a été joint par un workflow temporaire
+  après vérification du SHA-256 ; le lien direct de la release a été retéléchargé et son
+  SHA-256 comparé (`4ea1bcaa…`).
+- CI : `Android CI` run `52005766973` sur la branche `v0.7.1-alpha01` (commit `50733236`) →
+  **succès** (tâches 6 à 17 : tests JVM, lint, APK debug, APK release, rapports, artefacts) ;
+  `Android Release` run `52005128045` sur le tag `v0.7.1-alpha01` → succès avec étapes de build
+  ignorées (secrets de signature absents).
 - Lint : mêmes familles d'avertissements que v0.7.0 (14 avertissements, 5 informations), aucune
   erreur ; aucune nouvelle règle déclenchée par les fichiers ajoutés.
 - Manifeste : inchangé (aucune permission ajoutée, aucune composante exportée ajoutée).

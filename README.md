@@ -9,7 +9,8 @@
 👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.1-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.1-alpha01/SonicSphere.apk)** 👈
 
 APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.1-alpha01`** (versionCode 10)  
-SHA-256 : fichier `SonicSphere.apk.sha256` joint à la release (valeur publiée dans les notes de release ; build local de référence des mêmes sources : `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d`)
+SHA-256 : `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d` (27 358 209 octets ; fichier `SonicSphere.apk.sha256` joint à la release)  
+L'APK publié est le build Release signé local des mêmes sources que le tag `v0.7.1-alpha01` (même arborescence Git) : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : `docs/PRODUCT_AUDIT_V071.md` §J).
 
 > Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.7.1-alpha01`.
 
