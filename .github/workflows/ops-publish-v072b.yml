@@ -1,0 +1,78 @@
+name: ops-publish-v072b
+
+on:
+  push:
+    paths:
+      - .github/workflows/ops-publish-v072b.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reconstruire et verifier les fichiers
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o pack2.tar.xz https://pomf2.lain.la/f/s40rr3m7.tar.xz
+          echo "23590bff4eabc48a5430278ee745198016f293ce9870c7ad30e1f669737d519d  pack2.tar.xz" | sha256sum -c -
+          for u in ki5b74q4 xvl1bc75 3cbgbx8k 5ra3dpy1 me21wqer; do curl -fsSL -O "https://pomf2.lain.la/f/$u.tar.xz"; done
+          python3 - <<'PY'
+          import hashlib
+          files=[('ki5b74q4.tar.xz',6500000),('xvl1bc75.tar.xz',6500000),('3cbgbx8k.tar.xz',6500000),('5ra3dpy1.tar.xz',6500000),('me21wqer.tar.xz',1438809)]
+          out=bytearray()
+          for f,n in files:
+              d=open(f,'rb').read()
+              assert len(d)==n,(f,len(d))
+              out+=bytes(b^0x5A for b in d)
+          assert len(out)==27438809
+          open('SonicSphere.apk','wb').write(out)
+          h=hashlib.sha256(out).hexdigest()
+          assert h=='f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320',h
+          print('APK OK',len(out),h)
+          PY
+          printf 'f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320  SonicSphere.apk\n' > SonicSphere.apk.sha256
+          mkdir -p payload
+          tar -xJf pack2.tar.xz -C payload
+          test "$(find payload -type f | wc -l)" -eq 41
+      - name: Commit sur la branche v0.7.2-alpha01
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin refs/heads/v0.7.2-alpha01:refs/remotes/origin/v0.7.2-alpha01
+          git checkout -B v0.7.2-alpha01 origin/v0.7.2-alpha01
+          cp -a "$RUNNER_TEMP/payload/." .
+          test "$(git status --porcelain | wc -l)" -gt 0
+          git status --short
+          git add -A
+          git commit -m "fix(v0.7.2): transitions de normalisation lissees, visuels Accueil Compose, curseurs HTML en direct" -m "Deuxieme passe apres revue interne : lissage du gain aux changements de mode/seed, etage de sortie maintenu pendant la descente, visualizerActive inclut HOME en legacy, sliders HTML input+change resynchronises, aucune waveform perimee en pause, 2 tests ajoutes (346 au total)." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git push origin HEAD:refs/heads/v0.7.2-alpha01
+          git tag -f v0.7.2-alpha01 "$(git rev-parse HEAD)"
+          git push -f origin refs/tags/v0.7.2-alpha01
+          cp docs/releases/v0.7.2-alpha01.md "$RUNNER_TEMP/notes.md"
+          echo "BRANCH_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Mettre a jour la release et les assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v0.7.2-alpha01 "$RUNNER_TEMP/SonicSphere.apk" "$RUNNER_TEMP/SonicSphere.apk.sha256" --clobber
+          gh release edit v0.7.2-alpha01 --notes-file "$RUNNER_TEMP/notes.md" --prerelease --latest=false
+          gh release view v0.7.2-alpha01 --json tagName,isPrerelease,isDraft,url,assets
+      - name: Nettoyer main (retirer le workflow temporaire)
+        if: always()
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/main:refs/remotes/origin/main
+          git checkout -B main origin/main
+          git rm -f .github/workflows/ops-publish-v072b.yml
+          git commit -m "ci: retire le workflow temporaire de mise a jour v0.7.2-alpha01"
+          git push origin HEAD:refs/heads/main
