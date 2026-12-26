@@ -40,6 +40,8 @@ import com.sonicsphere.core.mix.MixConfig
 import com.sonicsphere.core.mix.MixEngine
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
+import com.sonicsphere.core.studio.BassMode
+import com.sonicsphere.core.studio.ClarityMode
 import com.sonicsphere.core.studio.StudioState
 import com.sonicsphere.core.profiles.ImportResult
 import com.sonicsphere.core.profiles.Profile
@@ -147,6 +149,19 @@ data class HubState(
     val abActiveSlot: String = "",
     val studio: StudioState = StudioState(),
     val message: String = "",
+    // v0.4 Plasma HTML interface: real engine values + persisted UI preferences.
+    val beat: Float = 0f,
+    val tempoBpm: Float = 0f,
+    val tempoConfidence: Float = 0f,
+    val quickBassDb: Float = 0f,
+    val quickClarity: Float = 0f,
+    val quickSpace: Float = 0f,
+    val uiLang: String = "fr",
+    val uiTheme: String = "dark",
+    val rhythmSync: Boolean = true,
+    val btDetect: Boolean = true,
+    val studioWidener: Boolean = false,
+    val studioWarmth: Boolean = false,
 )
 
 /** Diagnostics snapshot for the Diagnostic screen. */
@@ -194,6 +209,8 @@ class EngineHub private constructor(private val appContext: Context) {
         /** Duration of the spectral measurement used by Auto EQ. */
         private const val AUTO_EQ_ANALYSIS_MS = 1600L
         private val ACCENTS = setOf("azure", "nebula", "cyan", "ember")
+        /** The 5 on-screen Studio EQ columns mapped to the 10-band Studio EQ (62 Hz, 250 Hz, 1 kHz, 4 kHz, 16 kHz). */
+        val STUDIO_EQ_MAP: IntArray = intArrayOf(1, 3, 5, 7, 9)
         private val VISUALIZERS = setOf("sonic_core", "waveform", "spectrum", "particles", "orbital", "neural")
         private val VISUAL_MODES = setOf("detailed", "light", "off")
 
@@ -273,6 +290,15 @@ class EngineHub private constructor(private val appContext: Context) {
     private var abABypass: Boolean = false
     private var abBBypass: Boolean = false
     private var studio: StudioState = StudioState()
+    private var studioWidener: Boolean = false
+    private var studioWarmth: Boolean = false
+    private var quickBassDb: Float = 0f
+    private var quickClarity: Float = 0f
+    private var quickSpace: Float = 0f
+    private var uiLang: String = "fr"
+    private var uiTheme: String = "dark"
+    private var rhythmSync: Boolean = true
+    private var btDetect: Boolean = true
     private var outputOverride: OutputRoute? = null
     private var preferLowLatency: Boolean = true
     private var message: String = ""
@@ -314,9 +340,20 @@ class EngineHub private constructor(private val appContext: Context) {
     private var audioFocusRequest: AudioFocusRequest? = null
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val deviceMonitor = DeviceMonitor(appContext) { route, label ->
+        val previous = currentRoute
         currentRoute = route
         currentRouteLabel = label
-        post { lastStaticSig = ""; lastSmartSig = ""; tick() }
+        post {
+            // Optional Bluetooth headphone detection: applies the real Headphone Adapt mode once per connection.
+            if (btDetect && route == OutputRoute.BLUETOOTH && previous != OutputRoute.BLUETOOTH && automation == "NONE" && activeMode != ModeId.ORIGINAL && activeMode != ModeId.CUSTOM && activeMode != ModeId.HEADPHONE_ADAPT) {
+                activeMode = ModeId.HEADPHONE_ADAPT
+                activeProfileId = null
+                activeProfileName = null
+                bypass = false
+                message = "Casque Bluetooth connecté : mode Headphone Adapt activé"
+            }
+            lastStaticSig = ""; lastSmartSig = ""; tick()
+        }
     }
 
     private val _state = kotlinx.coroutines.flow.MutableStateFlow(HubState())
@@ -376,6 +413,15 @@ class EngineHub private constructor(private val appContext: Context) {
         abABypass = prefs.getBoolean("ab_a_bypass", false)
         abBBypass = prefs.getBoolean("ab_b_bypass", false)
         studio = StudioState.decode(prefs.getString("studio_state", null))
+        studioWidener = prefs.getBoolean("studio_widener", false)
+        studioWarmth = prefs.getBoolean("studio_warmth", false)
+        quickBassDb = prefs.getFloat("quick_bass", 0f).coerceIn(0f, 12f)
+        quickClarity = prefs.getFloat("quick_clarity", 0f).coerceIn(0f, 1f)
+        quickSpace = prefs.getFloat("quick_space", 0f).coerceIn(0f, 1f)
+        uiLang = prefs.getString("ui_lang", "fr") ?: "fr"
+        uiTheme = prefs.getString("ui_theme", "dark") ?: "dark"
+        rhythmSync = prefs.getBoolean("rhythm_sync", true)
+        btDetect = prefs.getBoolean("bt_detect", true)
         abActiveSlot = ""
         sourceKindVolatile = sourceKind
     }
@@ -406,6 +452,15 @@ class EngineHub private constructor(private val appContext: Context) {
             .putBoolean("ab_a_bypass", abABypass)
             .putBoolean("ab_b_bypass", abBBypass)
             .putString("studio_state", studio.encode())
+            .putBoolean("studio_widener", studioWidener)
+            .putBoolean("studio_warmth", studioWarmth)
+            .putFloat("quick_bass", quickBassDb)
+            .putFloat("quick_clarity", quickClarity)
+            .putFloat("quick_space", quickSpace)
+            .putString("ui_lang", uiLang)
+            .putString("ui_theme", uiTheme)
+            .putBoolean("rhythm_sync", rhythmSync)
+            .putBoolean("bt_detect", btDetect)
             .apply()
     }
 
@@ -432,6 +487,34 @@ class EngineHub private constructor(private val appContext: Context) {
 
     private fun staticLayersFor(mode: ModeId, route: OutputRoute): List<LayerConfig> =
         if (mode == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(Modes.spec(mode), route)
+
+    /** Home "Bass / Clarity / Space" quick controls: real DSP layers appended to the active mode. */
+    private fun withQuickLayers(base: List<LayerConfig>): List<LayerConfig> {
+        if (quickBassDb < 0.05f && quickClarity < 0.005f && quickSpace < 0.005f) return base
+        val out = ArrayList<LayerConfig>(base.size + 3)
+        out.addAll(base)
+        if (quickBassDb >= 0.05f) out += LayerConfig(
+            id = "quick_bass", type = EffectType.BASS_ENHANCE, enabled = true,
+            mix = (0.35f + 0.65f * quickBassDb / 12f).coerceIn(0f, 1f), gainDb = 0f,
+            params = mapOf("boost" to quickBassDb, "harmonics" to 0.3f),
+        )
+        if (quickClarity >= 0.005f) out += LayerConfig(
+            id = "quick_clarity", type = EffectType.VOCAL_CLARITY, enabled = true, mix = 1f, gainDb = 0f,
+            params = mapOf("presence" to (quickClarity * 6f).coerceIn(0f, 6f), "warmth" to 1f, "deharsh" to 0.6f),
+        )
+        if (quickSpace >= 0.005f) out += LayerConfig(
+            id = "quick_space", type = EffectType.SPATIAL_3D, enabled = true, mix = 1f, gainDb = 0f,
+            params = mapOf(
+                "focus" to 0f,
+                "width" to (0.25f + 0.7f * quickSpace).coerceIn(0f, 1f),
+                "depth" to (0.25f * quickSpace).coerceIn(0f, 1f),
+                "elevation" to 0f,
+                "hrtf" to (0.45f * quickSpace).coerceIn(0f, 1f),
+                "stereoKeep" to (1f - 0.45f * quickSpace).coerceIn(0f, 1f),
+            ),
+        )
+        return out.mapIndexed { i, l -> l.copy(order = i) }
+    }
 
     private fun freezeMotion(layers: List<LayerConfig>): List<LayerConfig> = layers.map { l ->
         if (l.type == EffectType.ORBIT_4D || l.type == EffectType.ORBIT_8D || l.type == EffectType.LAYER_16D) {
@@ -503,7 +586,6 @@ class EngineHub private constructor(private val appContext: Context) {
                 stateBypass = false
                 displayName = "MIX · ${frame.sceneName}"
                 updateConflictsIfNeeded(frame.layers)
-                engine.beatPulse = 0f
             }
             "SMART" -> {
                 val decision = smart.tick(now)
@@ -525,15 +607,10 @@ class EngineHub private constructor(private val appContext: Context) {
                 stateBypass = false
                 displayName = "SMART · ${profileSpec.name}"
                 updateConflictsIfNeeded(layers)
-                // Rhythm pulse for 8D sync.
-                val m = smart.analyzer.current()
-                if (m.transient && m.tempoConfidence > 0.35f) beatPulse = 1f
-                beatPulse = (beatPulse * 0.82f).coerceIn(0f, 1f)
-                engine.beatPulse = beatPulse
                 smartDecision = decision
             }
             else -> {
-                val layers = if (activeMode == ModeId.ORIGINAL) emptyList() else staticLayersFor(activeMode, route)
+                val layers = if (activeMode == ModeId.ORIGINAL) emptyList() else withQuickLayers(staticLayersFor(activeMode, route))
                 val sig = layersSignature(activeMode, layers, bypass)
                 if (sig != lastStaticSig) {
                     lastStaticSig = sig
@@ -546,9 +623,15 @@ class EngineHub private constructor(private val appContext: Context) {
                 stateBypass = bypass || activeMode == ModeId.ORIGINAL
                 displayName = activeProfileName ?: Modes.spec(activeMode).name
                 updateConflictsIfNeeded(layers)
-                engine.beatPulse = 0f
             }
         }
+
+        // Real onset pulse (all modes) and tempo, from the always-on streaming analyzer.
+        val analyzed = smart.analyzer.current()
+        if (playing && analyzed.transient && analyzed.tempoConfidence > 0.35f) beatPulse = 1f
+        beatPulse = (beatPulse * 0.82f).coerceIn(0f, 1f)
+        if (!playing) beatPulse = 0f
+        engine.beatPulse = beatPulse
 
         // Publish UI state (20 Hz, or 5 Hz in energy saving mode).
         val emitInterval = if (energyMode) 200L else 50L
@@ -647,6 +730,18 @@ class EngineHub private constructor(private val appContext: Context) {
             abActiveSlot = abActiveSlot,
             studio = studio,
             message = message,
+            beat = beatPulse,
+            tempoBpm = if (playing) smart.analyzer.current().tempoBpm else 0f,
+            tempoConfidence = if (playing) smart.analyzer.current().tempoConfidence else 0f,
+            quickBassDb = quickBassDb,
+            quickClarity = quickClarity,
+            quickSpace = quickSpace,
+            uiLang = uiLang,
+            uiTheme = uiTheme,
+            rhythmSync = rhythmSync,
+            btDetect = btDetect,
+            studioWidener = studioWidener,
+            studioWarmth = studioWarmth,
         )
     }
 
@@ -1427,6 +1522,31 @@ class EngineHub private constructor(private val appContext: Context) {
      */
     fun applyStudio(layers: List<LayerConfig>, saveAsName: String? = null) {
         post {
+            studioWidener = false
+            studioWarmth = false
+            applyStudioLayersLocked(layers, saveAsName)
+        }
+    }
+
+    /** Builds and applies Studio layers including the two extra Plasma Studio switches. Runs on the control thread. */
+    private fun studioExtrasLayers(widener: Boolean, warmth: Boolean): List<LayerConfig> {
+        val out = ArrayList<LayerConfig>(2)
+        if (widener) out += LayerConfig(
+            id = "studio_widener", type = EffectType.STEREO_WIDENING, enabled = true, mix = 0.88f, gainDb = 0f,
+            params = mapOf("width" to 1.9f, "bassMono" to 140f, "protectMono" to 1f),
+        )
+        if (warmth) {
+            // "Tube Warmth" is mapped to a real warm tonal tilt (EQ), not to a lamp saturation stage.
+            val curve = floatArrayOf(2f, 2.5f, 2.5f, 2f, 1f, 0.5f, -0.5f, -1f, -1.5f, -2f)
+            val params = LinkedHashMap<String, Float>(curve.size)
+            for (i in curve.indices) params["band$i"] = curve[i]
+            out += LayerConfig(id = "studio_warmth", type = EffectType.CUSTOM_EQ, enabled = true, mix = 1f, gainDb = 0f, params = params)
+        }
+        return out
+    }
+
+    private fun applyStudioLayersLocked(layers: List<LayerConfig>, saveAsName: String?) {
+        run {
             customLayers = layers.mapIndexed { i, l ->
                 l.copy(params = EffectSpecs.sanitize(l.type, l.params), mix = l.mix.coerceIn(0f, 1f), gainDb = l.gainDb.coerceIn(-24f, 12f), order = i)
             }
@@ -1450,6 +1570,113 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
+    /** Applies a Studio snapshot plus the Widener / Warmth switches (used by the HTML Studio page). */
+    fun applyStudioUi(next: StudioState, widener: Boolean, warmth: Boolean) {
+        post {
+            studio = next.sanitized()
+            studioWidener = widener
+            studioWarmth = warmth
+            applyStudioLayersLocked(studio.toLayers() + studioExtrasLayers(widener, warmth), null)
+        }
+    }
+
+    /** Cycles one of the 5 on-screen EQ bands (+1 dB per tap, wrapping inside -9..+9 dB). */
+    fun adjustStudioEq(col: Int, deltaDb: Float) {
+        val band = STUDIO_EQ_MAP.getOrNull(col) ?: return
+        post {
+            val bands = studio.eqBands.toMutableList()
+            var v = bands.getOrElse(band) { 0f } + deltaDb
+            if (v > StudioState.MAX_EQ_GAIN_DB + 0.01f) v = -StudioState.MAX_EQ_GAIN_DB
+            if (v < -StudioState.MAX_EQ_GAIN_DB - 0.01f) v = StudioState.MAX_EQ_GAIN_DB
+            bands[band] = v.coerceIn(-StudioState.MAX_EQ_GAIN_DB, StudioState.MAX_EQ_GAIN_DB)
+            studio = studio.copy(eqBands = bands).sanitized()
+            saveSettings()
+            applyStudioLayersLocked(studio.toLayers() + studioExtrasLayers(studioWidener, studioWarmth), null)
+        }
+    }
+
+    /** Toggles the four Studio DSP modules. "warmth" is a warm EQ tilt; the others are real DSP effects. */
+    fun toggleStudioDsp(kind: String, on: Boolean) {
+        post {
+            if (kind == "widener") studioWidener = on
+            if (kind == "warmth") studioWarmth = on
+            val next = when (kind) {
+                "bass" -> studio.copy(
+                    bassMode = if (on) BassMode.ENHANCE else BassMode.OFF,
+                    bassDepth = if (studio.bassDepth < 1f) 6f else studio.bassDepth,
+                    bassIntensity = if (studio.bassIntensity < 0.1f) 0.8f else studio.bassIntensity,
+                    bassHarmonics = 0.35f,
+                )
+                "clarity" -> studio.copy(
+                    clarityMode = if (on) ClarityMode.VOCAL else ClarityMode.OFF,
+                    clarityIntensity = if (studio.clarityIntensity < 0.1f) 0.7f else studio.clarityIntensity,
+                )
+                else -> studio
+            }
+            studio = next.sanitized()
+            saveSettings()
+            applyStudioLayersLocked(studio.toLayers() + studioExtrasLayers(studioWidener, studioWarmth), null)
+        }
+    }
+
+    /** Home quick tone controls (Bass dB 0..12, Clarity 0..1, Space 0..1). */
+    fun setQuickTone(bassDb: Float, clarity: Float, space: Float) {
+        post {
+            quickBassDb = if (bassDb.isNaN()) 0f else bassDb.coerceIn(0f, 12f)
+            quickClarity = if (clarity.isNaN()) 0f else clarity.coerceIn(0f, 1f)
+            quickSpace = if (space.isNaN()) 0f else space.coerceIn(0f, 1f)
+            lastStaticSig = ""
+            saveSettings()
+            tick()
+        }
+    }
+
+    /** Persisted interface preferences of the Plasma HTML screens. */
+    fun setUiPref(kind: String, value: String) {
+        post {
+            when (kind) {
+                "lang" -> uiLang = if (value in setOf("fr", "en", "es", "de")) value else "fr"
+                "theme" -> uiTheme = if (value in setOf("dark", "light", "system")) value else "dark"
+                "rhythm" -> rhythmSync = value == "true" || value == "1"
+                "bt" -> btDetect = value == "true" || value == "1"
+            }
+            saveSettings()
+            tick()
+        }
+    }
+
+    /** Applies a preset by id (used by the HTML presets / home screens). */
+    fun applyPresetById(id: String) {
+        val p = profiles.value.firstOrNull { it.id == id }
+        if (p == null) {
+            post { message = "Profil introuvable : $id"; tick() }
+        } else {
+            applyProfile(p)
+        }
+    }
+
+    /** Home PRESET card: cycles through the four real audio profiles. */
+    fun cycleHomePreset() {
+        val order = listOf("ap_music", "ap_cinema", "ap_gaming", "ap_night")
+        val cur = order.indexOf(activeProfileId)
+        val next = profiles.value.firstOrNull { it.id == order[(cur + 1) % order.size] }
+        if (next == null) {
+            post { message = "Profil audio introuvable"; tick() }
+        } else {
+            applyProfile(next)
+        }
+    }
+
+    /** "+ NEW PRESET" on the HTML Presets page: saves the current engine state under a unique default name. */
+    fun savePresetQuick() {
+        post {
+            val names = profileStore.all().map { it.name }.toSet()
+            var n = 1
+            while ("Preset $n" in names) n++
+            saveCurrentProfile("Preset $n", "Enregistré depuis la page Presets")
+        }
+    }
+
     // ------------------------------------------------------------------ reset settings
     fun resetSettings() {
         post {
@@ -1468,6 +1695,15 @@ class EngineHub private constructor(private val appContext: Context) {
             visualMode = "detailed"
             testToneHz = 440f
             studio = StudioState()
+            studioWidener = false
+            studioWarmth = false
+            quickBassDb = 0f
+            quickClarity = 0f
+            quickSpace = 0f
+            uiLang = "fr"
+            uiTheme = "dark"
+            rhythmSync = true
+            btDetect = true
             applyHeadTrackingLocked()
             saveSettings()
             lastStaticSig = ""
@@ -1643,10 +1879,8 @@ class EngineHub private constructor(private val appContext: Context) {
                     }
                 }
 
-                // 2. Signal analysis of the pre-DSP signal (SMART and Auto EQ) --
-                if (automation == "SMART" || autoEqPending) {
-                    try { smart.analyze(inL, inR, BLOCK_FRAMES) } catch (_: Throwable) {}
-                }
+                // 2. Signal analysis of the pre-DSP signal (always on: real tempo, onsets and SMART) --
+                try { smart.analyze(inL, inR, BLOCK_FRAMES) } catch (_: Throwable) {}
 
                 // 3. DSP ---------------------------------------------------------
                 try {

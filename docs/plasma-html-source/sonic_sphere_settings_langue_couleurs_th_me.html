@@ -1,0 +1,350 @@
+<!DOCTYPE html><html lang="fr" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sonic Sphere — Paramètres</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#2DD4BF',
+        'light-primary': '#006B5F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#2DD4BF',
+        'light-on-primary-container': '#00574D',
+        'light-secondary': '#34675F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#B5EADF',
+        'light-on-secondary-container': '#396B63',
+        'light-tertiary': '#8D4F00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFAC5A',
+        'light-on-tertiary-container': '#744000',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F4FBF8',
+        'light-on-background': '#161D1B',
+        'light-surface': '#F4FBF8',
+        'light-surface-container-low': '#EEF5F2',
+        'light-surface-container': '#E8EFEC',
+        'light-surface-container-high': '#E2EAE7',
+        'light-surface-container-highest': '#DDE4E1',
+        'light-on-surface': '#161D1B',
+        'light-on-surface-variant': '#3C4A46',
+        'light-outline': '#6B7A76',
+        'light-outline-variant': '#BACAC5',
+        'dark-primary': '#57F1DB',
+        'dark-on-primary': '#003731',
+        'dark-primary-container': '#2DD4BF',
+        'dark-on-primary-container': '#00574D',
+        'dark-secondary': '#9CD1C6',
+        'dark-on-secondary': '#003731',
+        'dark-secondary-container': '#1A4F47',
+        'dark-on-secondary-container': '#8BBFB5',
+        'dark-tertiary': '#FFD1AA',
+        'dark-on-tertiary': '#4B2800',
+        'dark-tertiary-container': '#FFAC5A',
+        'dark-on-tertiary-container': '#744000',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0E1513',
+        'dark-on-background': '#DDE4E1',
+        'dark-surface': '#0E1513',
+        'dark-surface-container-low': '#161D1B',
+        'dark-surface-container': '#1A211F',
+        'dark-surface-container-high': '#242B2A',
+        'dark-surface-container-highest': '#2F3634',
+        'dark-on-surface': '#DDE4E1',
+        'dark-on-surface-variant': '#BACAC5',
+        'dark-outline': '#859490',
+        'dark-outline-variant': '#3C4A46',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Wix Madefor Display"', 'sans-serif'],
+        'body': ['"Ubuntu"', 'sans-serif'],
+        'label': ['"Red Hat Mono"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['38px', { lineHeight: '44px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['22px', { lineHeight: '28px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '260ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@400;500;600&amp;family=Ubuntu:wght@400;500;700&amp;family=Wix+Madefor+Display:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    :root {
+      --p-primary: #C084FC;
+      --p-secondary: #F472B6;
+      --p-glow: rgba(168, 85, 247, 0.20);
+      --p-glow-soft: rgba(244, 114, 182, 0.08);
+      --bg-base: #09080E;
+      --panel-bg: rgba(17, 15, 26, 0.78);
+      --panel-border: rgba(192, 132, 252, 0.14);
+      --text-main: #DDE4E1;
+      --text-muted: #9CA3AF;
+    }
+    .theme-light {
+      --bg-base: #F4F5FA;
+      --panel-bg: rgba(255, 255, 255, 0.90);
+      --panel-border: rgba(124, 58, 237, 0.18);
+      --text-main: #111827;
+      --text-muted: #4B5563;
+    }
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    .sober-void {
+      background:
+        radial-gradient(circle at 50% 18%, var(--p-glow) 0%, var(--p-glow-soft) 28%, transparent 58%),
+        var(--bg-base);
+      color: var(--text-main);
+    }
+    .sober-panel {
+      background: var(--panel-bg);
+      border-color: var(--panel-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .sober-pill-active {
+      background: var(--p-glow);
+      border-color: var(--p-primary);
+    }
+    .accent-text { color: var(--p-primary); }
+    .accent-rose { color: var(--p-secondary); }
+    .accent-bg { background-color: var(--p-primary); }
+    .muted-text { color: var(--text-muted); }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+  <div id="settings-root" class="relative min-h-[884px] max-w-[390px] mx-auto sober-void flex flex-col justify-between overflow-hidden pb-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Task Flow Header -->
+    <header class="relative z-20 px-page-margin pt-gutter-lg flex items-center justify-between gap-gutter-sm">
+      <a href="../anim-plasma-orb/SonicPlasmaWave.html" aria-label="Back to Home" class="w-10 h-10 rounded-md sober-panel border flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+      </a>
+      <div class="flex-1 min-w-0 text-center">
+        <span class="font-mono text-label-sm accent-rose uppercase tracking-widest block" data-design-text-token="label-sm">SONIC SPHERE</span>
+        <h1 id="st-title" class="font-display text-headline-md tracking-tight" data-design-text-token="headline-md">Paramètres</h1>
+      </div>
+      <div class="w-10 h-10 shrink-0"></div>
+    </header>
+
+    <main class="relative z-10 flex-1 flex flex-col px-page-margin pt-gutter-lg gap-gutter-lg">
+
+      <!-- Language Selector -->
+      <section class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <span id="st-lang-label" class="font-mono text-label-sm muted-text uppercase tracking-wider" data-design-text-token="label-sm">LANGUE</span>
+          <span id="st-lang-active" class="font-mono text-label-sm accent-text uppercase" data-design-text-token="label-sm">FRANÇAIS</span>
+        </div>
+        <div class="grid grid-cols-2 gap-gutter-xs" id="lang-grid">
+          <button type="button" data-lang="fr" data-label="FRANÇAIS" data-title="Paramètres" data-theme-lbl="THÈME" data-color-lbl="COULEURS" data-engine-lbl="MOTEUR AUDIO" class="lang-btn min-h-11 rounded-lg sober-pill-active border px-gutter-md flex items-center justify-between font-body text-body-md font-medium cursor-pointer">
+            <span>Français</span>
+            <span class="font-mono text-label-sm accent-rose" data-design-text-token="label-sm">FR</span>
+          </button>
+          <button type="button" data-lang="en" data-label="ENGLISH" data-title="Settings" data-theme-lbl="THEME" data-color-lbl="ACCENT COLORS" data-engine-lbl="AUDIO ENGINE" class="lang-btn min-h-11 rounded-lg sober-panel border px-gutter-md flex items-center justify-between font-body text-body-md cursor-pointer">
+            <span>English</span>
+            <span class="font-mono text-label-sm muted-text" data-design-text-token="label-sm">EN</span>
+          </button>
+          <button type="button" data-lang="es" data-label="ESPAÑOL" data-title="Ajustes" data-theme-lbl="TEMA" data-color-lbl="COLORES" data-engine-lbl="MOTOR DE AUDIO" class="lang-btn min-h-11 rounded-lg sober-panel border px-gutter-md flex items-center justify-between font-body text-body-md cursor-pointer">
+            <span>Español</span>
+            <span class="font-mono text-label-sm muted-text" data-design-text-token="label-sm">ES</span>
+          </button>
+          <button type="button" data-lang="de" data-label="DEUTSCH" data-title="Einstellungen" data-theme-lbl="DESIGN" data-color-lbl="FARBEN" data-engine-lbl="AUDIO-ENGINE" class="lang-btn min-h-11 rounded-lg sober-panel border px-gutter-md flex items-center justify-between font-body text-body-md cursor-pointer">
+            <span>Deutsch</span>
+            <span class="font-mono text-label-sm muted-text" data-design-text-token="label-sm">DE</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Theme Polarity Selector -->
+      <section class="flex flex-col gap-gutter-sm">
+        <span id="st-theme-label" class="font-mono text-label-sm muted-text uppercase tracking-wider" data-design-text-token="label-sm">THÈME</span>
+        <div class="grid grid-cols-3 gap-gutter-xs">
+          <button type="button" data-theme="dark" class="theme-btn min-h-11 rounded-lg sober-pill-active border flex items-center justify-center gap-gutter-xs font-mono text-mono-sm font-medium cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">dark_mode</span>
+            <span data-design-text-token="mono-sm">Sombre</span>
+          </button>
+          <button type="button" data-theme="light" class="theme-btn min-h-11 rounded-lg sober-panel border flex items-center justify-center gap-gutter-xs font-mono text-mono-sm font-medium cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">light_mode</span>
+            <span data-design-text-token="mono-sm">Clair</span>
+          </button>
+          <button type="button" data-theme="system" class="theme-btn min-h-11 rounded-lg sober-panel border flex items-center justify-center gap-gutter-xs font-mono text-mono-sm font-medium cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">contrast</span>
+            <span data-design-text-token="mono-sm">Auto</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Color Palette Selector -->
+      <section class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <span id="st-color-label" class="font-mono text-label-sm muted-text uppercase tracking-wider" data-design-text-token="label-sm">COULEURS</span>
+          <span id="st-color-name" class="font-mono text-label-sm accent-rose uppercase" data-design-text-token="label-sm">ULTRAVIOLET</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" data-name="ULTRAVIOLET" data-p="#C084FC" data-s="#F472B6" data-g="rgba(168, 85, 247, 0.20)" class="color-btn sober-pill-active rounded-lg border p-gutter-md flex items-center gap-gutter-sm text-left cursor-pointer">
+            <span class="w-6 h-6 rounded-full shrink-0" style="background: linear-gradient(135deg, #C084FC, #F472B6);"></span>
+            <span class="font-display text-title-md" data-design-text-token="title-md">Ultraviolet</span>
+          </button>
+
+          <button type="button" data-name="COBALT &amp; ICE" data-p="#38BDF8" data-s="#E0F2FE" data-g="rgba(56, 189, 248, 0.20)" class="color-btn sober-panel rounded-lg border p-gutter-md flex items-center gap-gutter-sm text-left cursor-pointer">
+            <span class="w-6 h-6 rounded-full shrink-0" style="background: linear-gradient(135deg, #38BDF8, #E0F2FE);"></span>
+            <span class="font-display text-title-md" data-design-text-token="title-md">Cobalt</span>
+          </button>
+
+          <button type="button" data-name="AMBER TITANIUM" data-p="#F59E0B" data-s="#E2E8F0" data-g="rgba(245, 158, 11, 0.18)" class="color-btn sober-panel rounded-lg border p-gutter-md flex items-center gap-gutter-sm text-left cursor-pointer">
+            <span class="w-6 h-6 rounded-full shrink-0" style="background: linear-gradient(135deg, #F59E0B, #E2E8F0);"></span>
+            <span class="font-display text-title-md" data-design-text-token="title-md">Ambre</span>
+          </button>
+
+          <button type="button" data-name="ABYSSAL CYAN" data-p="#57F1DB" data-s="#9CD1C6" data-g="rgba(87, 241, 219, 0.18)" class="color-btn sober-panel rounded-lg border p-gutter-md flex items-center gap-gutter-sm text-left cursor-pointer">
+            <span class="w-6 h-6 rounded-full shrink-0" style="background: linear-gradient(135deg, #57F1DB, #9CD1C6);"></span>
+            <span class="font-display text-title-md" data-design-text-token="title-md">Abyssal</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Audio Engine Toggles -->
+      <section class="flex flex-col gap-gutter-sm">
+        <span id="st-engine-label" class="font-mono text-label-sm muted-text uppercase tracking-wider" data-design-text-token="label-sm">MOTEUR AUDIO</span>
+
+        <button type="button" class="eng-toggle sober-panel rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm text-left cursor-pointer">
+          <div>
+            <span class="font-display text-title-md block" data-design-text-token="title-md">Synchronisation Rythme</span>
+            <span class="font-body text-body-sm font-normal muted-text block" data-design-text-token="body-sm">Anime l&#39;orbe central selon le tempo</span>
+          </div>
+          <span class="eng-state font-mono text-mono-sm font-medium accent-rose uppercase" data-design-text-token="mono-sm">ON</span>
+        </button>
+
+        <button type="button" class="eng-toggle sober-panel rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm text-left cursor-pointer">
+          <div>
+            <span class="font-display text-title-md block" data-design-text-token="title-md">Détection Casque Bluetooth</span>
+            <span class="font-body text-body-sm font-normal muted-text block" data-design-text-token="body-sm">Active le profil audio à la connexion</span>
+          </div>
+          <span class="eng-state font-mono text-mono-sm font-medium accent-rose uppercase" data-design-text-token="mono-sm">ON</span>
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const settingsRoot = document.getElementById('settings-root');
+      const stTitle = document.getElementById('st-title');
+      const stThemeLbl = document.getElementById('st-theme-label');
+      const stColorLbl = document.getElementById('st-color-label');
+      const stEngineLbl = document.getElementById('st-engine-label');
+      const stLangActive = document.getElementById('st-lang-active');
+      const stColorName = document.getElementById('st-color-name');
+
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.lang-btn').forEach(b => {
+            b.className = 'lang-btn min-h-11 rounded-lg sober-panel border px-gutter-md flex items-center justify-between font-body text-body-md cursor-pointer';
+          });
+          btn.className = 'lang-btn min-h-11 rounded-lg sober-pill-active border px-gutter-md flex items-center justify-between font-body text-body-md font-medium cursor-pointer';
+          stLangActive.textContent = btn.dataset.label;
+          stTitle.textContent = btn.dataset.title;
+          stThemeLbl.textContent = btn.dataset.themeLbl;
+          stColorLbl.textContent = btn.dataset.colorLbl;
+          stEngineLbl.textContent = btn.dataset.engineLbl;
+        });
+      });
+
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.theme-btn').forEach(b => {
+            b.className = 'theme-btn min-h-11 rounded-lg sober-panel border flex items-center justify-center gap-gutter-xs font-mono text-mono-sm font-medium cursor-pointer';
+          });
+          btn.className = 'theme-btn min-h-11 rounded-lg sober-pill-active border flex items-center justify-center gap-gutter-xs font-mono text-mono-sm font-medium cursor-pointer';
+          if (btn.dataset.theme === 'light') {
+            settingsRoot.classList.add('theme-light');
+          } else {
+            settingsRoot.classList.remove('theme-light');
+          }
+        });
+      });
+
+      document.querySelectorAll('.color-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.color-btn').forEach(b => {
+            b.className = 'color-btn sober-panel rounded-lg border p-gutter-md flex items-center gap-gutter-sm text-left cursor-pointer';
+          });
+          btn.className = 'color-btn sober-pill-active rounded-lg border p-gutter-md flex items-center gap-gutter-sm text-left cursor-pointer';
+          root.style.setProperty('--p-primary', btn.dataset.p);
+          root.style.setProperty('--p-secondary', btn.dataset.s);
+          root.style.setProperty('--p-glow', btn.dataset.g);
+          stColorName.textContent = btn.dataset.name;
+        });
+      });
+
+      document.querySelectorAll('.eng-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const state = btn.querySelector('.eng-state');
+          const isOn = state.textContent === 'ON';
+          state.textContent = isOn ? 'OFF' : 'ON';
+          state.className = isOn
+            ? 'eng-state font-mono text-mono-sm font-medium muted-text uppercase'
+            : 'eng-state font-mono text-mono-sm font-medium accent-rose uppercase';
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

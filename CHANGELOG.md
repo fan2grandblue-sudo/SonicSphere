@@ -3,6 +3,30 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.0-alpha01] - 2026-12-26
+
+**Interface HTML Plasma intégrée + audit moteur audio.** APK **Release signé** : `SonicSphere.apk`, `21 031 070` octets, SHA-256 `801babfdccc7735cd6662e7d56f9b848ef8c67064e525f2965f33dfb18d8c1bd`. **199 tests JVM réussis, 0 échec** ; lint 0 erreur (11 avertissements). Voir `docs/releases/v0.4.0-alpha01.md` et `docs/PLASMA_INTERFACE.md`.
+
+### Ajouté
+
+- **7 pages HTML fournies** intégrées telles quelles dans **un seul WebView** (une seule activité, une seule fenêtre) : `home.html`, `modes.html`, `studio.html`, `presets.html`, `visualizer.html`, `settings.html`, `widget.html` ; sources verbatim dans `docs/plasma-html-source/`. Tailwind et les polices sont vendorisés (fonctionnement hors-ligne, aucune permission `INTERNET`).
+- **Pont `bridge.js` + `PlasmaBridge`** : état réel poussé par `window.Sonic.applyState`, mesures réelles (~15 Hz : spectre 48 bandes, RMS, peak, onset) par `window.Sonic.applyAudio` ; canvas pilotés par le signal réel ; valeurs codées en dur (124 BPM, 60 FPS, +6 dB, 78 %, 92 %, cartes fictives) remplacées par l'état du moteur.
+- **Mappings réels** : Power → lecture + bypass ; 3D/4D/8D/16D/360 → modes réels ; Bass/Clarity/Space → couches DSP réelles ; PRESET → 4 profils audio réels ; SMART → start/stop ; EQ 5 bandes → EQ 10 bandes ; Sub-Harmonic Bass, Vocal Clarity, Spatial Widener, Tube Warmth (tilt EQ chaud) ; A/B → bypass ; presets réels ; CUSTOM SAVED reconstruit depuis les profils ; visualiseur → 4 rendus + `setDefaultVisualizer` ; langue/thème/couleurs/bascules persistés.
+- **Tiroir « Outils Sonic Sphere »** (appui long sur le logo) : lecture, widget HTML, et accès aux écrans Compose v0.3 dans la même fenêtre.
+- **Moteur** : analyseur de flux toujours actif en lecture (tempo/onsets réels pour tous les modes) ; `HubState` enrichi ; `setQuickTone`, `applyStudioUi`, `adjustStudioEq`, `toggleStudioDsp`, `setUiPref`, `applyPresetById`, `cycleHomePreset`, `savePresetQuick` ; détection casque Bluetooth optionnelle → `HEADPHONE_ADAPT`.
+- **Recherche OSS** `docs/OPEN_SOURCE_RESEARCH_V04.md` : Eigentone GPL-3.0 = étude seule ; fxdsp = `kdrag0n/fxdsp` MIT ; MWEngine MIT ; aucune nouvelle dépendance.
+- **Tests** : `DspProofTest` (8 tests mesurés : EQ, basses, clarté, tilt chaud, widener, bypass bit-à-bit, non-clipping + silence, 5 modes spatiaux distincts + mouvement 8D) et `PlasmaControlTest` (6 tests : modes, profils, visuels, navigation, EQ, pas de débordement).
+
+### Corrigé / amélioré
+
+- Plus de BPM ni de « BEAT SYNC ACTIVE » inventés : l'en-tête affiche `STANDBY`, `LIVE`, `BEAT SYNC` ou `BYPASS` et le BPM seulement si la confiance du tempo est suffisante.
+- Le wavelet du visualiseur affiche le FPS réellement mesuré.
+- L'appui long du logo est détecté dans la page (le bouton retour des Paramètres n'est plus masqué).
+
+### Limites
+
+- Aucun appareil physique : Musicolet, casques Bluetooth, latence/CPU réels non testés ; AudioPlaybackCapture = copie uniquement ; pas d'effet système global ni d'effet sur la session d'une app tierce.
+
 ## [0.3.0-alpha01] - 2026-12-25
 
 **Expansion majeure.** APK **Release signé** (schéma v2) : `SonicSphere.apk`, `19 379 414` octets, SHA-256 `6da7daa11141f749f8c1418a534eb050962c9e533bb23c980a0c8f51066ef9cf`. 185 tests JVM réussis, 0 échec. Voir `docs/releases/v0.3.0-alpha01.md` et le rapport final.

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -53,7 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonicsphere.service.EngineHub
 import kotlinx.coroutines.launch
 
-/** All destinations: 7 main tabs + 5 secondary screens. */
+/* All destinations: 7 main tabs + 5 secondary screens. */
 enum class AppScreen(val title: String, val subtitle: String, val icon: ImageVector, val isMainTab: Boolean) {
     HOME("Accueil", "Sonic Core & lecture", Icons.Default.Home, true),
     MODES("Modes", "Catalogue & CUSTOM", Icons.AutoMirrored.Filled.List, true),
@@ -72,13 +73,17 @@ enum class AppScreen(val title: String, val subtitle: String, val icon: ImageVec
 
 private val mainTabs = AppScreen.entries.filter { it.isMainTab }
 
+/**
+ * Legacy Compose tools (v0.3 screens). Kept intact and opened in the same window from the
+ * "Outils" sheet of the Plasma HTML interface (long press on the logo).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SonicAppRoot() {
+fun LegacyAppRoot(initialScreen: AppScreen = AppScreen.HOME, onClose: (() -> Unit)? = null) {
     val hub = remember { EngineHub.get() }
     val state by hub.state.collectAsStateWithLifecycle()
     val profiles by hub.profiles.collectAsStateWithLifecycle()
-    var screenName by rememberSaveable { mutableStateOf(AppScreen.HOME.name) }
+    var screenName by rememberSaveable { mutableStateOf(initialScreen.name) }
     val current = AppScreen.entries.firstOrNull { it.name == screenName } ?: AppScreen.HOME
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -136,6 +141,11 @@ fun SonicAppRoot() {
                     }
                 },
                 actions = {
+                    if (onClose != null) {
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.Default.Close, contentDescription = "Retour à l'interface Plasma", tint = SonicColors.TextSecondary)
+                        }
+                    }
                     IconButton(onClick = { navigate(AppScreen.DISCOVER) }) {
                         Icon(Icons.Default.Info, contentDescription = "Découvrir Sonic Sphere", tint = if (current == AppScreen.DISCOVER) SonicColors.Blue else SonicColors.TextSecondary)
                     }
