@@ -17,8 +17,16 @@ jobs:
       - name: Apply docs patch on v0.7.1-alpha01 and push
         run: |
           set -euo pipefail
-          cat ops/docs071.p0.txt ops/docs071.p1.txt > /tmp/docs.patch
-          wc -c /tmp/docs.patch
+          python3 - <<'PY'
+          p0 = open('ops/docs071.p0.txt', 'rb').read()
+          p1 = open('ops/docs071.p1.txt', 'rb').read()
+          bad = b"et\n`SPATIAL_VALIDATION_V071.md`"
+          good = b"et `SPATIAL_VALIDATION_V071.md`"
+          assert p1.count(bad) == 1, p1.count(bad)
+          p1 = p1.replace(bad, good)
+          open('/tmp/docs.patch', 'wb').write(p0 + p1)
+          print('patch bytes', len(p0) + len(p1))
+          PY
           echo "68d772c7f8068c6163f78406b81149874add250afa8dd855eec3fae8b72d358b  /tmp/docs.patch" | sha256sum -c -
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
