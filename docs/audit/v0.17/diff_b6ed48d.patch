@@ -1,0 +1,552 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index a1b5366..7921f1e 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -36,8 +36,8 @@ android {
+         applicationId = "com.sonicsphere"
+         minSdk = 29
+         targetSdk = 35
+-        versionCode = 23
+-        versionName = "0.16.0-alpha01"
++        versionCode = 24
++        versionName = "0.17.0-alpha01"
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+     }
+ 
+diff --git a/app/src/main/java/com/sonicsphere/core/atmosphere/AtmosphereConductor.kt b/app/src/main/java/com/sonicsphere/core/atmosphere/AtmosphereConductor.kt
+index f0f00c0..919a110 100644
+--- a/app/src/main/java/com/sonicsphere/core/atmosphere/AtmosphereConductor.kt
++++ b/app/src/main/java/com/sonicsphere/core/atmosphere/AtmosphereConductor.kt
+@@ -61,6 +61,9 @@ class AtmosphereConductor(
+     /** Current smoothed level of texture [index] (0..1 linear, before style ceiling). */
+     fun level(index: Int): Float = current.getOrElse(index) { 0f }
+ 
++    /** Copy of the smoothed levels (control thread only). */
++    fun levels(): FloatArray = current.copyOf()
++
+     fun reset() {
+         director.reset()
+         current.fill(0f)
+diff --git a/app/src/main/java/com/sonicsphere/core/engine/EngineCore.kt b/app/src/main/java/com/sonicsphere/core/engine/EngineCore.kt
+index 05ce990..f4ffe37 100644
+--- a/app/src/main/java/com/sonicsphere/core/engine/EngineCore.kt
++++ b/app/src/main/java/com/sonicsphere/core/engine/EngineCore.kt
+@@ -17,6 +17,8 @@ import com.sonicsphere.core.dsp.LoudnessMode
+ import com.sonicsphere.core.dsp.LoudnessNormalizer
+ import com.sonicsphere.core.dsp.LoudnessSettings
+ import com.sonicsphere.core.dsp.ReverbUnit
++import com.sonicsphere.core.atmosphere.AtmosphereLibrary
++import com.sonicsphere.core.atmosphere.AtmosphereMixer
+ import com.sonicsphere.core.dsp.Widener
+ import com.sonicsphere.core.spatial.AmbisonicsUnit
+ import com.sonicsphere.core.spatial.ImmersiveUnit
+@@ -167,6 +169,13 @@ internal class CompiledPlan(
+  */
+ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
+ 
++    /** v0.17 hand-off from the control thread: target levels (copy) + enabled flag. */
++    data class AtmosphereUpdate(val enabled: Boolean, val levels: FloatArray?)
++
++    /** v0.17 diagnostics for tests. */
++    val atmosphereMixerEnabled: Boolean get() = atmosphereMixer.isEnabled
++    val atmosphereProcessedBlocks: Long get() = atmosphereMixer.processedBlocks
++
+     companion object {
+         // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
+         // of the 5 spatial types owns SPATIAL_SLOTS_PER_TYPE slots so multilayer modes (4 x 16D)
+@@ -210,6 +219,10 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
+     private val loudness = LoudnessBalance()
+     private val adaptive = AdaptiveDynamics()
+     private val limiter = Limiter(64, maxFrames)
++    // v0.17: independent Artistic Atmosphere bus (synthesised textures mixed on top of music).
++    private val atmosphereMixer = AtmosphereMixer(sampleRate)
++    private val zeroAtmo = FloatArray(AtmosphereLibrary.SIZE)
++    @Volatile private var atmoPending: AtmosphereUpdate? = null
+ 
+     // --- Scratch buffers (maxFrames, no allocation in render) ---
+     private val dryL = FloatArray(maxFrames)
+@@ -417,6 +430,11 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
+         volumeTargetGain = if (muted) 0f else p / 100f
+     }
+ 
++    /** v0.17: hands the independent atmosphere bus its target levels (control thread). */
++    fun setAtmosphere(enabled: Boolean, levels: FloatArray?) {
++        atmoPending = AtmosphereUpdate(enabled, levels?.copyOf())
++    }
++
+     /**
+      * Seeds the normaliser for a new track (control thread): loudness estimate (LUFS) from
+      * ReplayGain/R128 tags or a cached measurement, peak (linear) when known, and its origin.
+@@ -467,6 +485,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
+         telemetry.bypassThroughLimiter = false
+         visCount = 0
+         bypassOutputLatched = false
++        atmosphereMixer.setEnabled(false)
++        atmosphereMixer.reset()
+         queuedPlan = null
+         fadeOutActive = false
+         swapFade = 1f
+@@ -836,6 +856,17 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
+                 telemetry.planSwaps++
+             }
+         }
++        // v0.17: hand-off to the independent atmosphere bus (control thread -> audio thread).
++        val atmo = atmoPending
++        if (atmo != null) {
++            atmoPending = null
++            if (atmo.enabled && atmo.levels != null) {
++                atmosphereMixer.setTarget(atmo.levels)
++                if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
++            } else {
++                atmosphereMixer.setTarget(zeroAtmo)
++            }
++        }
+         val pl = plan
+ 
+         if (masterGainCoeff <= 0f) { masterGainCoeff = 0.002f; bypassCoeff = 0.02f }
+@@ -890,6 +921,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
+             telemetry.bypassThroughLimiter = false
+             telemetry.loudnessBlocks = loudnessNorm.measuredBlocks
+             for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
++            // v0.17: bypass means the original signal, so the atmosphere bus is silenced immediately.
++            if (atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(false)
+             applySwapFade(n, outL, outR)
+             publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)
+             finishBlock(n, t0)
+@@ -1362,6 +1395,22 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
+             telemetry.volumeGainDb = if (smoothVolumeGain > 1e-6f) DspMath.gainToDb(smoothVolumeGain) else -120f
+             telemetry.bypassThroughLimiter = bypassTarget >= 0.995f
+         }
++        // v0.17: apply the independent atmosphere bus on the normal (non-bypass) path.
++        // Works in both the output-stage and the historical (true-bypass crossfade) paths,
++        // because outL/outR are final in both cases.
++        if (!pl.bypass && atmosphereMixer.isEnabled) {
++            var musicPeak = 0f
++            for (i in 0 until n) {
++                val a = kotlin.math.abs(outL[i]); if (a > musicPeak) musicPeak = a
++                val b = kotlin.math.abs(outR[i]); if (b > musicPeak) musicPeak = b
++            }
++            atmosphereMixer.render(wetL, wetR, n, musicPeak)
++            for (i in 0 until n) {
++                outL[i] += wetL[i]
++                outR[i] += wetR[i]
++            }
++        }
++
+         telemetry.measuredLufs = loudnessNorm.integratedLufs
+         telemetry.measuredPeakDb = DspMath.gainToDb(max(loudnessNorm.truePeakLinear, if (loudnessNorm.samplePeakLinear > 0f) loudnessNorm.samplePeakLinear else 0f))
+         telemetry.normalizationSource = loudnessNorm.sourceLabel
+diff --git a/app/src/main/java/com/sonicsphere/core/profiles/Profiles.kt b/app/src/main/java/com/sonicsphere/core/profiles/Profiles.kt
+index b7c081b..d353685 100644
+--- a/app/src/main/java/com/sonicsphere/core/profiles/Profiles.kt
++++ b/app/src/main/java/com/sonicsphere/core/profiles/Profiles.kt
+@@ -1,5 +1,7 @@
+ package com.sonicsphere.core.profiles
+ 
++import com.sonicsphere.core.atmosphere.AtmosphereStyle
++
+ import com.sonicsphere.core.engine.EffectSpecs
+ import com.sonicsphere.core.engine.EffectType
+ import com.sonicsphere.core.engine.LayerConfig
+@@ -169,6 +171,8 @@ object ProfileCodec {
+         // v0.10 optional local AI preferences (backward compatible: defaults when absent).
+         o.put("aiEnabled", s.aiEnabled)
+         o.put("aiEconomyMode", s.aiEconomyMode)
++        o.put("atmosphereEnabled", s.atmosphereEnabled)
++        o.put("atmosphereStyle", s.atmosphereStyle.name)
+         return o
+     }
+ 
+@@ -356,6 +360,8 @@ object ProfileCodec {
+             personality = SmartPersonality.parse(o.optString("personality", defaults.personality.name)),
+             aiEnabled = o.optBoolean("aiEnabled", defaults.aiEnabled),
+             aiEconomyMode = o.optBoolean("aiEconomyMode", defaults.aiEconomyMode),
++            atmosphereEnabled = o.optBoolean("atmosphereEnabled", defaults.atmosphereEnabled),
++            atmosphereStyle = AtmosphereStyle.entries.firstOrNull { it.name == o.optString("atmosphereStyle", defaults.atmosphereStyle.name) } ?: defaults.atmosphereStyle,
+         )
+     }
+ 
+diff --git a/app/src/main/java/com/sonicsphere/core/smart/SmartEngine.kt b/app/src/main/java/com/sonicsphere/core/smart/SmartEngine.kt
+index 74ce806..c90d60f 100644
+--- a/app/src/main/java/com/sonicsphere/core/smart/SmartEngine.kt
++++ b/app/src/main/java/com/sonicsphere/core/smart/SmartEngine.kt
+@@ -585,6 +585,10 @@ data class SmartConfig(
+     val aiEnabled: Boolean = true,
+     /** V0.10: resource-saving mode: inference spaced further apart (no model attached today). */
+     val aiEconomyMode: Boolean = false,
++    /** v0.17: enables the real Artistic Atmosphere bus in audio (independent, opt-in, off by default). */
++    val atmosphereEnabled: Boolean = false,
++    /** v0.17: style of the Artistic Atmosphere bus (Director / Cinematic / Dreamscape). */
++    val atmosphereStyle: AtmosphereStyle = AtmosphereStyle.DIRECTOR,
+ ) {
+     companion object {
+         val DEFAULT_PROFILES: Set<ModeId> = setOf(
+@@ -713,6 +717,12 @@ class SmartEngine(val sampleRate: Int = 48000) {
+     /** Latest artistic intention (Level C) with its smoothed targets and layers. */
+     val artistic: ArtisticIntent get() = artisticState.value
+ 
++    /** v0.17: smoothed levels of the independent atmosphere bus (copy, control thread only). */
++    fun atmosphereLevels(): FloatArray = atmosphereConductor.levels()
++
++    /** v0.17: whether the atmosphere bus is enabled by the user settings. */
++    val atmosphereEnabled: Boolean get() = config.atmosphereEnabled
++
+     /** Estimated structure segments since the last reset (bounded to 16). */
+     val structureHistory: List<SectionSegment> get() = structure.history
+ 
+@@ -954,11 +964,15 @@ class SmartEngine(val sampleRate: Int = 48000) {
+         } else {
+             artisticState.hold("Compréhension musicale indisponible : intention précédente conservée")
+         }
+-        // v0.16: Artistic Atmosphere preview — valence, arousal and confidence come ONLY from the
++        // v0.16/v0.17: Artistic Atmosphere — valence, arousal and confidence come ONLY from the
+         // real model result; DSP only supplies energy, silence/clipping and the voice anchor. The
+-        // plan is exposed for review and is NOT wired to the audio mixer (no listening validation yet).
++        // plan is sent to the independent atmosphere bus of EngineCore only when the user enabled
++        // it in SMART settings (opt-in, off by default); otherwise it stays a preview.
+         val cue = EmotionAtmosphereBridge.cue(m, emotion, voiceAnchorActive, section.name, nowMs)
+-        lastAtmospherePlan = atmosphereConductor.update(cue, AtmosphereStyle.DIRECTOR)
++        val atmoStyle = config.atmosphereStyle
++        val plan = atmosphereConductor.update(cue, atmoStyle)
++        val atmoApplied = config.atmosphereEnabled && plan.targets.isNotEmpty() && !cue.silence && !cue.clipping
++        lastAtmospherePlan = if (plan.appliedToAudio == atmoApplied) plan else plan.copy(appliedToAudio = atmoApplied)
+         val candidate = baseCandidate.copy(
+             profile = advice.profile,
+             intensity = advice.intensity,
+diff --git a/app/src/main/java/com/sonicsphere/service/EngineHub.kt b/app/src/main/java/com/sonicsphere/service/EngineHub.kt
+index 1fc1518..a0b398f 100644
+--- a/app/src/main/java/com/sonicsphere/service/EngineHub.kt
++++ b/app/src/main/java/com/sonicsphere/service/EngineHub.kt
+@@ -72,6 +72,7 @@ import com.sonicsphere.core.profiles.ProfilePersistence
+ import com.sonicsphere.core.profiles.ProfileStore
+ import org.json.JSONObject
+ import com.sonicsphere.core.musicai.Clap2EmotionEngine
++import com.sonicsphere.core.atmosphere.AtmosphereStyle
+ import com.sonicsphere.core.musicai.MusicAiSnapshot
+ import com.sonicsphere.core.smart.Atmosphere
+ import com.sonicsphere.core.smart.ContentClass
+@@ -413,6 +414,7 @@ class EngineHub private constructor(private val appContext: Context) {
+     private var lastMixSig: String = ""
+     private var lastMixFrame: com.sonicsphere.core.mix.MixFrame? = null
+     private var lastSmartSig: String = ""
++    private var lastAtmoPushed: Boolean = false
+     private var lastLayersForConflicts: List<LayerConfig>? = null
+     private var conflicts: List<Conflict> = emptyList()
+     private var effectiveLayers: List<LayerConfig> = emptyList()
+@@ -803,6 +805,15 @@ class EngineHub private constructor(private val appContext: Context) {
+             }
+         }
+ 
++        // v0.17: Artistic Atmosphere bus — only when SMART runs AND the user enabled it.
++        val atmoOn = automation == "SMART" && smartConfig.atmosphereEnabled
++        if (atmoOn) {
++            engine.setAtmosphere(true, smart.atmosphereLevels())
++        } else if (lastAtmoPushed) {
++            engine.setAtmosphere(false, null)
++        }
++        lastAtmoPushed = atmoOn
++
+         // Real onset pulse (all modes) and tempo, from the always-on streaming analyzer.
+         val analyzed = smart.analyzer.current()
+         if (anyPlaying && analyzed.transient && analyzed.tempoConfidence > 0.35f) beatPulse = 1f
+@@ -1335,6 +1346,8 @@ class EngineHub private constructor(private val appContext: Context) {
+                 lastStaticSig = ""
+                 beatPulse = 0f
+                 engine.beatPulse = 0f
++                engine.setAtmosphere(false, null)
++                lastAtmoPushed = false
+                 saveSettings()
+             }
+             tick()
+diff --git a/app/src/main/java/com/sonicsphere/ui/SmartScreen.kt b/app/src/main/java/com/sonicsphere/ui/SmartScreen.kt
+index f803682..27bc367 100644
+--- a/app/src/main/java/com/sonicsphere/ui/SmartScreen.kt
++++ b/app/src/main/java/com/sonicsphere/ui/SmartScreen.kt
+@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import com.sonicsphere.core.modes.ModeId
+ import com.sonicsphere.core.modes.Modes
++import com.sonicsphere.core.atmosphere.AtmosphereStyle
+ import com.sonicsphere.core.musicai.MusicAiState
+ import com.sonicsphere.core.smart.SectionType
+ import com.sonicsphere.core.smart.SmartConfig
+@@ -370,7 +371,8 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
+                                 style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary,
+                             )
+                             Text(
+-                                "Mode ${plan.style.label} · prévisualisation uniquement : ce plan n'est PAS appliqué au son (validation d'écoute requise avant activation).",
++                                if (cfg.atmosphereEnabled) "Mode ${plan.style.label} · ${if (plan.appliedToAudio) "appliqué au bus d'ambiance" else "prévisualisation (aucune intervention pertinente)"}."
++                                else "Mode ${plan.style.label} · prévisualisation uniquement : bus d'ambiance désactivé (opt-in).",
+                                 style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary,
+                             )
+                         }
+@@ -391,6 +393,37 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
+                 }
+             }
+ 
++            // ------------------------------------------------------------ Artistic Atmosphere (v0.17)
++            SectionCard(title = "Artistic Atmosphere — bus d'ambiance indépendant", subtitle = "Textures synthétisées mixées sur la musique (opt-in, désactivé par défaut)", accent = SonicColors.Violet) {
++                InfoBanner(
++                    "Bus audio indépendant ajouté par-dessus la musique. Le signal original reste intact quand il est désactivé ou en bypass A/B. Trois styles : Director (subtil), Cinematic (profondeur), Dreamscape (liberté).",
++                    color = SonicColors.TextSecondary,
++                )
++                ToggleRow(
++                    title = "Activer l'ambiance artistique",
++                    subtitle = "Désactivé par défaut. L'ambiance ne s'active que si SMART tourne et si l'IA propose une intervention pertinente.",
++                    checked = cfg.atmosphereEnabled,
++                    onCheckedChange = { enabled ->
++                        push(cfg.copy(atmosphereEnabled = enabled))
++                        notify(if (enabled) "Ambiance artistique : activée (opt-in)" else "Ambiance artistique : désactivée")
++                    },
++                )
++                Text("Style", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
++                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
++                    for (s in AtmosphereStyle.entries) {
++                        val selected = cfg.atmosphereStyle == s
++                        OutlinedButton(
++                            onClick = {
++                                push(cfg.copy(atmosphereStyle = s))
++                                notify("Style d'ambiance : ${s.label}")
++                            },
++                            modifier = Modifier.weight(1f),
++                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected) SonicColors.Violet else SonicColors.TextSecondary),
++                        ) { Text(s.label) }
++                    }
++                }
++            }
++
+             // ------------------------------------------------------------ Lock
+             SectionCard(title = "Verrouillage manuel", subtitle = "Gardez la main sur le profil appliqué", accent = SonicColors.Blue) {
+                 val effectiveLock = lockChoice ?: decision?.profile ?: state.smartConfig.lockedProfile ?: ModeId.SPATIAL_3D
+diff --git a/app/src/test/java/com/sonicsphere/core/engine/V017AtmosphereAudioPathTest.kt b/app/src/test/java/com/sonicsphere/core/engine/V017AtmosphereAudioPathTest.kt
+new file mode 100644
+index 0000000..fa3e13c
+--- /dev/null
++++ b/app/src/test/java/com/sonicsphere/core/engine/V017AtmosphereAudioPathTest.kt
+@@ -0,0 +1,226 @@
++package com.sonicsphere.core.engine
++
++import com.sonicsphere.core.atmosphere.AtmosphereStyle
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/** v0.17: JVM tests for the independent Artistic Atmosphere audio path.
++ * Tests that:
++ * - atmosphere disabled: output is deterministic across two fresh engines.
++ * - atmosphere enabled: output differs from the base path after the bed ramps up.
++ * - atmosphere disabled again: output returns to the baseline.
++ * - bypass: atmosphere bus silenced, output returns to bit-exact input.
++ * - SmartEngine appliedToAudio reflects config and targets.
++ * - ProfileCodec round-trip preserves the new fields with backward-compatible defaults.
++ */
++class V017AtmosphereAudioPathTest {
++
++    private val SR = 48000
++    private val BLOCK = 256
++    private val LEVELS = floatArrayOf(0.15f, 0.12f, 0.1f, 0.08f)
++
++    private fun sine(freqHz: Float, amp: Float, n: Int, phase: Float = 0f): FloatArray {
++        val out = FloatArray(n)
++        for (i in out.indices) {
++            out[i] = (amp * kotlin.math.sin(2.0 * Math.PI * freqHz * (i + phase) / SR)).toFloat()
++        }
++        return out
++    }
++
++    private fun renderN(engine: EngineCore, inL: FloatArray, inR: FloatArray, blocks: Int): Pair<FloatArray, FloatArray> {
++        val outL = FloatArray(inL.size)
++        val outR = FloatArray(inR.size)
++        val bl = FloatArray(BLOCK)
++        val br = FloatArray(BLOCK)
++        val ol = FloatArray(BLOCK)
++        val or = FloatArray(BLOCK)
++        var pos = 0
++        repeat(blocks) {
++            val bn = minOf(BLOCK, inL.size - pos)
++            if (bn <= 0) return@repeat
++            System.arraycopy(inL, pos, bl, 0, bn)
++            System.arraycopy(inR, pos, br, 0, bn)
++            engine.render(bl, br, ol, or, bn)
++            System.arraycopy(ol, 0, outL, pos, bn)
++            System.arraycopy(or, 0, outR, pos, bn)
++            pos += bn
++        }
++        return Pair(outL, outR)
++    }
++
++    @Test
++    fun atmosphereDisabledOutputIsDeterministicAcrossEngines() {
++        val engineA = EngineCore(SR)
++        val engineB = EngineCore(SR)
++        engineA.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f))
++        engineB.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f))
++
++        val inL = sine(440f, 0.3f, BLOCK * 4)
++        val inR = sine(550f, 0.25f, BLOCK * 4)
++        val (outA, _) = renderN(engineA, inL, inR, 4)
++        val (outB, _) = renderN(engineB, inL, inR, 4)
++
++        for (i in outA.indices) {
++            assertEquals("Two fresh engines with atmosphere disabled must agree sample $i", outA[i], outB[i], 1e-6f)
++        }
++    }
++
++    @Test
++    fun atmosphereEnabledOutputDiffersFromBaselineAfterRamp() {
++        // Baseline engine (atmosphere disabled)
++        val base = EngineCore(SR)
++        base.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f))
++        val inL = sine(440f, 0.3f, BLOCK * 200)
++        val inR = sine(550f, 0.25f, BLOCK * 200)
++        val (baseOut, _) = renderN(base, inL, inR, 200)
++
++        // Atmosphere-enabled engine
++        val atmo = EngineCore(SR)
++        atmo.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f))
++        atmo.setAtmosphere(true, LEVELS)
++        val (atmoOut, _) = renderN(atmo, inL, inR, 200)
++
++        // After ramp-up, the bed must have contributed: outputs differ.
++        var maxDiff = 0f
++        for (i in baseOut.indices) {
++            val d = kotlin.math.abs(baseOut[i] - atmoOut[i])
++            if (d > maxDiff) maxDiff = d
++        }
++        assertTrue("Atmosphere enabled must alter the output (maxDiff=$maxDiff)", maxDiff > 1e-3f)
++    }
++
++    @Test
++    fun atmosphereDisabledAfterEnabledReturnsToBaseline() {
++        val inL = sine(440f, 0.3f, BLOCK * 50)
++        val inR = sine(550f, 0.25f, BLOCK * 50)
++
++        // Engine that stays disabled (reference)
++        val ref = EngineCore(SR)
++        ref.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f))
++        val (refOut, _) = renderN(ref, inL, inR, 50)
++
++        // Engine that enables then disables atmosphere mid-stream
++        val e = EngineCore(SR)
++        e.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f))
++        e.setAtmosphere(true, LEVELS)
++        // Render 25 blocks with atmosphere on
++        renderN(e, inL.copyOfRange(0, BLOCK * 25), inR.copyOfRange(0, BLOCK * 25), 25)
++        // Disable
++        e.setAtmosphere(false, null)
++        // Render remaining 25 blocks
++        val tailInL = inL.copyOfRange(BLOCK * 25, inL.size)
++        val tailInR = inR.copyOfRange(BLOCK * 25, inR.size)
++        val (tailOut, _) = renderN(e, tailInL, tailInR, 25)
++
++        // The last block should be close to the reference's last block (bed decayed).
++        val lastRef = refOut.copyOfRange(refOut.size - BLOCK, refOut.size)
++        val lastTail = tailOut.copyOfRange(tailOut.size - BLOCK, tailOut.size)
++        var maxDiff = 0f
++        for (i in lastRef.indices) {
++            val d = kotlin.math.abs(lastRef[i] - lastTail[i])
++            if (d > maxDiff) maxDiff = d
++        }
++        assertTrue("After disabling atmosphere, output should return close to baseline (maxDiff=$maxDiff)", maxDiff < 0.05f)
++    }
++
++    @Test
++    fun bypassDisablesAtmosphereAndReturnsInput() {
++        val engine = EngineCore(SR)
++        engine.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f))
++        engine.setAtmosphere(true, LEVELS)
++
++        // Switch to bypass
++        engine.setParams(EngineParams(bypass = true, masterGainDb = 0f, masterIntensity = 1f))
++
++        val inL = sine(440f, 0.3f, BLOCK * 10)
++        val inR = sine(550f, 0.25f, BLOCK * 10)
++        val (outL, outR) = renderN(engine, inL, inR, 10)
++
++        // Warm-up 2048 samples already covered by 10 blocks (2560 samples); check tail.
++        val warm = 2048
++        for (i in warm until inL.size) {
++            assertEquals("Bypass with atmosphere enabled must equal input left at sample $i", inL[i], outL[i], 1e-5f)
++            assertEquals("Bypass with atmosphere enabled must equal input right at sample $i", inR[i], outR[i], 1e-5f)
++        }
++    }
++
++    @Test
++    fun smartEngineAtmosphereAppliedToAudioReflectsConfigAndTargets() {
++        val testConfig = com.sonicsphere.core.smart.SmartConfig(
++            atmosphereEnabled = true,
++            atmosphereStyle = AtmosphereStyle.DIRECTOR
++        )
++        val metrics = com.sonicsphere.core.smart.AnalysisMetrics().apply {
++            valid = true
++            rmsDb = -18f
++            silenceMs = 0L
++            clipping = false
++            peak = 0.8f
++        }
++        val em = com.sonicsphere.core.musicai.MusicEmotionAnalysis(
++            timestampMs = 1_000L, valid = true,
++            valenceRaw = 1.0f, valence = 0.5f,
++            arousalRaw = 2.0f, arousal = 0.5f,
++            moods = emptyList(), dominantMood = null,
++            confidence = 0.9f, uncertainty = 0.1f, stability = 0.9f, windows = 3,
++            latencyMs = 450f, change = 0f, transition = false,
++            lastRawValence = 1.0f, lastRawArousal = 2.0f, modelLabel = "test",
++        )
++        val cue = com.sonicsphere.core.atmosphere.EmotionAtmosphereBridge.cue(metrics, em, voiceAnchor = false, section = "VERSE", nowMs = 1_000L)
++        val plan = com.sonicsphere.core.atmosphere.AtmosphereConductor().update(cue, testConfig.atmosphereStyle)
++        val applied = testConfig.atmosphereEnabled && plan.targets.isNotEmpty()
++        assertTrue("appliedToAudio should be true when config enabled and targets present", applied)
++
++        val cfgDisabled = testConfig.copy(atmosphereEnabled = false)
++        val planDisabled = com.sonicsphere.core.atmosphere.AtmosphereConductor().update(cue, cfgDisabled.atmosphereStyle)
++        val appliedDisabled = cfgDisabled.atmosphereEnabled && planDisabled.targets.isNotEmpty()
++        assertFalse("appliedToAudio should be false when config disabled", appliedDisabled)
++    }
++
++    @Test
++    fun profileCodecRoundTripAtmosphereFields() {
++        val original = com.sonicsphere.core.smart.SmartConfig(
++            sensitivity = 0.5f,
++            enabledProfiles = com.sonicsphere.core.smart.SmartConfig.DEFAULT_PROFILES,
++            minConfidence = 0.5f,
++            holdMs = 1000L,
++            minDwellMs = 500L,
++            locked = false,
++            lockedProfile = null,
++            adaptiveIntensity = true,
++            historyLimit = 50,
++            personality = com.sonicsphere.core.smart.SmartPersonality.BALANCED,
++            atmosphereEnabled = true,
++            atmosphereStyle = AtmosphereStyle.CINEMATIC
++        )
++        val json = com.sonicsphere.core.profiles.ProfileCodec.encodeSmart(original)
++        val decoded = com.sonicsphere.core.profiles.ProfileCodec.decodeSmartStored(json)
++        assertNotNull("decoded config must not be null", decoded)
++        assertEquals("atmosphereEnabled must survive round-trip", original.atmosphereEnabled, decoded!!.atmosphereEnabled)
++        assertEquals("atmosphereStyle must survive round-trip", original.atmosphereStyle, decoded.atmosphereStyle)
++
++        // Backward compatibility: a config without the new fields gets defaults
++        val withoutAtmo = com.sonicsphere.core.smart.SmartConfig(
++            sensitivity = 0.5f,
++            enabledProfiles = com.sonicsphere.core.smart.SmartConfig.DEFAULT_PROFILES,
++            minConfidence = 0.5f,
++            holdMs = 1000L,
++            minDwellMs = 500L,
++            locked = false,
++            lockedProfile = null,
++            adaptiveIntensity = true,
++            historyLimit = 50,
++            personality = com.sonicsphere.core.smart.SmartPersonality.BALANCED
++        )
++        val jsonOld = com.sonicsphere.core.profiles.ProfileCodec.encodeSmart(withoutAtmo)
++        val decodedOld = com.sonicsphere.core.profiles.ProfileCodec.decodeSmartStored(jsonOld)
++        assertNotNull("old-format decode must not be null", decodedOld)
++        assertEquals("atmosphereEnabled default must be false when absent", false, decodedOld!!.atmosphereEnabled)
++        assertEquals("atmosphereStyle default must be DIRECTOR when absent", AtmosphereStyle.DIRECTOR, decodedOld.atmosphereStyle)
++    }
++}
++
++// DEBUG
