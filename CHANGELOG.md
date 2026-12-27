@@ -3,6 +3,32 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.15.0-alpha01] - 2026-12-27
+
+Version non publiée, non validée sur appareil (branche `v0.9.0-alpha01`, versionCode 22).
+
+### Corrigé — SMART Immersive
+- Slots spatiaux keyés par (type, occurrence) (`MAX_SPATIAL = 20`, 4 slots par type) : plus de saut lors d'une bascule de type spatial (pas max JVM 0,0897 → 0,0360 FS) ; modes multicouches 4 × 16D préservés.
+- Lissage des paramètres : `SpatialUnit.stereoKeep/hrtf` (par échantillon), `Immersive width/air/reflections`, `Reverb room/damping/width/preDelay`, `Haas delay`, `Widener width/bassMono`, `Crossfeed level`, `Bass boost/harmonics`.
+- `V015SmartStabilityTest` (5 tests) : churn 2400 blocs (0 swap fade, 0 reset limiteur, 0 silence, pas max 0,0364 FS), entrée 1,15 FS bornée à 0,97 FS, balayage de paramètres, bypass répété.
+
+### Ajouté — IA musicale (étude PC réelle)
+- Music2Emo exécuté sur PC (8 extraits de 10 s : 1,02–1,35 s/extrait, RSS max ~1,49 Go) ; export ONNX de la tête Apache-2.0 (4,33 Mo, parité 6,7e-6) versionné dans `training/music2emo/artifacts/` ; MERT CC-BY-NC-4.0 non embarqué (graphe ONNX 236 Mo testé hors dépôt).
+- VibeNet évalué (ONNX 18,5 Mo, GPL-3.0-or-later) : non intégré ; comparaison n = 8 documentée.
+- **Pas d'intégration Android** : blocage licence MERT + taille + front-end accords/tonalité non porté ; alternatives CLAP2-M/emotion42 (Apache-2.0/CC-BY-4.0) ou bundle MERT importé.
+
+### Ajouté — SMART Artistic Atmosphere (non activé)
+- Paquet `core/atmosphere` : styles Director/Cinematic/Dreamscape, `AtmosphereCue`, bibliothèque de 4 textures procédurales Apache-2.0, directeur (hystérésis 12 s, confiance, protection voix, événements bornés), mixer indépendant (crossfade 0,8 s, headroom, arrêt immédiat). 10 tests JVM ; sortie du moteur d'origine bit-à-bit inchangée.
+
+### Documentation
+- `docs/AUDIT_V015.md`, `docs/SMART_STABILITY_V015.md` (+ protocole Pixel 6a), `docs/AI_MUSIC_V015.md`, `docs/VIBENET_V015.md`, `docs/AI_LICENSES_V015.md`, `docs/ARTISTIC_ATMOSPHERE_V015.md`, `docs/EXTERNAL_AUDIO_CAPTURE_V015.md`, `docs/TEST_REPORT_V015.md`, `docs/RELEASE_NOTES_V015.md`.
+
+### Build
+- 446 tests JVM, 0 échec ; Debug/Release OK ; lint 0 erreur / 15 avertissements ; APK Release 46 663 833 o, SHA-256 `18aad9a0c9e0e8c39dd2829cabbc5524c40da5f223d02f9964919fbbbfa2349c`.
+
+### Limites
+- Aucun test Pixel 6a / Android 16, aucune écoute, aucune mesure matérielle. Aucune nouvelle IA embarquée. Aucun remplacement audio externe démontré.
+
 ## [0.14.0-alpha01] - 2026-12-27
 
 Version non publiée, non validée sur appareil (branche `v0.9.0-alpha01`, versionCode 21).
