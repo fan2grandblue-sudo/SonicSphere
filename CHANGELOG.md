@@ -3,6 +3,29 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.14.0-alpha01] - 2026-12-27
+
+Version non publiée, non validée sur appareil (branche `v0.9.0-alpha01`, versionCode 21).
+
+### Corrigé — SMART Immersive
+- **Coupures/grésillements** : `EngineCore.needsSwapFade` déclenchait un fondu vers zéro (4 ms) + swap + reset du limiteur + 64 échantillons de silence dès qu'un type d'effet ou une couche spatiale changeait. SMART Immersive activant/coupant ses couches artistiques en boucle, chaque adaptation coupait le signal.
+- Correction : le fondu de chemin de sortie est réservé à `bypass` / `loudnessMatch`. Les mixes (spatial, immersive, ambisonics, reverb, haas, widener, crossfeed, bass, tone) sont lissés par rampe d'échantillons ; le plan précédent reste traité pendant la décroissance ; les états internes sont conservés ; le limiteur n'est plus réinitialisé.
+- Télémetrie : `planSwaps`, `swapFades`, `limiterResets`, `maxBlockNanos`.
+- Mesures JVM : 360 → 8D+widener pas max 0,07 → 0,01 FS ; bascules de couches 300 blocs : 0 swap fade, 0 reset limiteur, aucun bloc silencieux.
+
+### Ajouté
+- `V014SmartStabilityTest` (2 tests). 431 tests JVM, 0 échec ; assembleDebug/Release + lintDebug OK ; SHA-256 APK Release `28cf03cf678b173ad3369c7f7577be7521b0dadcc3f93ebbfa56d7591e14f74c`.
+- Docs : `docs/AUDIT_V014.md`, `docs/SMART_STABILITY_V014.md`, `docs/AI_MUSIC_V014.md`, `docs/EXTERNAL_AUDIO_CAPTURE_V014.md`, `docs/PERFORMANCE_V014.md`, `docs/TEST_REPORT_V014.md`, `docs/RELEASE_NOTES_V014.md`.
+
+### Limites
+- Aucune validation Pixel 6a / Android 16, aucune écoute, aucune mesure matérielle.
+- Aucune IA d'émotion musicale embarquée ni entraînée.
+- Capture externe = copie additive bêta ; aucune modification AppOps/Shizuku livrée.
+
+## [0.13.0-alpha01] - 2026-12-27
+
+Version d'étude non publiée (versionCode 20). Agrégation YAMNet élargie (priors faibles bornés) ; docs v0.13 ; squelette de distillation non exécuté. 429 tests JVM, 0 échec.
+
 ## [0.10.0-alpha01] - 2026-12-27
 
 Version sur branche `v0.10.0-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 756 565 octets, SHA-256 `43ddb3caf3e204a66055cd69052fdec1b6071ef038666215e8e93c112e13d7d4`, versionCode 17. **429 tests JVM, 0 échec** (51 suites, +14) ; lint 0 erreur / 15 avertissements. Validation appareil, écoute réelle et mesures de performance : **non réalisées**. Docs : `docs/AUDIT_INITIAL_V010.md`, `docs/AI_ARCHITECTURE_V010.md`, `docs/AI_LICENSES_V010.md`, `docs/AUDIO_ARCHITECTURE_V010.md`, `docs/AUDIO_REPLACEMENT_V010.md`, `docs/ARTISTIC_DIRECTOR_V010.md`, `docs/PERFORMANCE_V010.md`, `docs/TEST_REPORT_V010.md`, `docs/LISTENING_PROTOCOL_V010.md`, `docs/RELEASE_NOTES_V010.md`, `docs/releases/v0.10.0-alpha01.md`.
