@@ -26,6 +26,7 @@ import com.sonicsphere.core.spatial.OrbitTrajectory
 import com.sonicsphere.core.spatial.SpatialPose
 import com.sonicsphere.core.spatial.SpatialUnit
 import java.util.Arrays
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.log10
@@ -170,7 +171,7 @@ internal class CompiledPlan(
 class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
 
     /** v0.17 hand-off from the control thread: target levels (copy) + enabled flag. */
-    data class AtmosphereUpdate(val enabled: Boolean, val levels: FloatArray?)
+    data class AtmosphereUpdate(val enabled: Boolean, val levels: FloatArray?, val bedCap: Float = 0f)
 
     /** v0.17 diagnostics for tests. */
     val atmosphereMixerEnabled: Boolean get() = atmosphereMixer.isEnabled
@@ -223,6 +224,9 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private val atmosphereMixer = AtmosphereMixer(sampleRate)
     private val zeroAtmo = FloatArray(AtmosphereLibrary.SIZE)
     @Volatile private var atmoPending: AtmosphereUpdate? = null
+    // v0.18: one-shot atmosphere event request and smooth music ducking (no allocation in render).
+    private val atmoEventPending = AtomicBoolean(false)
+    private var atmoDuck = 1f
 
     // --- Scratch buffers (maxFrames, no allocation in render) ---
     private val dryL = FloatArray(maxFrames)
@@ -430,9 +434,17 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         volumeTargetGain = if (muted) 0f else p / 100f
     }
 
-    /** v0.17: hands the independent atmosphere bus its target levels (control thread). */
-    fun setAtmosphere(enabled: Boolean, levels: FloatArray?) {
-        atmoPending = AtmosphereUpdate(enabled, levels?.copyOf())
+    /**
+     * v0.17: hands the independent atmosphere bus its target levels (control thread).
+     * v0.18: [bedCap] is the style's hard peak ceiling in FS (0 = default 0.35 FS).
+     */
+    fun setAtmosphere(enabled: Boolean, levels: FloatArray?, bedCap: Float = 0f) {
+        atmoPending = AtmosphereUpdate(enabled, levels?.copyOf(), bedCap)
+    }
+
+    /** v0.18: requests one short atmospheric event (soft chime/swell/sparkle) on the audio thread. */
+    fun triggerAtmosphereEvent() {
+        atmoEventPending.set(true)
     }
 
     /**
@@ -487,6 +499,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         bypassOutputLatched = false
         atmosphereMixer.setEnabled(false)
         atmosphereMixer.reset()
+        atmoEventPending.set(false)
+        atmoDuck = 1f
         queuedPlan = null
         fadeOutActive = false
         swapFade = 1f
@@ -862,10 +876,16 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             atmoPending = null
             if (atmo.enabled && atmo.levels != null) {
                 atmosphereMixer.setTarget(atmo.levels)
+                atmosphereMixer.setBedCap(atmo.bedCap)
                 if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
             } else {
                 atmosphereMixer.setTarget(zeroAtmo)
             }
+        }
+        if (atmoEventPending.getAndSet(false)) {
+            // An event may arrive between two texture targets: wake the bus for the one-shot.
+            if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
+            atmosphereMixer.triggerEvent()
         }
         val pl = plan
 
@@ -923,6 +943,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
             // v0.17: bypass means the original signal, so the atmosphere bus is silenced immediately.
             if (atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(false)
+            atmoEventPending.set(false)
+            atmoDuck = 1f
             applySwapFade(n, outL, outR)
             publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)
             finishBlock(n, t0)
@@ -1404,10 +1426,27 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 val a = kotlin.math.abs(outL[i]); if (a > musicPeak) musicPeak = a
                 val b = kotlin.math.abs(outR[i]); if (b > musicPeak) musicPeak = b
             }
+            // v0.18: the bed renders at its own bounded level; the music is ducked smoothly by
+            // the bed peak so music + bed stays under 0.97 FS (no clipping, no silent bus).
             atmosphereMixer.render(wetL, wetR, n, musicPeak)
+            var bedPeak = 0f
             for (i in 0 until n) {
-                outL[i] += wetL[i]
-                outR[i] += wetR[i]
+                val a = kotlin.math.abs(wetL[i]); if (a > bedPeak) bedPeak = a
+                val b = kotlin.math.abs(wetR[i]); if (b > bedPeak) bedPeak = b
+            }
+            val limit = 0.97f
+            val need = if (bedPeak > 1e-5f && musicPeak > 1e-5f && musicPeak + bedPeak > limit)
+                ((limit - bedPeak) / musicPeak).coerceIn(0f, 1f) else 1f
+            // Fast attack (about 10 ms), slow release (about 140 ms): no click, no pumping.
+            val coeff = if (need < atmoDuck) 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.010f))
+                        else 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.140f))
+            atmoDuck += (need - atmoDuck) * coeff
+            val duck = atmoDuck
+            for (i in 0 until n) {
+                val l = outL[i] * duck + wetL[i]
+                val r = outR[i] * duck + wetR[i]
+                outL[i] = if (l.isFinite()) l.coerceIn(-0.985f, 0.985f) else 0f
+                outR[i] = if (r.isFinite()) r.coerceIn(-0.985f, 0.985f) else 0f
             }
         }
 

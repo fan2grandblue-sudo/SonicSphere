@@ -83,10 +83,14 @@ object Modes {
             id = ModeId.SPATIAL_3D, name = "3D Spatial", category = ModeCategory.SPATIAL,
             tagline = "Largeur, placement et profondeur statiques.",
             description = "Ouvre l'image stéréo avec un placement gauche/droite réglable (via MIX/CUSTOM), une profondeur virtuelle douce, un rendu binaural léger et un crossfeed contrôlé.",
-            howItWorks = "Placement statique fixe (focus 0,25, soit environ 2,5 dB d'écart entre oreilles, réglable via MIX/CUSTOM) sans aucun mouvement. Panneur stéréo à puissance constante borné : l'oreille opposée conserve toujours au moins ~28 % du centre (jamais de canal coupé) et la composante latérale d'origine est conservée à 75 %. ITD ≤ 0,45 ms, ombre de tête douce (passe-bas 18 → 6 kHz au maximum), atténuation de distance ≤ 4,5 dB, puis crossfeed casque discret.",
+            howItWorks = "Placement statique centré (focus 0 : aucun décalage vers une oreille, réglable via MIX/CUSTOM) sans aucun mouvement : étage d'enveloppement symétrique (largeur, air, réflexions douces), réverbération courte discrète (10 %), puis panneur stéréo à puissance constante borné. Panneur stéréo à puissance constante borné : l'oreille opposée conserve toujours au moins ~28 % du centre (jamais de canal coupé) et la composante latérale d'origine est conservée à 75 %. ITD ≤ 0,45 ms, ombre de tête douce (passe-bas 18 → 6 kHz au maximum), atténuation de distance ≤ 4,5 dB, puis crossfeed casque discret.",
             limits = "Rendu binaural léger (HRTF-lite paramétrique), pas un jeu de mesures HRTF. La profondeur est simulée par une légère atténuation et un adoucissement des aigus, pas par une vraie synthèse de champ. Sortie stéréo uniquement.",
             layers = listOf(
-                layer("spatial_3d", EffectType.SPATIAL_3D, 1f, 0f, "focus" to 0.25f, "width" to 0.6f, "depth" to 0.25f, "elevation" to 0f, "hrtf" to 0.45f, "stereoKeep" to 0.75f),
+                layer("spatial_3d", EffectType.SPATIAL_3D, 0.6f, 0f, "focus" to 0f, "width" to 0.6f, "depth" to 0.25f, "elevation" to 0f, "hrtf" to 0.45f, "stereoKeep" to 0.75f),
+                // v0.18: the old right focus (0.25) was the only audible spatial cue of this preset.
+                // A centred, symmetric enveloping stage restores the intended width/depth without bias.
+                layer("immersive_3d", EffectType.IMMERSIVE, 0.65f, 0f, "width" to 0.65f, "air" to 0.5f, "reflections" to 0.5f),
+                layer("reverb_3d", EffectType.REVERB, 0.10f, 0f, "room" to 0.60f, "damping" to 0.55f, "width" to 1f, "preDelay" to 24f),
                 layer("cross_3d", EffectType.CROSSFEED, 0.25f, 0f, "level" to 0.3f),
             ),
         ),
@@ -338,7 +342,7 @@ object Modes {
             howItWorks = "Distance binaurale légère (absorption dans l'air et atténuation, 55 %), réverbération courte très amortie dans les aigus (16 %, pré-délai 42 ms), diffusion Haas discrète (10 %) et crossfeed pour garder la voix lisible.",
             limits = "Effet psychoacoustique sur un mix stéréo : aucune séparation de sources et aucune simulation physiquement exacte d'un lieu. La voix reste centrale et intelligible par construction (pas de modulation).",
             layers = listOf(
-                layer("distance_horizon", EffectType.BINAURAL, 0.55f, -1f, "hrtf" to 0.4f, "width" to 0.72f, "stereoKeep" to 0.8f, "distance" to 0.55f, "elevation" to 0.04f, "focus" to 0.1f),
+                layer("distance_horizon", EffectType.BINAURAL, 0.55f, -1f, "hrtf" to 0.4f, "width" to 0.72f, "stereoKeep" to 0.8f, "distance" to 0.55f, "elevation" to 0.04f, "focus" to 0f),
                 layer("air_horizon", EffectType.HAAS_SPACE, 0.1f, 0f, "delay" to 24f, "mix" to 0.12f),
                 layer("reverb_horizon", EffectType.REVERB, 0.16f, 0f, "room" to 0.7f, "damping" to 0.72f, "width" to 0.85f, "preDelay" to 42f),
                 layer("cross_horizon", EffectType.CROSSFEED, 0.2f, 0f, "level" to 0.25f),

@@ -325,8 +325,12 @@ class AmbisonicsUnit(private val sampleRate: Int) {
                 val xr = x * cosR - y * sinR
                 val yr = x * sinR + y * cosR
                 // First-order decode to two virtual loudspeakers at -a and +a.
-                spkL[i] = k * w + xr * cosA - yr * sinA
-                spkR[i] = k * w + xr * cosA + yr * sinA
+                // v0.18: the field is decoded with a broad virtual-speaker weight (DECODE_WIDTH).
+                // The previous double W gain (k * w) made the lateral term dominate and sent
+                // the whole field hard into one ear at each quarter turn; this keeps the
+                // rotation audible while the image stays centred (energy-preserving W/X/Y).
+                spkL[i] = w + (xr * cosA - yr * sinA) * DECODE_WIDTH
+                spkR[i] = w + (xr * cosA + yr * sinA) * DECODE_WIDTH
             }
             if (binaural) {
                 // Each virtual speaker is a mono point source placed at its azimuth.
@@ -353,6 +357,9 @@ class AmbisonicsUnit(private val sampleRate: Int) {
 
     companion object {
         const val MAX_SUB_BLOCK = 64
+
+        /** v0.18: virtual-speaker decode weight (0.30 = gentle, centre-safe rotation; 1.0 = hard pan). */
+        const val DECODE_WIDTH = 0.30f
     }
 }
 
