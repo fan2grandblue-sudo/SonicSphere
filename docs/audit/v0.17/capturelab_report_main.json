@@ -1,0 +1,99 @@
+{
+  "version": "v0.16.0-capturelab",
+  "timestampMs": 1798391668183,
+  "device": "Google sdk_gphone64_x86_64",
+  "sdkInt": 35,
+  "sessionDurationMs": 67096,
+  "capture": {
+    "active": false,
+    "sampleRate": 48000,
+    "channels": 2,
+    "encoding": "PCM_FLOAT",
+    "bufferFrames": 3072,
+    "configUsages": [
+      "USAGE_MEDIA",
+      "USAGE_GAME",
+      "USAGE_UNKNOWN"
+    ],
+    "excludeOwnUid": true,
+    "ownUid": 10212,
+    "recordingStarted": true,
+    "projectionStopped": false,
+    "totalFrames": 3196800,
+    "capturedSeconds": 66.6,
+    "capturedPcmBytes": 12787200,
+    "zeroReads": 0,
+    "shortReads": 0,
+    "readErrors": 0,
+    "phases": {
+      "restored": {
+        "frames": 2340960,
+        "seconds": 48.77,
+        "rmsDb": -15.34,
+        "rmsLDb": -15.34,
+        "rmsRDb": -15.34,
+        "peak": 0.38,
+        "silentPct": 19.35
+      },
+      "baseline": {
+        "frames": 560640,
+        "seconds": 11.68,
+        "rmsDb": -14.41,
+        "rmsLDb": -14.41,
+        "rmsRDb": -14.41,
+        "peak": 0.38,
+        "silentPct": 0.41
+      },
+      "muted": {
+        "frames": 295200,
+        "seconds": 6.15,
+        "rmsDb": -14.43,
+        "rmsLDb": -14.43,
+        "rmsRDb": -14.43,
+        "peak": 0.38,
+        "silentPct": 0.04
+      }
+    }
+  },
+  "processing": {
+    "dsp": "M\/S widening x1.35 + low shelf 160 Hz +0.8 + gain 0.85 + soft limiter 0.95",
+    "processedFramesWritten": 3196800,
+    "processedSeconds": 66.6,
+    "trackUsage": "USAGE_ALARM",
+    "trackEncode": "PCM_FLOAT",
+    "trackUnderruns": 2,
+    "trackErrors": 0,
+    "trackShortWrites": 0
+  },
+  "volumeMuteTest": {
+    "initialIndex": 5,
+    "initialMuted": false,
+    "journalPending": false,
+    "mutedPhase": {
+      "seconds": 6,
+      "muteApplied": true,
+      "muteError": "",
+      "initialIndex": 5,
+      "initialMuted": false,
+      "captured": {
+        "frames": 293760,
+        "seconds": 6.12,
+        "rmsDb": -14.42,
+        "rmsLDb": -14.42,
+        "rmsRDb": -14.42,
+        "peak": 0.38,
+        "silentPct": 0.04
+      }
+    },
+    "restore": {
+      "reason": "mute_test_end",
+      "beforeRestoreIndex": 0,
+      "initialIndex": 5,
+      "initialMuted": false,
+      "restoredIndex": 5,
+      "restoredMuted": false,
+      "exactRestore": true,
+      "error": ""
+    }
+  }
+}
