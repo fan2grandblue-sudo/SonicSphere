@@ -402,7 +402,16 @@ class V051RegressionTest {
         }
 
         val cases = listOf(
-            "8D -> 360" to (layersOf(ModeId.ORBIT_8D) to EngineParams(layers = layersOf(ModeId.IMMERSIVE_360))),
+            // 360° is gain-compensated since v0.7.3 (no artificial level jump): use NIGHT, whose
+            // lower limiter ceiling still produces a genuine raw discontinuity to fade.
+            // 360° is gain-compensated since v0.7.3 (no artificial level jump). Use a large EQ
+            // change on the same 8D path: a genuine raw discontinuity still exists to fade.
+            "8D -> 8D + EQ boost" to (layersOf(ModeId.ORBIT_8D) to EngineParams(
+                layers = layersOf(ModeId.ORBIT_8D) + LayerConfig(
+                    "boost", EffectType.CUSTOM_EQ,
+                    params = mapOf("band0" to 12f, "band1" to 12f, "band2" to 12f, "band3" to 12f),
+                ),
+            )),
             "8D -> bypass" to (layersOf(ModeId.ORBIT_8D) to EngineParams(bypass = true)),
             "360 -> 8D+widener" to (layersOf(ModeId.IMMERSIVE_360) to EngineParams(
                 layers = layersOf(ModeId.ORBIT_8D) + LayerConfig("wide", EffectType.STEREO_WIDENING, params = mapOf("width" to 1.5f)),

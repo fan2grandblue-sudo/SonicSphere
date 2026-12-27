@@ -387,11 +387,14 @@ class ImmersiveUnit(private val sampleRate: Int) {
     fun process(l: FloatArray, r: FloatArray, frames: Int) {
         if (!configured) configure()
         val w = DspMath.clamp(width, 0f, 1f)
-        val midWidth = 1f + 0.35f * w
-        val highWidth = 1f + 1.1f * w
-        val refAmt = 0.42f * DspMath.clamp(reflections, 0f, 1f)
-        val liftDb = 3.5f * DspMath.clamp(air, 0f, 1f)
+        val midWidth = 1f + 0.28f * w
+        val highWidth = 1f + 0.55f * w
+        val refAmt = 0.32f * DspMath.clamp(reflections, 0f, 1f)
+        val liftDb = 2.4f * DspMath.clamp(air, 0f, 1f)
         val lift = DspMath.dbToGain(liftDb)
+        // Gain compensation: widening raises side energy; compensate so the wet image does not
+        // push the limiter harder than the dry signal (root cause of the v0.7.2 360° saturation).
+        val comp = 1f / (1f + 0.22f * w)
         val d1 = (0.0125f * sampleRate).toInt().coerceIn(1, refSize - 2)
         val d2 = (0.0213f * sampleRate).toInt().coerceIn(1, refSize - 2)
 
@@ -410,7 +413,7 @@ class ImmersiveUnit(private val sampleRate: Int) {
 
             // Air / height cue: boost the top of the mid signal.
             val airSide = highM - airLpL.process(highM)
-            val highLifted = highM * lift + airSide * 0.25f * (lift - 1f)
+            val highLifted = (highM * lift + airSide * 0.15f * (lift - 1f)) * comp
 
             // Early reflections from the mid/high content (damped, no feedback).
             val send = (midM + highM) * 0.5f
@@ -420,13 +423,15 @@ class ImmersiveUnit(private val sampleRate: Int) {
             val r1 = refBuf[i1]
             val r2 = refBuf[i2]
             refPos++; if (refPos >= refSize) refPos = 0
-            val refMono = refDamp.process((r1 * 0.6f + r2 * 0.4f) * refAmt)
+            val refMono = refDamp.process((r1 * 0.6f + r2 * 0.4f) * refAmt) * comp
 
-            val outL = lowM + midM + midS * midWidth + highLifted + highS * highWidth + refMono
-            val outR = lowM + midM - midS * midWidth + highLifted - highS * highWidth - refMono * 0.9f
-            // Cross-mix a small part of the reflection for envelopment.
-            l[n] = outL + refMono * 0.5f
-            r[n] = outR - refMono * 0.15f
+            // Keep the dry mid intact so mono/low-frequency content is never attenuated; only the
+            // added side/air/reflection energy is compensated.
+            val dryMid = lowM + midM
+            val outL = dryMid + midS * midWidth * comp + highLifted + highS * highWidth * comp + refMono
+            val outR = dryMid - midS * midWidth * comp + highLifted - highS * highWidth * comp - refMono * 0.9f
+            l[n] = outL + refMono * 0.2f
+            r[n] = outR - refMono * 0.1f
         }
     }
 }

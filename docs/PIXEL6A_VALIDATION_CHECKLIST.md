@@ -1,100 +1,47 @@
-# Checklist de validation physique — Pixel 6a (v0.7.2-alpha01)
+# Checklist de validation — Pixel 6a / Android réel
 
-Objectif : vérifier sur un vrai téléphone ce que les tests JVM ne prouvent pas (écoute, latence,
-rendu, stabilité réelle). Aucun résultat n'est pré-rempli : cochez et notez ce que vous observez.
+Cocher uniquement ce qui a été réellement observé. Ne jamais cocher sur la base d'une compilation ou d'un test JVM.
 
-## 0. Préparation
+## A. Installation et démarrage
+- [ ] APK Release v0.7.3-alpha01 s'installe (versionName 0.7.3-alpha01, versionCode 12).
+- [ ] Démarrage sans crash ; interface HTML puis outils Compose accessibles.
+- [ ] Paramètres → « Compatibilité audio externe » et « Analyseur musical temps réel » s'ouvrent.
+- [ ] Feuille Outils (appui long sur le logo) liste les deux nouveaux écrans et la navigation retour fonctionne.
 
-- [ ] Télécharger `SonicSphere.apk` depuis la release `v0.7.2-alpha01` et vérifier
-      `sha256sum SonicSphere.apk` = `f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320`
-      (ou comparer avec `SonicSphere.apk.sha256`).
-- [ ] Installer par-dessus la v0.7.1 (versionCode 11 > 10, même clé) ; noter si Android refuse.
-- [ ] Importer 3 morceaux de niveaux très différents (un doux, un moyen, un fort), de préférence
-      sans puis avec tags ReplayGain.
-- [ ] Casque filaire ou Bluetooth + haut-parleur ; mettre le volume Android à ~50 % fixe pour
-      les essais de volume logiciel.
+## B. Audio externe (bêta)
+- [ ] Sans permission micro : l'écran affiche « Permission requise » et le motif correspondant.
+- [ ] Consentement MediaProjection refusé : aucun DSP externe actif, message clair.
+- [ ] Musicolet (version : ____) : lancer la lecture, activer la capture → « DSP externe actif » ; vérifier que le compteur de trames augmente.
+- [ ] Application de streaming (nom/version : ____) : noter si la capture est autorisée ou refusée ; si 0 trame, marquer incompatible (ne pas contourner).
+- [ ] Vérifier l'écoute avec/sans effet : documenter écho et latence perçue.
+- [ ] Interrompre par un appel, verrouiller l'écran, révoquer le partage (Android 15) : la capture s'arrête proprement, la source revient sans boucle audio.
+- [ ] Diagnostic : capturer le texte affiché et comparer avec l'état réel.
 
-## 1. Normalisation
+## C. Modes spatiaux (volume perçu équivalent, comparaison avec OFF)
+- [ ] 360° : pas de saturation ni d'écrasement sur passage dense ; intensité réglable ; voix lisible ; basses centrées.
+- [ ] HORIZON : sensation lointaine/douce, aigus atténués, réverbération discrète, pas d'effet cathédrale, voix compréhensible.
+- [ ] AMBIENT : enveloppant, position stable, pas de rotation permanente, pas trop réverbéré.
+- [ ] FOCUS : voix stable au centre, accompagnement légèrement élargi, pas d'artefact mid/side audible.
+- [ ] Mono et stéréo testés sur chaque mode.
 
-- [ ] Paramètres (HTML et Compose) : mode OFF. Jouer les 3 morceaux, noter les différences de
-      volume perçues (référence).
-- [ ] Passer en TRACK (cible −16 LUFS). Réécouter les 3 morceaux : le doux doit monter, le fort
-      baisser ; aucun saut brutal en début de piste.
-- [ ] Vérifier l'affichage : gain de normalisation (dB), niveau mesuré après ~2 s, source
-      (`metadata`, `cache` ou `measured`).
-- [ ] Changer la cible (−20 puis −12) : le gain doit changer progressivement.
-- [ ] Réduire l'intensité à 50 % : la correction doit être environ deux fois plus faible.
-- [ ] Passer en SMART : le niveau doit suivre les passages doux/forts sans pompage rapide.
-- [ ] Activer/désactiver la protection des crêtes sur un morceau très dynamique : pas de
-      distorsion, pas de clipping.
-- [ ] Changer de morceau plusieurs fois : pas de clic, pas de pic soudain.
-- [ ] Couper la normalisation (OFF) : le son revient au comportement v0.7.1.
-- [ ] Limite connue : aucun mode ALBUM (normal).
+## D. SMART / Voice Anchor / Dynamic Environment
+- [ ] SMART change de profil de façon audible et cohérente sur un morceau dynamique (pas à chaque battement).
+- [ ] Sur « I Really Want to Stay at Your House — Cyberpunk 2077 OST » : Voice Anchor s'active sur les phrases vocales, les profils en mouvement sont bloqués, la voix ne saute pas.
+- [ ] Passage calme : pas d'effet « fête foraine ».
+- [ ] Analyseur : BPM/confiance/énergie/Dynamic Environment cohérents ; « Analyse insuffisante » en pause.
+- [ ] « Motif du dernier changement » et « Profil précédent » renseignés après un changement.
 
-## 2. Volume logiciel indépendant
+## E. Audio, performances, stabilité
+- [ ] Aucun clic aux changements de mode/preset (8D → 360°, 360 → 8D, bypass).
+- [ ] Crête de sortie ne dépasse pas le plafond affiché ; pas de clipping audible.
+- [ ] Volume 0–150 %, normalisation OFF/TRACK/SMART, limiteur : comportement V0.7.2 intact.
+- [ ] Égaliseur 10 bandes Studio, MIX, profils, import/export, Auto EQ : non-régression.
+- [ ] Six visualisations : rendu, absence de boucle synthétique ; mesurer la latence des particules (protocole `VISUALIZATION_LATENCY_V073.md`).
+- [ ] Rotation écran, arrière-plan, verrouillage, veille/reprise : pas de reprise automatique non demandée.
+- [ ] CPU/batterie sur 10 min de lecture spatialisée + capture externe (relever % CPU, température, consommation).
+- [ ] Widget et overlay fonctionnels.
 
-- [ ] Depuis l'accueil HTML : bouton −, curseur, bouton +, MUTE ; vérifier la valeur `% · dB`.
-- [ ] Même chose depuis Paramètres (HTML) et Accueil/Settings Compose : les valeurs sont
-      identiques partout.
-- [ ] À 50 % : le son baisse d'environ 6 dB ; à 150 % : monte d'environ 3,5 dB.
-- [ ] Mute : silence total ; Unmute ou + : le niveau choisi revient.
-- [ ] Bouger le curseur rapidement pendant la lecture : pas de clic, pas de coupure.
-- [ ] Volume Android à 30 % puis 80 % : le volume logiciel reste indépendant (pas de saut).
-- [ ] À 150 % sur un morceau fort : le son ne sature pas ; l'avertissement limiteur s'affiche
-      si des crêtes sont réduites.
-- [ ] Activer le bypass puis régler le volume : le volume agit toujours ; revenir à 100 % puis
-      quitter le bypass : pas de clic.
-- [ ] Quitter et relancer l'application : volume, mute et mode de normalisation restaurés,
-      **sans lecture automatique**.
-
-## 3. Paramètres depuis tous les écrans
-
-- [ ] Depuis Accueil, Modes, Studio, Préréglages, Visualiseur, Widget : toucher l'icône
-      Paramètres → l'écran Paramètres réel s'ouvre (une seule page, pas de doublon).
-- [ ] Depuis chaque page : flèche retour de Settings → revient à la page précédente exacte.
-- [ ] Depuis le Widget ou Accueil → Modes → Paramètres : bouton Retour Android → Modes ;
-      Retour → Accueil ; Retour → quitte (ou comportement Android normal).
-- [ ] Paramètres depuis les outils Compose (appui long sur le logo → MIX, SMART, Diagnostic,
-      Guide, etc.) : icône Paramètres dans la barre supérieure fonctionnelle ; Retour Android
-      revient à l'écran précédent.
-- [ ] Ouvrir puis fermer le sheet Musique : la page HTML reste sur son état précédent.
-- [ ] Rotation de l'écran : la page et l'historique sont conservés.
-
-## 4. Visualisations
-
-- [ ] Visualiseur HTML : les 6 boutons (Harmonic Plasma, Particle Sphere, Radial Spectrum,
-      Sonar Rings, Waveform, Neural Field) changent réellement le rendu.
-- [ ] Chaque style réagit au son ; Waveform suit la forme d'onde ; Neural réagit au spectre ;
-      aucun mouvement si le son est en pause (état « EN VEILLE »).
-- [ ] Activer le bypass : les visualisations continuent de réagir au flux réel.
-- [ ] Pause puis reprise : pas de données figées, reprise immédiate.
-- [ ] Quitter le visualiseur pour les Paramètres : plus d'animation en arrière-plan ; revenir :
-      le rendu reprend.
-- [ ] Accueil HTML (Sonic Core), Modes (mini), Widget (canvas) : réaction réelle, pas
-      d'animation décorative hors lecture.
-- [ ] Visualiseur Compose (outils legacy) : 6 styles, sélection synchronisée avec le défaut.
-- [ ] Laisser tourner 10 min : chauffe/batterie normales, pas de ralentissement de l'audio.
-
-## 5. Spatialisation, MIX, SMART, effets
-
-- [ ] 3D / 4D / 8D / 16D / 360 : différences audibles, pas de coupure au changement de mode.
-- [ ] MIX actif : scènes et fondus fonctionnent ; changer le mode spatial ne coupe pas MIX.
-- [ ] SMART actif : le profil adapté reste actif ; changer le mode spatial ne coupe pas SMART.
-- [ ] EQ Studio, Bass, Clarity, Widener, Warmth, Reverb, Compresseur : toujours audibles et
-      cohérents ; le volume logiciel ne modifie pas leur équilibre.
-- [ ] A/B : bascule sans clic ; loudness match actif reste équilibré ; en bypass + volume actif
-      pas de double latence perceptible.
-
-## 6. Coupures, artefacts, stabilité
-
-- [ ] Enchaîner 10 changements de piste et 20 réglages volume/normalisation : aucun clic, aucun
-      grésillement, aucun NaN (son muet surprise).
-- [ ] Passer en arrière-plan / verrouiller / déverrouiller : lecture stable, notification OK.
-- [ ] Bluetooth : connexion/déconnexion, volume et normalisation inchangés.
-- [ ] Aucun crash sur 15 min d'utilisation mixte.
-
-## 7. À rapporter
-
-Pour chaque case non cochée : écran, action, morceau, mode, valeur affichée, comportement
-attendu/observé, modèle d'appareil et version Android. Les points non testés restent
-**NOT VERIFIED** jusqu'à votre retour.
+## F. Tests auditifs (cas de référence)
+Morceau de référence : « I Really Want to Stay at Your House — Cyberpunk 2077 OST ». Ajouter : musique calme, musique dynamique, voix, instrumental, basses importantes, mixage dense, mono, stéréo.
+- [ ] Pour chaque extrait et chaque mode (OFF, 360, HORIZON, AMBIENT, FOCUS) : noter stabilité vocale, intelligibilité, largeur, profondeur, réverbération, saturation, fatigue d'écoute.
+- [ ] Comparer à volume perçu équivalent (pas au volume brut).

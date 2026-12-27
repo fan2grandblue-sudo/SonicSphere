@@ -2170,6 +2170,8 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     // ------------------------------------------------------------------ visualizer helpers (thread-safe reads)
+    /** Snapshot of external capture telemetry (never audio data). */
+    fun captureTelemetry(): com.sonicsphere.audio.CaptureTelemetry = capture?.telemetry ?: com.sonicsphere.audio.CaptureTelemetry()
     fun copySpectrum(dest: FloatArray) = engine.copySpectrum(dest)
     fun copyWaveform(dest: FloatArray) = engine.copyWaveform(dest)
     fun copySources(dest: Array<LayerVis>): Int = engine.copySources(dest)

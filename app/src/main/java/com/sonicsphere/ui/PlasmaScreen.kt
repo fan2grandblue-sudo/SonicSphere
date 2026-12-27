@@ -662,6 +662,8 @@ fun SonicAppRoot() {
                         AppScreen.DIAGNOSTICS to "Diagnostic — capacités et mesures",
                         AppScreen.DISCOVER to "Découvrir — tutoriel",
                         AppScreen.GUIDE to "Guide des fonctionnalités",
+                        AppScreen.EXTERNAL_AUDIO to "Compatibilité audio externe — état réel, diagnostic",
+                        AppScreen.ANALYZER to "Analyseur musical — BPM, spectre, limiteur, SMART",
                     )
                     for ((screen, subtitle) in tools) {
                         ToolRow(title = screen.title, subtitle = subtitle) {

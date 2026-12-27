@@ -295,7 +295,7 @@ class ModeDistinctnessTest {
 
     @Test
     fun everyEffectTypeIsCoveredByTheCatalogue() {
-        assertEquals("catalogue size", 29, Modes.all.size)
+        assertEquals("catalogue size", 30, Modes.all.size)
         val covered = Modes.all.flatMap { it.layers }.map { it.type }.toSet()
         val missing = EffectType.entries.filter { it !in covered }
         println("[distinct] EffectTypes used by the catalogue: ${covered.size}/${EffectType.entries.size}; missing=$missing")

@@ -70,6 +70,8 @@ enum class AppScreen(val title: String, val subtitle: String, val icon: ImageVec
     DIAGNOSTICS("Diagnostic", "Capacités & mesures", Icons.Default.Info, false),
     DISCOVER("Découvrir", "Sonic Sphere en 5 étapes", Icons.Default.Info, false),
     GUIDE("Guide des fonctionnalités", "Documentation intégrée", Icons.Default.Info, false),
+    EXTERNAL_AUDIO("Audio externe", "Compatibilité et diagnostic de capture", Icons.Default.Place, false),
+    ANALYZER("Analyseur", "Mesures musicales en temps réel", Icons.Default.Star, false),
 }
 
 private val mainTabs = AppScreen.entries.filter { it.isMainTab }
@@ -231,6 +233,8 @@ fun LegacyAppRoot(initialScreen: AppScreen = AppScreen.HOME, onClose: (() -> Uni
                 AppScreen.DIAGNOSTICS -> DiagnosticsScreen(hub, state)
                 AppScreen.DISCOVER -> DiscoverScreen(state, onNavigate = navigate, onReplayTutorial = { hub.replayTutorial() })
                 AppScreen.GUIDE -> GuideScreen()
+                AppScreen.EXTERNAL_AUDIO -> ExternalAudioScreen(hub, state, notify = notify)
+                AppScreen.ANALYZER -> AnalyzerScreen(hub, state, notify = notify)
             }
         }
     }

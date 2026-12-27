@@ -3,6 +3,25 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.3-alpha01] - 2026-12-26
+
+Version préliminaire sur branche `v0.7.3-alpha01` (non fusionnée dans `main`). APK **Release signé localement** : `SonicSphere.apk`, 27 487 961 octets, SHA-256 `b14b94949da9442e748a960eb47b0bffb86dc8c119071dd4e0506ddae201ac13`, versionCode 12. **352 tests JVM, 0 échec** ; lint 0 erreur / 14 avertissements. Validation appareil : **non réalisée**. Notes : `docs/RELEASE_NOTES_V073.md` · `docs/releases/v0.7.3-alpha01.md`.
+
+### Ajouté
+- **Audio externe** : `CaptureTelemetry` (trames, underruns, latence estimée), écran **Compatibilité audio externe** (état réel, motif, diagnostic, règle stricte DSP actif uniquement si capture active et sélectionnée ; app source non identifiable, jamais inventée).
+- **HORIZON** (30e mode) : distance/absorption dans l'air, réverbération sombre discrète, diffusion Haas, sans mouvement.
+- **SMART** : Voice Anchor (stabilité vocale, gel du mouvement, blocage des profils en mouvement), Dynamic Environment, explicabilité (`previousProfile`, `lastChangeReason`, `voiceConfidence`).
+- **Analyseur musical** : BPM/confiance, RMS, crête, énergie, dynamique, densité spectrale, Voice Anchor, Dynamic Environment, mode, preset, normalisation, limiteur, bypass, spectre 48 bandes, dernière décision SMART.
+- **Documentation** : 14 documents V0.7.3 + notes de release.
+
+### Corrigé
+- **Saturation 360°** : compensation de gain des composantes latérales/air/réflexions dans `ImmersiveUnit`, centre intact, largeur/aigus/lift/réverbration/crossfeed réduits ; élargissement stéréo conservé.
+- **AMBIENT** refondu sans orbite permanente ni réverbération excessive ; **FOCUS** refondu en approche mid/side (centre préservé, pas de séparation revendiquée).
+- Politique de plafond clarifiée (crête 0,97 ; true peak estimé 0,975 ; bypass bit-exact).
+
+### Non inclus
+- Réduction de la latence des visualisations (audit seulement), presets à champs dédiés, égaliseur 5/15 bandes avec préamplification, transitions paramétrables, comparaison A/B dédiée, validation Pixel 6a.
+
 ## [0.7.2-alpha01] - 2026-12-26
 
 **MISSION « AUDIO ENHANCEMENT — LOUDNESS NORMALIZATION — VOLUME CONTROL — UI FIXES ».** APK **Release signé** : `SonicSphere.apk`, 27 438 809 octets, SHA-256 `f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320` (fichier `SonicSphere.apk.sha256` joint ; build Release local signé des mêmes sources que la branche/tag `v0.7.2-alpha01`, les secrets de signature n'étant pas configurés dans GitHub Actions), versionCode 11. **346 tests JVM réussis, 0 échec, 0 ignoré** (40 suites ; +50) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (checklist Pixel 6a livrée). Rapport : `docs/PRODUCT_AUDIT_V072.md` · notes : `docs/releases/v0.7.2-alpha01.md`.

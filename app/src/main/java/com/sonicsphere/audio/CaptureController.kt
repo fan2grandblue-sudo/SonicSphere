@@ -27,6 +27,18 @@ enum class CaptureStatus(val label: String) {
 
 private const val TAG = "SonicCapture"
 
+/** Snapshot of the external capture pipeline (telemetry only, never audio data). */
+data class CaptureTelemetry(
+    val active: Boolean = false,
+    val sampleRate: Int = 48000,
+    val channels: Int = 2,
+    val encoding: String = "PCM 16 bits",
+    val estimatedLatencyMs: Int = 0,
+    val capturedFrames: Long = 0L,
+    val underrunFrames: Long = 0L,
+    val sourceAppIdentified: Boolean = false,
+)
+
 /**
  * Short French note describing the conditions and limits of playback capture.
  * [context] is used to report whether RECORD_AUDIO is currently granted.
@@ -95,6 +107,26 @@ class ExternalCapture(private val context: Context) {
     @Volatile
     private var captureSampleRate: Int = 48000
 
+    @Volatile
+    private var bufferFrames: Int = 0
+
+    @Volatile
+    private var capturedFrames: Long = 0L
+
+    @Volatile
+    private var underrunFrames: Long = 0L
+
+    val telemetry: CaptureTelemetry
+        get() = CaptureTelemetry(
+            active = active,
+            sampleRate = captureSampleRate,
+            channels = 2,
+            estimatedLatencyMs = if (captureSampleRate > 0) (bufferFrames * 1000 / captureSampleRate) + 30 else 0,
+            capturedFrames = capturedFrames,
+            underrunFrames = underrunFrames,
+            sourceAppIdentified = false,
+        )
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     val isActive: Boolean get() = active
@@ -118,6 +150,8 @@ class ExternalCapture(private val context: Context) {
         stopRequested = false
         this.projection = projection
         captureSampleRate = sampleRate.coerceIn(8000, 192000)
+        capturedFrames = 0L
+        underrunFrames = 0L
         synchronized(lock) {
             readPos = 0
             writePos = 0
@@ -146,6 +180,8 @@ class ExternalCapture(private val context: Context) {
                 return false
             }
             val bufferBytes = maxOf(minBuffer * 2, 8192)
+            // Stereo PCM16 = 4 bytes per frame; the AudioRecord buffer adds capture latency.
+            bufferFrames = bufferBytes / 4
 
             val built: AudioRecord = AudioRecord.Builder()
                 .setAudioFormat(
@@ -280,6 +316,7 @@ class ExternalCapture(private val context: Context) {
             readPos = rp
             count -= copied
         }
+        if (copied < n) underrunFrames += (n - copied).toLong()
         for (i in copied until n) {
             l[i] = 0f
             r[i] = 0f
@@ -324,6 +361,7 @@ class ExternalCapture(private val context: Context) {
                     continue
                 }
                 val frames = n / 2
+                capturedFrames += frames.toLong()
                 for (i in 0 until frames) {
                     fl[i] = shorts[i * 2] / 32768f
                     fr[i] = shorts[i * 2 + 1] / 32768f

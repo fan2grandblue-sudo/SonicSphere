@@ -498,6 +498,16 @@ data class SmartDecision(
     val weakSignal: Boolean,
     val timestampMs: Long,
     val metrics: AnalysisMetrics,
+    /** Voice Anchor: true while a stable vocal passage keeps spatial motion restrained. */
+    val voiceAnchor: Boolean = false,
+    /** 0..1 confidence of the vocal estimate (energy + temporal stability heuristic). */
+    val voiceConfidence: Float = 0f,
+    /** Plain-language Dynamic Environment state derived from energy and dynamics. */
+    val dynamicEnvironment: String = "Analyse en cours",
+    /** Profile active before the last accepted change (null before the first change). */
+    val previousProfile: ModeId? = null,
+    /** Cause of the last accepted change, for the explainability panel. */
+    val lastChangeReason: String = "",
 )
 
 /** Entry of the local SMART history. */
@@ -522,6 +532,13 @@ class SmartEngine(val sampleRate: Int = 48000) {
     private var candidateProfile: ModeId? = null
     private var candidateSinceMs: Long = 0L
     private var lastSwitchMs: Long = -1_000_000L
+    private var voiceMean = 0f
+    private var voiceVariance = 0f
+    private var voiceConfidence = 0f
+    private var voiceAnchorActive = false
+    private var lastRmsDb = -90f
+    private var lastChangeReason = "Aucun changement accepté"
+    private var previousProfile: ModeId? = null
     private val switchTimes = ArrayDeque<Long>()
     // Guarded because the UI reads the history while the control thread writes it.
     private val historyLock = Any()
@@ -551,6 +568,10 @@ class SmartEngine(val sampleRate: Int = 48000) {
         candidateProfile = null
         candidateSinceMs = 0L
         lastSwitchMs = -1_000_000L
+        voiceMean = 0f; voiceVariance = 0f; voiceConfidence = 0f; voiceAnchorActive = false
+        lastRmsDb = -90f
+        lastChangeReason = "Aucun changement accepté"
+        previousProfile = null
         switchTimes.clear()
         synchronized(historyLock) { _history.clear() }
     }
@@ -579,6 +600,27 @@ class SmartEngine(val sampleRate: Int = 48000) {
     fun tick(nowMs: Long): SmartDecision {
         val m = analyzer.current()
         val candidate = evaluate(m, nowMs)
+        // Voice Anchor analysis runs on the control thread: exponential mean/variance of the
+        // vocal-band heuristic. High stability + clear vocal presence restrains spatial motion.
+        val v = if (m.valid) DspMath.clamp(m.voiceScore, 0f, 1f) else 0f
+        val alpha = 0.12f
+        val delta = v - voiceMean
+        voiceMean += alpha * delta
+        voiceVariance = (1f - alpha) * (voiceVariance + alpha * delta * delta)
+        val voiceStability = DspMath.clamp(1f - sqrt(voiceVariance) * 3.5f, 0f, 1f)
+        val instantVoice = v * voiceStability
+        voiceConfidence = if (m.valid) voiceConfidence * 0.8f + instantVoice * 0.2f else 0f
+        voiceAnchorActive = m.valid && (v >= 0.42f && voiceStability >= 0.5f || voiceAnchorActive && v >= 0.3f)
+        val prevAnchor = currentDecision
+        val anchoredPrev = if (prevAnchor != null && voiceAnchorActive) prevAnchor.profile else null
+        val anchor = candidate.copy(
+            voiceAnchor = voiceAnchorActive,
+            voiceConfidence = voiceConfidence,
+            dynamicEnvironment = describeEnvironment(m),
+            previousProfile = previousProfile,
+            lastChangeReason = lastChangeReason,
+        )
+        lastRmsDb = m.rmsDb
 
         if (!m.valid) {
             val prev = currentDecision
@@ -639,7 +681,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         if (candidateProfile != candidate.profile) {
             candidateProfile = candidate.profile
             candidateSinceMs = nowMs
-            return prev.copy(timestampMs = nowMs, metrics = m, reason = "${prev.reason} · évolution possible vers ${candidate.profile.name}…")
+            return prev.copy(timestampMs = nowMs, metrics = m, reason = "${prev.reason} · évolution possible vers ${candidate.profile.name}…", voiceAnchor = voiceAnchorActive, voiceConfidence = voiceConfidence, dynamicEnvironment = anchor.dynamicEnvironment)
         }
 
         // Anti-oscillation: count switches in the last 20 s.
@@ -651,11 +693,20 @@ class SmartEngine(val sampleRate: Int = 48000) {
         val dwellOk = nowMs - lastSwitchMs >= config.minDwellMs
         val holdOk = stableFor >= config.holdMs + extraHold
         val confident = candidate.confidence >= config.minConfidence + extraConfidence
-        // Clipping and signal return from silence are applied faster (safety).
         val urgent = candidate.clippingWarning || prev.content == ContentClass.SILENCE || candidate.content == ContentClass.SILENCE
+        val motionProfile = candidate.profile == ModeId.MOTION_4D || candidate.profile == ModeId.ORBIT_8D
+        val motionBlocked = voiceAnchorActive && prev.profile != candidate.profile && motionProfile && !urgent
 
-        if ((holdOk && dwellOk || (urgent && stableFor >= 250L)) && confident) {
-            return commit(candidate, nowMs, "Changement de profil")
+        if (!motionBlocked && (holdOk && dwellOk || (urgent && stableFor >= 250L)) && confident) {
+            val cause = when {
+                candidate.clippingWarning -> "crêtes élevées (protection)"
+                candidate.content == ContentClass.SPEECH -> "phrase vocale stable (Voice Anchor)"
+                candidate.content == ContentClass.SILENCE -> "silence / pause"
+                candidate.content == ContentClass.ENERGETIC -> "montée d'énergie détectée"
+                candidate.content == ContentClass.CALM_MUSIC -> "passage calme détecté"
+                else -> "évolution du contenu (${anchor.dynamicEnvironment})"
+            }
+            return commit(candidate.copy(lastChangeReason = cause, voiceAnchor = voiceAnchorActive, voiceConfidence = voiceConfidence, dynamicEnvironment = anchor.dynamicEnvironment, previousProfile = previousProfile), nowMs, "Changement de profil : $cause")
         }
         // Not yet: keep the previous profile but expose the live intensity target smoothly.
         val keep = prev.copy(
@@ -664,7 +715,12 @@ class SmartEngine(val sampleRate: Int = 48000) {
             metrics = m,
             clippingWarning = candidate.clippingWarning,
             weakSignal = candidate.weakSignal,
-            freezeMotion = prev.freezeMotion || candidate.freezeMotion && candidate.content == ContentClass.SILENCE,
+            freezeMotion = prev.freezeMotion || candidate.freezeMotion && candidate.content == ContentClass.SILENCE || voiceAnchorActive,
+            voiceAnchor = voiceAnchorActive,
+            voiceConfidence = voiceConfidence,
+            dynamicEnvironment = if (motionBlocked) "Voice Anchor : mouvement spatial suspendu" else anchor.dynamicEnvironment,
+            previousProfile = previousProfile,
+            lastChangeReason = if (motionBlocked) "Voice Anchor : changement vers un profil en mouvement différé" else lastChangeReason,
         )
         currentDecision = keep
         return keep
@@ -674,11 +730,13 @@ class SmartEngine(val sampleRate: Int = 48000) {
         val prev = currentDecision
         val changed = prev == null || prev.profile != candidate.profile
         if (changed) {
+            previousProfile = prev?.profile
+            lastChangeReason = candidate.lastChangeReason
             lastSwitchMs = nowMs
             switchTimes.addLast(nowMs)
             while (switchTimes.isNotEmpty() && nowMs - switchTimes.first() > 60_000L) switchTimes.removeFirst()
         }
-        val decided = candidate.copy(timestampMs = nowMs)
+        val decided = candidate.copy(timestampMs = nowMs, previousProfile = previousProfile, lastChangeReason = candidate.lastChangeReason)
         currentDecision = decided
         candidateProfile = null
         if (changed || prev?.content != candidate.content || prev?.clippingWarning != candidate.clippingWarning) {
@@ -692,6 +750,24 @@ class SmartEngine(val sampleRate: Int = 48000) {
             _history.addLast(SmartEvent(nowMs, d.profile, d.content, "$label : ${d.reason}", d.confidence))
             while (_history.size > config.historyLimit) _history.removeFirst()
         }
+    }
+
+    /** Dynamic Environment label: describes energy and dynamics without changing audio directly. */
+    private fun describeEnvironment(m: AnalysisMetrics): String {
+        if (!m.valid) return "Analyse insuffisante"
+        if (m.silenceMs >= 1500L || m.rmsDb < -55f) return "Silence"
+        val energy = when {
+            m.rmsDb < -30f -> "Calme"
+            m.rmsDb < -18f -> "Modérée"
+            else -> "Élevée"
+        }
+        val dyn = when {
+            abs(m.rmsDb - lastRmsDb) > 6f -> "transition"
+            m.dynamicSpreadDb > 9f -> "dynamique"
+            m.dynamicSpreadDb < 3f -> "régulière"
+            else -> "équilibrée"
+        }
+        return "Énergie $energy · dynamique $dyn"
     }
 
     // -----------------------------------------------------------------------

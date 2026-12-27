@@ -240,6 +240,8 @@ fun SettingsScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit, on
                 OutlinedButton(onClick = { onNavigate(AppScreen.GUIDE) }, modifier = Modifier.fillMaxWidth()) { Text("Guide des fonctionnalités") }
                 OutlinedButton(onClick = { hub.replayTutorial() }, modifier = Modifier.fillMaxWidth()) { Text("Rejouer le tutoriel de première utilisation") }
                 OutlinedButton(onClick = { onNavigate(AppScreen.DIAGNOSTICS) }, modifier = Modifier.fillMaxWidth()) { Text("Diagnostic (capacités & mesures)") }
+                OutlinedButton(onClick = { onNavigate(AppScreen.EXTERNAL_AUDIO) }, modifier = Modifier.fillMaxWidth()) { Text("Compatibilité audio externe") }
+                OutlinedButton(onClick = { onNavigate(AppScreen.ANALYZER) }, modifier = Modifier.fillMaxWidth()) { Text("Analyseur musical temps réel") }
             }
 
             // ------------------------------------------------------------ Reset

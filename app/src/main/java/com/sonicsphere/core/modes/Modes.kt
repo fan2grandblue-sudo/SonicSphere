@@ -12,7 +12,7 @@ enum class ModeId {
     ORIGINAL, SPATIAL_3D, MOTION_4D, ORBIT_8D, MULTILAYER_16D, IMMERSIVE_360,
     BINAURAL, AMBISONICS,
     EQUALIZER, BASS, ADAPTIVE_BASS, TREBLE, VOCAL, DIALOGUE, COMPRESSOR, LIMITER, LOUDNESS, CROSSFEED, WIDENING,
-    REVERB, CONCERT, CINEMA, GAMING, AMBIENT, FOCUS, NIGHT, HEADPHONE_ADAPT, ADAPTIVE, CUSTOM
+    REVERB, CONCERT, CINEMA, GAMING, HORIZON, AMBIENT, FOCUS, NIGHT, HEADPHONE_ADAPT, ADAPTIVE, CUSTOM
 }
 
 enum class ModeCategory(val label: String) {
@@ -121,13 +121,13 @@ object Modes {
             id = ModeId.IMMERSIVE_360, name = "Immersive 360 (Atmos-inspired)", category = ModeCategory.SPATIAL,
             tagline = "Champ large et enveloppant, graves centrés.",
             description = "Profil immersif indépendant : largeur contrôlée par bandes, air dans les aigus et réflexions précoces pour une sensation d'espace.",
-            howItWorks = "Séparation 3 bandes : graves (< 220 Hz) laissés au centre, médiums élargis (×1,26), aigus élargis (×1,83) avec léger lift, plus une paire de réflexions précoces amorties (12,5 / 21,3 ms) et une réverbération discrète.",
+            howItWorks = "Séparation 3 bandes : graves (< 220 Hz) laissés au centre, médiums élargis (×1,24), aigus élargis (×1,47) avec lift plafonné à +2,4 dB, compensation de gain sur les composantes latérales/air uniquement (le centre reste intact), réflexions précoces amorties et réverbération très discrète (6 %). L'intensité globale règle le taux d'effet de 0 à 100 % ; le limiteur final garde le plafond.",
             limits = "Profil NON certifié Dolby et sans affiliation avec Dolby Laboratories. Ne décode aucun flux Dolby Atmos et ne sépare aucun objet sonore : il traite le mix stéréo disponible.",
             disclaimer = "Profil indépendant « Atmos-inspired », non certifié Dolby. Aucun décodage Dolby Atmos.",
             layers = listOf(
-                layer("immersive_360", EffectType.IMMERSIVE, 1f, 0f, "width" to 0.8f, "air" to 0.65f, "reflections" to 0.6f),
-                layer("reverb_immersive", EffectType.REVERB, 0.12f, 0f, "room" to 0.78f, "damping" to 0.42f, "width" to 1f, "preDelay" to 28f),
-                layer("cross_immersive", EffectType.CROSSFEED, 0.25f, 0f, "level" to 0.3f),
+                layer("immersive_360", EffectType.IMMERSIVE, 1f, 0f, "width" to 0.85f, "air" to 0.45f, "reflections" to 0.4f),
+                layer("cross_immersive", EffectType.CROSSFEED, 0.08f, 0f, "level" to 0.2f),
+                layer("reverb_immersive", EffectType.REVERB, 0.06f, 0f, "room" to 0.74f, "damping" to 0.5f, "width" to 1f, "preDelay" to 24f),
             ),
         ),
         ModeSpec(
@@ -321,27 +321,42 @@ object Modes {
             ),
         ),
         ModeSpec(
-            id = ModeId.AMBIENT, name = "Ambient / Atmosphere", category = ModeCategory.SPACE,
-            tagline = "Espace doux, mouvements lents, profondeur modérée.",
-            description = "Atmosphère enveloppante pour la détente : dérive lente, grande salle et champ large.",
-            howItWorks = "Orbite très lente (0,035 Hz), réverbération large (30 %, pré-délai 35 ms) et champ immersif partiel (25 %).",
-            limits = "La réverbération prolongée réduit la précision rythmique.",
+            id = ModeId.HORIZON, name = "Horizon", category = ModeCategory.SPACE,
+            tagline = "Paysage lointain : distance, air et douceur.",
+            description = "Comme un son entendu depuis une plage ou une clairière : plus lointain, plus doux dans les aigus, large sans être artificiel.",
+            howItWorks = "Distance binaurale légère (absorption dans l'air et atténuation, 55 %), réverbération courte très amortie dans les aigus (16 %, pré-délai 42 ms), diffusion Haas discrète (10 %) et crossfeed pour garder la voix lisible.",
+            limits = "Effet psychoacoustique sur un mix stéréo : aucune séparation de sources et aucune simulation physiquement exacte d'un lieu. La voix reste centrale et intelligible par construction (pas de modulation).",
             layers = listOf(
-                layer("orbit_ambient", EffectType.ORBIT_4D, 0.7f, 0f, "speed" to 0.035f, "radius" to 0.55f, "depth" to 0.3f, "elevation" to 0.3f, "distance" to 0.4f, "hrtf" to 0.6f, "stereoKeep" to 0.3f, "wobble" to 0.1f),
-                layer("reverb_ambient", EffectType.REVERB, 0.3f, 0f, "room" to 0.82f, "damping" to 0.45f, "width" to 1f, "preDelay" to 35f),
-                layer("immersive_ambient", EffectType.IMMERSIVE, 0.25f, 0f, "width" to 0.5f, "air" to 0.4f, "reflections" to 0.4f),
+                layer("distance_horizon", EffectType.BINAURAL, 0.55f, -1f, "hrtf" to 0.4f, "width" to 0.72f, "distance" to 0.55f, "elevation" to 0.04f, "focus" to 0.1f),
+                layer("air_horizon", EffectType.HAAS_SPACE, 0.1f, 0f, "delay" to 24f, "mix" to 0.12f),
+                layer("reverb_horizon", EffectType.REVERB, 0.16f, 0f, "room" to 0.7f, "damping" to 0.72f, "width" to 0.85f, "preDelay" to 42f),
+                layer("cross_horizon", EffectType.CROSSFEED, 0.2f, 0f, "level" to 0.25f),
+            ),
+        ),
+        ModeSpec(
+            id = ModeId.AMBIENT, name = "Ambient / Enveloppant", category = ModeCategory.SPACE,
+            tagline = "Le son remplit l'espace autour de vous, sans rotation.",
+            description = "Atmosphère enveloppante : largeur et profondeur équilibrées, position stable, aucune rotation artificielle permanente.",
+            howItWorks = "Champ immersif à largeur contrôlée par bandes (60 %), spatialisation 3D statique discrète (35 %, largeur 45 %, profondeur 20 %) et réverbération naturelle limitée (16 %, pré-délai 30 ms). Aucun LFO de position.",
+            limits = "La réverbération reste un ajout synthétique discret ; l'enveloppement repose sur le mix stéréo existant.",
+            layers = listOf(
+                layer("immersive_ambient", EffectType.IMMERSIVE, 0.6f, 0f, "width" to 0.72f, "air" to 0.35f, "reflections" to 0.42f),
+                layer("spatial_ambient", EffectType.SPATIAL_3D, 0.35f, 0f, "focus" to 0f, "width" to 0.45f, "depth" to 0.2f, "elevation" to 0.05f, "hrtf" to 0.3f, "stereoKeep" to 0.6f),
+                layer("reverb_ambient", EffectType.REVERB, 0.16f, 0f, "room" to 0.74f, "damping" to 0.5f, "width" to 0.9f, "preDelay" to 30f),
             ),
         ),
         ModeSpec(
             id = ModeId.FOCUS, name = "Focus", category = ModeCategory.SPACE,
-            tagline = "Rendu stable et discret, sans mouvement.",
-            description = "Pour travailler ou lire : aucun mouvement, voix claires, casque confortable.",
-            howItWorks = "Clarté vocale légère (45 %), compression douce 2,2:1 (35 %) et crossfeed modéré (40 %). Aucune modulation temporelle.",
-            limits = "Pas d'effet spatial : c'est un mode de confort, pas d'immersion.",
+            tagline = "Voix stable au centre, accompagnement légèrement élargi.",
+            description = "Priorité à l'intelligibilité et à la stabilité de la voix : le centre reste ancré, seuls les côtés sont spatialisés avec parcimonie.",
+            howItWorks = "Approche mid/side : la composante médiane (centre, où se trouve le plus souvent la voix) reste quasi intacte, la composante latérale est élargie modérément (Immersive 35 %, largeur 32 %) ; spatialisation 3D à fort maintien stéréo (25 %), clarté vocale légère (40 %), compression douce et crossfeed.",
+            limits = "Le signal PCM stéréo ne permet pas une séparation voix/instruments réelle : la voix est préservée par heuristique mid/side, sans prétendre l'isoler. Les voix très panoramisées ou les mixages monophoniques ne sont pas séparés.",
             layers = listOf(
-                layer("vocal_focus", EffectType.VOCAL_CLARITY, 0.45f, 0f, "presence" to 2f, "warmth" to 0.5f, "deharsh" to 0.3f),
-                layer("comp_focus", EffectType.COMPRESSOR, 0.35f, 0f, "threshold" to -24f, "ratio" to 2.2f, "attack" to 25f, "release" to 250f, "knee" to 8f, "makeup" to 1f),
-                layer("cross_focus", EffectType.CROSSFEED, 0.4f, 0f, "level" to 0.35f),
+                layer("immersive_focus", EffectType.IMMERSIVE, 0.35f, 0f, "width" to 0.32f, "air" to 0.2f, "reflections" to 0.25f),
+                layer("spatial_focus", EffectType.SPATIAL_3D, 0.25f, 0f, "focus" to 0f, "width" to 0.18f, "depth" to 0.1f, "elevation" to 0f, "hrtf" to 0.15f, "stereoKeep" to 0.82f),
+                layer("vocal_focus", EffectType.VOCAL_CLARITY, 0.4f, 0f, "presence" to 2f, "warmth" to 0.4f, "deharsh" to 0.35f),
+                layer("comp_focus", EffectType.COMPRESSOR, 0.25f, 0f, "threshold" to -24f, "ratio" to 2f, "attack" to 25f, "release" to 250f, "knee" to 8f, "makeup" to 1f),
+                layer("cross_focus", EffectType.CROSSFEED, 0.3f, 0f, "level" to 0.3f),
             ),
         ),
         ModeSpec(
