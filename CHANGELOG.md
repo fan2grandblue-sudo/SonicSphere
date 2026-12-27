@@ -3,6 +3,39 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.9.0-alpha01] - 2026-12-27
+
+Version sur branche `v0.9.0-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 740 185 octets, SHA-256 `31fd2696d03a2da98ec4d7cb4ad3557c296c303999b558b1887e9ebe40e8ea25`, versionCode 16. **415 tests JVM, 0 échec** (49 suites, +29) ; lint 0 erreur / 15 avertissements. Validation appareil, capture réelle et écoute : **non réalisées**. Docs : `docs/AUDIT_CAPTURE_V090.md`, `docs/CAPTURE_PIPELINE_V090.md`, `docs/AI_RESEARCH_V090.md`, `docs/ARTISTIC_DIRECTOR_V090.md`, `docs/SMART_IMMERSIVE_V090.md`, `docs/DSP_AUDIT_V090.md`, `docs/TEST_REPORT_V090.md`, `docs/LISTENING_PROTOCOL_V090.md`, `docs/RELEASE_NOTES_V090.md`, `docs/releases/v0.9.0-alpha01.md`.
+
+### Corrigé — capture audio externe
+- **Consentement MediaProjection** : `resultCode == Activity.RESULT_OK` obligatoire ; `mediaProjectionConsentIntent(mpm)` utilise `MediaProjectionConfig.createConfigForDefaultDisplay()` à partir d'API 34.
+- **Service de capture** : plus de secours silencieux `mediaPlayback` pour `ACTION_START_CAPTURE` ; le service refuse explicitement et l'exception exacte remonte à `EngineHub` (`lastForegroundError`, `onCaptureServiceRefused`).
+- **Callback `MediaProjection`** enregistré avant la configuration et `AudioRecord` ; arrêt de projection → interruption propre.
+- **Focus audio** : aucune demande ni abandon de focus en `EXTERNAL_CAPTURE`, pertes de focus ignorées, lecture sans focus en capture — Sonic Sphere ne met plus en pause l'application source qu'il capture.
+- **Arrêt de capture** : arrête la lecture (plus de relance de la démo).
+- **Silence vs traitement** : `CaptureStage.DSP_SILENT` distinct de `DSP_PROCESSING` ; `isDspReallyActive()` n'accepte que `DSP_PROCESSING`.
+
+### Ajouté — diagnostic et observabilité de la capture
+- `core/audio/CaptureDiagnostics.kt` : 9 étapes (`CaptureStep`), états `OK/WAITING/WARNING/FAILED`, 12 verdicts (`CaptureVerdict`), horodatages de fraîcheur (1,5 s ; 2 s sortie), conseils, `PlaybackMonitor` anonyme (`AudioManager.activePlaybackConfigurations`, sans permission), `CaptureJournal` (anneau mémoire 160 lignes, sans audio, jamais persisté).
+- `audio/PlaybackMonitor.kt` ; `EngineHub` : `captureDiagInput()`, `captureDiagnostics()`, `captureLog()`, télémétrie étendue (`nonSilentFrames`, `firstFrameAtMs`, `lastNonSilentAtMs`, `recording`, `lastError`), horodatages de rendu DSP et d'écriture de sortie.
+- UI Appareils, Outils → Capture externe, Diagnostic : verdict, 9 étapes, lecteurs anonymes, journal, rapport copiable.
+
+### Ajouté — direction artistique et SMART Immersive
+- `core/smart/ArtisticDirector.kt` : `MusicalUnderstandingEngine` (7 atmosphères, softmax tempéré + plancher 30 %, confiance ≤ 0,78, incertitude par entropie), `MusicalUnderstanding`, `AiMusicModel` (point d'extension désactivé), `ArtisticDirector.compose` / `buildLayers` (9 couches `art_*` sous plafonds), `ArtisticState` (lissage 0,12/s Immersive, 0,05/s Balanced, `dt ≤ 0,25 s`, zone morte, hystérésis, `hold()` sur analyse invalide, silence → 0, clipping → × 0,35 et mouvement 0, Voice Anchor).
+- `SmartEngine` : `SmartDecision.artistic` ; `AutomationStack.artisticPlan` ; `EngineHub` : SMART Immersive = plan artistique continu, SMART Balanced = plan v0.8 discret conservé ; `artisticSignature`.
+- UI SMART (carte Direction artistique), JSON Plasma (`smartAtmosphere`, `smartAtmosphereConfidence`, `smartUncertainty`, `smartArtisticActive`, `smartArtisticHeld`, `smartArtisticLayers`, `smartArtisticReason`, `smartAiAvailable`, `smartEstimator`), `bridge.js`.
+
+### Modifié — catalogue et presets
+- `ProfileStore.REMOVED_TECHNICAL_PRESET_IDS` : suppression des profils intégrés `mode_binaural`, `mode_ambisonics`, `mode_instrumental`, `mode_bass`, `mode_crossfeed`, `mode_equalizer`, `mode_treble`, `mode_compressor`, `mode_loudness` → 42 profils intégrés. Les 24 modes du catalogue (dont Instrumental), les presets spatiaux et les profils utilisateur sont conservés.
+- Version : `versionCode` 15 → **16**, `versionName` `0.9.0-alpha01`. Aucune nouvelle dépendance, aucune nouvelle permission.
+
+### Tests
+- Nouveaux : `V090CaptureDiagnosticsTest` (11), `V090ArtisticDirectorTest` (14 dont audits DSP), `V090PresetCatalogTest` (4) ; `ProfilesTest` (42 profils, presets supprimés absents), `V0731StabilizationTest` (`DSP_SILENT`).
+
+### Limites
+- Capture réelle sur Pixel 6a / Android 16 (YouTube, Musicolet, navigateur, jeu), PCM réel, overlay, Display, WebView, latence/CPU/RAM/température/énergie : **non vérifiés**.
+- Écoute comparative : **non réalisée**. Aucun modèle IA embarqué : estimation DSP probabiliste locale uniquement. Voir `docs/TEST_REPORT_V090.md` et `docs/LISTENING_PROTOCOL_V090.md`.
+
 ## [0.8.0-alpha01] - 2026-12-27
 
 Version sur branche `v0.8.0-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 608 937 octets, SHA-256 `fd74b8aa16170c8df7250d239fffbc92e655f9864f1ef5e1c5f7ca43e040eda7`, versionCode 15. **386 tests JVM, 0 échec** (46 suites, +20) ; lint 0 erreur / 15 avertissements. Validation appareil et écoute réelle : **non réalisées**. Docs : `docs/AUDIT_V080.md`, `docs/ARCHITECTURE_V080.md`, `docs/MODES_V080.md`, `docs/SMART_DIRECTOR_V080.md`, `docs/OPEN_SOURCE_RESEARCH_V080.md`, `docs/TEST_REPORT_V080.md`, `docs/LISTENING_PROTOCOL_V080.md`, `docs/CAPTURE_OVERLAY_V080.md`, `docs/RELEASE_NOTES_V080.md`, `docs/releases/v0.8.0-alpha01.md`.
