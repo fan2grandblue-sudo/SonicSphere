@@ -6,6 +6,56 @@
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
 [![README Release Check](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/readme-release-check.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/readme-release-check.yml)
 
+<!-- HISTORICAL-START -->
+## Version de test disponible — v0.17.0-alpha01
+
+> **Version de test (pré-release GitHub).** Ce n'est **pas** une release officielle. La dernière release officielle reste **v0.10.0-alpha01** (voir ci-dessous).
+
+| Information | Valeur |
+|---|---|
+| Version | `0.17.0-alpha01` |
+| VersionCode | `24` |
+| Application ID | `com.sonicsphere` |
+| Branche | `v0.17.0-alpha01` (publiée sur GitHub) |
+| Commit | `b6ed48db8324ae887da22fae1d24afe8305dbba6` |
+| Taille de l'APK | `144 089 347 octets` |
+| SHA-256 | `d8aece803905564b301144ba79fc9da2c4eafe730f0ccd71627bf35ed55a7916` |
+| Architecture | `arm64-v8a` |
+| Signature | APK Release, signature v2, RSA 4096 |
+| Modèles IA embarqués | CLAP2-M, emotion42 et YAMNet |
+
+**Nouveautés principales :**
+
+- Bus audio indépendant **Artistic Atmosphere**, intégré au moteur audio.
+- Trois styles : **Director**, **Cinematic** et **Dreamscape**.
+- Activation facultative (désactivée par défaut).
+- Intégration au moteur **SMART** (activation et style choisis dans SMART).
+
+**Limitations et statut de validation :**
+
+- Version de test **pré-release**, pas une release officielle.
+- Tests automatisés réussis en local (tests JVM, build Debug et Release, lint).
+- **Pas encore de validation physique sur Pixel 6a Android 16.**
+- Compatibilité avec les pages mémoire de 16 Ko **non entièrement assurée**, notamment à cause de `libtensorflowlite_jni.so` (non aligné sur 16 Ko).
+- Performances réelles, consommation mémoire, chauffe et autonomie **encore à mesurer**.
+
+### Téléchargement
+
+**Version de test v0.17.0-alpha01 (pré-release GitHub) :**  
+👉 **[SonicSphere_v0.17.0-alpha01.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.17.0-alpha01/SonicSphere_v0.17.0-alpha01.apk)** 👈  
+Release : [v0.17.0-alpha01 — pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.17.0-alpha01) · Somme de contrôle : [SonicSphere_v0.17.0-alpha01.apk.sha256](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.17.0-alpha01/SonicSphere_v0.17.0-alpha01.apk.sha256)
+
+**Dernière release officielle publiée :** [Sonic Sphere v0.10.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.10.0-alpha01) — [APK `SonicSphere.apk`](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.10.0-alpha01/SonicSphere.apk) (27 756 565 octets, SHA-256 `43ddb3caf3e204a66055cd69052fdec1b6071ef038666215e8e93c112e13d7d4`).
+
+Installation de la version de test :
+
+1. Télécharger `SonicSphere_v0.17.0-alpha01.apk` avec le lien ci-dessus.
+2. Vérifier le SHA-256 : `sha256sum SonicSphere_v0.17.0-alpha01.apk` doit afficher `d8aece803905564b301144ba79fc9da2c4eafe730f0ccd71627bf35ed55a7916`.
+3. Autoriser l'installation depuis une source inconnue si Android le demande.
+4. Installer l'APK sur un appareil `arm64-v8a` (Android 10 minimum, cible Android 15 / API 35).
+5. Activer Artistic Atmosphere dans SMART si vous souhaitez tester cette fonction.
+<!-- HISTORICAL-END -->
+
 <!-- RELEASE-CURRENT-START -->
 ## Dernière version publiée
 
