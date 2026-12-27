@@ -71,6 +71,8 @@ import com.sonicsphere.core.profiles.ProfileCodec
 import com.sonicsphere.core.profiles.ProfilePersistence
 import com.sonicsphere.core.profiles.ProfileStore
 import org.json.JSONObject
+import com.sonicsphere.core.musicai.Clap2EmotionEngine
+import com.sonicsphere.core.musicai.MusicAiSnapshot
 import com.sonicsphere.core.smart.Atmosphere
 import com.sonicsphere.core.smart.ContentClass
 import com.sonicsphere.core.smart.SmartConfig
@@ -241,6 +243,8 @@ data class HubState(
     val normSource: String = "",
     val limiterGrDb: Float = 0f,
     val bypassThroughLimiter: Boolean = false,
+    /** v0.16: state and latest result of the real local music-emotion model (CLAP2-M + emotion42). */
+    val musicAi: MusicAiSnapshot = MusicAiSnapshot(),
 )
 
 /** Diagnostics snapshot for the Diagnostic screen. */
@@ -325,7 +329,11 @@ class EngineHub private constructor(private val appContext: Context) {
     // ------------------------------------------------------------------ engine
     val engine = EngineCore(SAMPLE_RATE, 2048)
     val telemetry: EngineTelemetry get() = engine.telemetry
-    val smart = SmartEngine(SAMPLE_RATE).also { it.aiHost.attach(YamnetMusicModel(appContext)) }
+    val smart = SmartEngine(SAMPLE_RATE).also {
+        it.aiHost.attach(YamnetMusicModel(appContext))
+        // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), loaded lazily off the audio thread.
+        it.musicAi.attach(Clap2EmotionEngine(appContext))
+    }
     val mix = MixEngine(Random())
     /** v0.5 local music player: library + Media3 MediaController bound to MusicService. */
     val music: MusicController = MusicController(appContext) { onMusicChanged() }
@@ -889,6 +897,7 @@ class EngineHub private constructor(private val appContext: Context) {
             mixLocked = mixFrameInfo?.locked ?: false,
             smartLocked = smartConfig.locked,
             smartDecision = smartDecision,
+            musicAi = smart.musicAi.snapshot(nowMs()),
             levels = Levels(t.outPeak, t.outRms, t.limiterGrDb, t.compressorGrDb, t.correlation),
             output = output,
             cpuPercent = cpu,

@@ -72,6 +72,39 @@ created by tools/gen_test_music.py for this project and dedicated to the public
 domain (CC0 1.0). They are test resources only and are not packaged in the APK.
 
 --------------------------------------------------------------------------------
+Embedded AI models (v0.16)
+--------------------------------------------------------------------------------
+
+CLAP2-M audio tower (laion/clap2-medium-audioxl-s1B)
+  File: app/src/main/assets/models/clap2m_audio_10s_int8.onnx
+  Source: LAION, https://huggingface.co/laion/clap2-medium-audioxl-s1B
+  Weights licence: Apache License 2.0
+  Code: LAION-AI/clap2 (Apache License 2.0), open_clip (MIT, export tooling only).
+  Converted to ONNX (opset 18) and quantized to int8 for Sonic Sphere.
+
+emotion42 heads (laion/clap2m-music-emotion40-arousal-valence)
+  File: app/src/main/assets/models/emotion42_heads_int8.bin (format SSA1)
+  Source: LAION, https://huggingface.co/laion/clap2m-music-emotion40-arousal-valence
+  Weights licence: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+  https://creativecommons.org/licenses/by/4.0/
+  Attribution: LAION, "clap2m-music-emotion40-arousal-valence".
+  Converted and quantized to int8 for Sonic Sphere; prediction meaning unchanged.
+
+ONNX Runtime Android 1.32.0 (com.microsoft.onnxruntime:onnxruntime-android)
+  Copyright (c) Microsoft Corporation. License: MIT.
+  https://github.com/microsoft/onnxruntime
+
+YAMNet (yamnet.tflite, embedded since v0.11)
+  Copyright Google LLC. License: Apache License 2.0 (TensorFlow Models).
+  AudioSet ontology: CC-BY 4.0.
+
+Model files are not sold separately. Full licence audit: docs/AI_LICENSES_V016.md.
+Test signals and evaluation corpus (not shipped in the APK):
+- app/src/test/resources/musicai/ref_*.f32: derived outputs of the models above, test-only.
+- Corpus: Kevin MacLeod (incompetech.com), CC BY 4.0, not committed (SHA-256 manifest in
+  training/musicai_v016/artifacts/corpus_manifest_v016.json).
+
+--------------------------------------------------------------------------------
 Trademarks
 --------------------------------------------------------------------------------
 

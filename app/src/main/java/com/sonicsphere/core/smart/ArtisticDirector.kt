@@ -3,6 +3,7 @@ package com.sonicsphere.core.smart
 import com.sonicsphere.core.dsp.DspMath
 import com.sonicsphere.core.engine.EffectType
 import com.sonicsphere.core.engine.LayerConfig
+import com.sonicsphere.core.musicai.MusicEmotionAnalysis
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -101,6 +102,9 @@ object MusicalUnderstandingEngine {
         model: AiMusicModel? = null,
         aiHypotheses: List<AtmosphereHypothesis> = emptyList(),
         aiLabel: String? = null,
+        /** v0.16: bounded hypotheses mapped from the real local model (CLAP2-M + emotion42). */
+        emotionHypotheses: List<AtmosphereHypothesis> = emptyList(),
+        emotionLabel: String? = null,
     ): MusicalUnderstanding {
         if (!m.valid) return MusicalUnderstanding.INVALID
         if (m.silenceMs >= 1500L || m.rmsDb < -55f) {
@@ -157,17 +161,22 @@ object MusicalUnderstandingEngine {
             0.80f * perc + 0.70f * tempo + 0.60f * novelty + 0.40f * flux + 0.30f * energy +
                 (if (chorus) 0.30f else 0f) - 0.45f
 
-        // Optional ML model: kept strictly additive and bounded so a model can never dominate silently.
-        var modelName: String? = null
+        // Optional ML models: kept strictly additive and bounded so a model can never dominate silently.
+        val modelLabels = ArrayList<String>(2)
         if (model != null && model.isAvailable()) {
             val extra = runCatching { model.infer(FloatArray(0), 0, m, mem, section) }.getOrDefault(emptyList())
             for (h in extra) if (h.atmosphere in logits) logits[h.atmosphere] = logits.getValue(h.atmosphere) + 1.0f * clamp01(h.probability)
-            modelName = "${model.name} ${model.version}"
+            modelLabels.add("${model.name} ${model.version}")
         }
-        // v0.10: or hypotheses already produced asynchronously by AiAnalysisHost (same bound).
+        // v0.10: hypotheses already produced asynchronously by AiAnalysisHost (YAMNet tags).
         val asyncExtra = aiHypotheses.filter { it.atmosphere in logits && it.probability.isFinite() }
         for (h in asyncExtra) logits[h.atmosphere] = logits.getValue(h.atmosphere) + 1.0f * clamp01(h.probability)
-        if (modelName == null && asyncExtra.isNotEmpty() && !aiLabel.isNullOrBlank()) modelName = aiLabel
+        if (asyncExtra.isNotEmpty() && !aiLabel.isNullOrBlank()) modelLabels.add(aiLabel)
+        // v0.16: hypotheses mapped from the real local music-emotion model (bounded weight 0.75).
+        val mlExtra = emotionHypotheses.filter { it.atmosphere in logits && it.probability.isFinite() }
+        for (h in mlExtra) logits[h.atmosphere] = logits.getValue(h.atmosphere) + 0.75f * clamp01(h.probability)
+        if (mlExtra.isNotEmpty() && !emotionLabel.isNullOrBlank()) modelLabels.add(emotionLabel)
+        val modelName: String? = if (modelLabels.isEmpty()) null else modelLabels.joinToString(" + ")
 
         val probs = softmax(ORDER, logits)
         // Tempering guarantees every hypothesis keeps a floor and the max stays well below certainty.
@@ -246,6 +255,11 @@ data class ArtisticIntent(
     val held: Boolean = false,
     val aiAvailable: Boolean = false,
     val estimator: String = MusicalUnderstanding.ESTIMATOR_LABEL,
+    // v0.16: real local model result carried for the UI / atmosphere bridge (NaN / null when absent).
+    val emotionValence: Float = Float.NaN,
+    val emotionArousal: Float = Float.NaN,
+    val emotionMood: String? = null,
+    val emotionConfidence: Float = 0f,
     val reason: String = "Direction artistique en veille",
     val layers: List<LayerConfig> = emptyList(),
 ) {
@@ -283,7 +297,10 @@ object ArtisticDirector {
         personality: SmartPersonality,
         voiceAnchor: Boolean,
         intervene: Boolean,
+        /** v0.16: real local model result (CLAP2-M + emotion42); null keeps the v0.15 behaviour. */
+        emotion: MusicEmotionAnalysis? = null,
     ): ArtisticIntent {
+        val emInput = if (emotion != null && emotion.valid) emotion else null
         if (!understanding.valid || !m.valid) {
             return ArtisticIntent(
                 atmosphere = Atmosphere.UNKNOWN,
@@ -296,6 +313,10 @@ object ArtisticDirector {
                 reason = "Analyse indisponible : intention précédente conservée",
                 estimator = understanding.estimator,
                 aiAvailable = understanding.aiModel != null,
+                emotionValence = if (emInput != null) emInput.valence else Float.NaN,
+                emotionArousal = if (emInput != null) emInput.arousal else Float.NaN,
+                emotionMood = emInput?.dominantMood,
+                emotionConfidence = emInput?.confidence ?: 0f,
             )
         }
         val p = understanding.top.probability
@@ -381,6 +402,12 @@ object ArtisticDirector {
         val vaAir = if (voiceAnchor) 0.40f else 1f
 
         val bal = personality == SmartPersonality.BALANCED
+        // v0.16: real model modulation factors (valence/arousal normalised 0..1, confidence-weighted,
+        // attenuated on clipping). Zero when no valid model result is available.
+        val em = emInput
+        val emVal = if (em != null) em.valence.coerceIn(0f, 1f) else 0.5f
+        val emAro = if (em != null) em.arousal.coerceIn(0f, 1f) else 0.5f
+        val emConf = if (em != null) em.confidence.coerceIn(0f, 1f) * (if (clipping) 0.25f else 1f) else 0f
 
         // Deliberate non-intervention: stable, low-novelty passage where nothing justifies a change,
         // or low-confidence understanding. The director then does not move its targets.
@@ -405,27 +432,30 @@ object ArtisticDirector {
             // v0.10 Balanced pursues its OWN objective: fidelity, natural timbre, stable stereo and
             // preserved dynamics. It is NOT a scaled-down Immersive: space is only a small by-product
             // of calm/dynamics, never a theatrical expansion, never movement, relief or tone shaping.
-            depth = clamp01((0.06f + 0.14f * dynamics + 0.10f * calm + 0.05f * maxOf(rising, 0f) - 0.06f * energy) * vaDepth * dClip)
+            // v0.16: tiny confidence-weighted model modulation (Balanced stays discreet).
+            val k = emConf * 0.25f
+            depth = clamp01((0.06f + 0.14f * dynamics + 0.10f * calm + 0.05f * maxOf(rising, 0f) - 0.06f * energy) * vaDepth * dClip + k * 0.05f * (emAro - 0.5f))
             width = clamp01((0.05f + 0.08f * side + 0.05f * dynamics - 0.06f * bass) * vaWidth * dClip)
-            diffusion = clamp01((0.05f + 0.10f * dynamics + 0.06f * calm) * vaDiff * dClip)
-            ambience = clamp01((0.06f + 0.12f * calm + 0.10f * dynamics + 0.05f * wCalm - 0.04f * energy) * vaAmb * dClip)
+            diffusion = clamp01((0.05f + 0.10f * dynamics + 0.06f * calm) * vaDiff * dClip + k * 0.04f * (0.5f - emVal))
+            ambience = clamp01((0.06f + 0.12f * calm + 0.10f * dynamics + 0.05f * wCalm - 0.04f * energy) * vaAmb * dClip + k * 0.06f * (0.5f - emVal))
             envelopment = clamp01((0.04f + 0.09f * dynamics + 0.05f * calm + 0.04f * tension) * vaEnv * dClip)
             relief = 0f
             air = 0f
             warmth = 0f
-            pros = clamp01((0.10f + 0.28f * voice + 0.10f * calm - 0.08f * energy) * (if (voiceAnchor) 1.15f else 1f) * (if (clipping) 0.6f else 1f))
+            pros = clamp01((0.10f + 0.28f * voice + 0.10f * calm - 0.08f * energy) * (if (voiceAnchor) 1.15f else 1f) * (if (clipping) 0.6f else 1f) + k * 0.05f * (0.5f - emAro))
             motion = 0f
             speed = 0f
         } else {
-            depth = clamp01(clamp01(rawDepth + 0.10f * anticipation) * vaDepth * dClip)
+            // v0.16: bounded model modulation (+/- 0.05 max, zero without a valid model result).
+            depth = clamp01(clamp01(rawDepth + 0.10f * anticipation) * vaDepth * dClip + emConf * 0.08f * (emAro - 0.5f))
             width = clamp01((rawWidth + 0.05f * anticipation) * vaWidth * dClip)
-            diffusion = clamp01((rawDiffusion + 0.08f * anticipation) * vaDiff * dClip)
-            ambience = clamp01(rawAmbience * vaAmb * dClip)
+            diffusion = clamp01((rawDiffusion + 0.08f * anticipation) * vaDiff * dClip + emConf * 0.08f * (0.5f - emVal))
+            ambience = clamp01(rawAmbience * vaAmb * dClip + emConf * 0.12f * (0.5f - emVal))
             envelopment = clamp01((rawEnvelopment + 0.08f * anticipation) * vaEnv * dClip)
             relief = clamp01(rawRelief * (if (voiceAnchor) 0.6f else 1f) * dClip)
-            air = clamp01(rawAir * vaAir * (if (clipping) 0.2f else 1f))
-            warmth = clamp01(rawWarmth * (if (clipping) 0.25f else 1f))
-            pros = clamp01(rawProximity * (if (voiceAnchor) 1.15f else 1f) * (if (clipping) 0.6f else 1f))
+            air = clamp01((rawAir + emConf * 0.08f * (emVal - 0.5f)) * vaAir * (if (clipping) 0.2f else 1f))
+            warmth = clamp01((rawWarmth + emConf * 0.10f * (0.5f - emVal)) * (if (clipping) 0.25f else 1f))
+            pros = clamp01((rawProximity + emConf * 0.08f * (0.5f - emAro)) * (if (voiceAnchor) 1.15f else 1f) * (if (clipping) 0.6f else 1f))
             motion = clamp01(rawMotion * (if (clipping) 0.2f else 1f))
             speed = if (motion <= 0f) 0f else rawSpeed * (0.5f + 0.5f * motion)
         }
@@ -449,6 +479,11 @@ object ArtisticDirector {
                     append("intervention ${personality.label} : profondeur, largeur, diffusion et relief ajustés")
                     if (anticipation >= 0.35f) append(" · anticipation de la montée : espace ouvert progressivement")
                 }
+            }
+            if (em != null) {
+                append(" · IA locale CLAP2-M : valence ${"%.2f".format(em.valenceRaw)} / arousal ${"%.2f".format(em.arousalRaw)}")
+                append(if (em.dominantMood != null) " · humeur ${em.dominantMood}" else " · aucune humeur saillante")
+                append(" (confiance non calibrée ${(em.confidence * 100).roundToInt()} %)")
             }
         }
         return ArtisticIntent(
@@ -477,6 +512,10 @@ object ArtisticDirector {
             voiceAnchor = voiceAnchor,
             aiAvailable = understanding.aiModel != null,
             estimator = understanding.estimator,
+            emotionValence = if (em != null) em.valence else Float.NaN,
+            emotionArousal = if (em != null) em.arousal else Float.NaN,
+            emotionMood = em?.dominantMood,
+            emotionConfidence = em?.confidence ?: 0f,
             reason = reason,
         )
     }
@@ -794,6 +833,10 @@ class ArtisticState {
             held = false,
             aiAvailable = raw.aiAvailable,
             estimator = raw.estimator,
+            emotionValence = raw.emotionValence,
+            emotionArousal = raw.emotionArousal,
+            emotionMood = raw.emotionMood,
+            emotionConfidence = raw.emotionConfidence,
             reason = raw.reason,
         )
         // Layers are rebuilt from the smoothed values with on/off hysteresis latches.

@@ -168,7 +168,12 @@ internal class CompiledPlan(
 class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
 
     companion object {
-        const val MAX_SPATIAL = 4
+        // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
+        // of the 5 spatial types owns SPATIAL_SLOTS_PER_TYPE slots so multilayer modes (4 x 16D)
+        // keep their independent units, while a layer change can no longer hand one type's
+        // smoothed mix to another type: the old type keeps fading out in its own unit.
+        const val SPATIAL_SLOTS_PER_TYPE = 4
+        const val MAX_SPATIAL = 5 * SPATIAL_SLOTS_PER_TYPE
         const val SPECTRUM_BANDS = 48
         const val WAVE_POINTS = 256
         const val FFT_SIZE = 1024
@@ -334,12 +339,41 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private var bassPrevActive = false
     private val toneGainSmooth = FloatArray(8)
     private val toneGainApplied = FloatArray(8) { Float.NaN }
+    // v0.15: parameter smoothing for layers whose parameters can change while they stay active
+    // (SMART adapting width/air/delay/room/boost). NaN = not initialised yet.
+    private var immersiveWidthSmooth = Float.NaN
+    private var immersiveAirSmooth = Float.NaN
+    private var immersiveReflSmooth = Float.NaN
+    private var reverbRoomSmooth = Float.NaN
+    private var reverbDampSmooth = Float.NaN
+    private var reverbWidthSmooth = Float.NaN
+    private var reverbPreDelaySmooth = Float.NaN
+    private var haasDelaySmooth = Float.NaN
+    private var widenerWidthSmooth = Float.NaN
+    private var widenerBassMonoSmooth = Float.NaN
+    private var crossfeedLevelSmooth = Float.NaN
+    private var bassBoostSmooth = Float.NaN
+    private var bassHarmSmooth = Float.NaN
 
     private fun approach(current: Float, target: Float): Float {
         val t = if (target.isFinite()) target else 0f
         if (current == t) return t
         val next = current + (t - current) * blockWetK
         return if (abs(t - next) < 1e-4f) t else next
+    }
+
+    /** Same as [approach] but snaps to the first target instead of sweeping from an initial 0. */
+    private fun approachInit(current: Float, target: Float): Float =
+        if (current.isNaN()) target else approach(current, target)
+
+    /** First slot of the group owned by a spatial effect type (v0.15). */
+    private fun spatialSlotGroupFor(t: EffectType): Int = when (t) {
+        EffectType.SPATIAL_3D -> 0
+        EffectType.BINAURAL -> 1
+        EffectType.ORBIT_4D -> 2
+        EffectType.ORBIT_8D -> 3
+        EffectType.LAYER_16D -> 4
+        else -> -1
     }
 
     init {
@@ -449,6 +483,12 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         crossfeedMixSmooth = 0f; crossfeedPrev = null
         bassMixSmooth = 0f; bassPrevBoost = 0f; bassPrevHarm = 0f; bassPrevActive = false
         for (i in 0 until 8) { toneGainSmooth[i] = 0f; toneGainApplied[i] = Float.NaN }
+        immersiveWidthSmooth = Float.NaN; immersiveAirSmooth = Float.NaN; immersiveReflSmooth = Float.NaN
+        reverbRoomSmooth = Float.NaN; reverbDampSmooth = Float.NaN; reverbWidthSmooth = Float.NaN; reverbPreDelaySmooth = Float.NaN
+        haasDelaySmooth = Float.NaN
+        widenerWidthSmooth = Float.NaN; widenerBassMonoSmooth = Float.NaN
+        crossfeedLevelSmooth = Float.NaN
+        bassBoostSmooth = Float.NaN; bassHarmSmooth = Float.NaN
         telemetry.planSwaps = 0L; telemetry.swapFades = 0L; telemetry.limiterResets = 0L; telemetry.maxBlockNanos = 0L
     }
 
@@ -555,6 +595,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         var bassOn = false; var bassMix = 0f; var bassBoost = 0f; var bassHarm = 0f
 
         val spatial = ArrayList<SpatialPlan>(MAX_SPATIAL)
+        val spatialTypeCount = IntArray(5)
         var immersivePlan: ImmersivePlan? = null
         var ambisonicsPlan: AmbisonicsPlan? = null
         var reverbPlan: ReverbPlan? = null
@@ -576,38 +617,42 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             val pr = l.params
             types += l.type
             when (l.type) {
-                EffectType.SPATIAL_3D -> if (spatial.size < MAX_SPATIAL) {
-                    // v0.7.4: static placement (no motion at all). A fixed, gentle lateral offset of
-                    // the image (≈ 0.16 pan, ~2 dB inter-ear level difference) gives 3D a real static
-                    // identity distinct from bypass without any orbiting; the original side signal
-                    // is kept at stereoKeep so the stereo image is not narrowed.
-                    spatial += SpatialPlan(
-                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = false,
-                        speedHz = 0f, radius = l.param("width", 0.6f) * 0.55f, depth = 0f, elevationAmount = l.param("elevation", 0f),
-                        baseDistance = l.param("depth", 0.25f), focus = l.param("focus", 0f),
-                        stereoKeep = l.param("stereoKeep", l.param("width", 0.6f)), hrtf = l.param("hrtf", 0.45f),
-                        phaseRad = 0.5f, wobble = 0f, rhythm = 0f,
-                    )
-                }
-                EffectType.BINAURAL -> if (spatial.size < MAX_SPATIAL) {
-                    spatial += SpatialPlan(
-                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = false,
-                        speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
-                        baseDistance = l.param("distance", 0.3f), focus = l.param("focus", 0f),
-                        stereoKeep = l.param("stereoKeep", l.param("width", 0.7f)), hrtf = l.param("hrtf", 1f),
-                        phaseRad = 0f, wobble = 0f, rhythm = 0f,
-                    )
-                }
-                EffectType.ORBIT_4D, EffectType.ORBIT_8D, EffectType.LAYER_16D -> if (spatial.size < MAX_SPATIAL) {
-                    spatial += SpatialPlan(
-                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = true,
-                        speedHz = l.param("speed", 0.15f), radius = l.param("radius", 0.8f),
-                        depth = l.param("depth", 0.35f), elevationAmount = l.param("elevation", 0.25f),
-                        baseDistance = l.param("distance", 0.35f), focus = 0f,
-                        stereoKeep = l.param("stereoKeep", 0.7f), hrtf = l.param("hrtf", 0.65f),
-                        phaseRad = l.param("phase", 0f) * DspMath.TWO_PI, wobble = l.param("wobble", 0.15f),
-                        rhythm = l.param("rhythm", 0f),
-                    )
+                EffectType.SPATIAL_3D, EffectType.BINAURAL, EffectType.ORBIT_4D, EffectType.ORBIT_8D, EffectType.LAYER_16D -> {
+                    val group = spatialSlotGroupFor(l.type)
+                    val occurrence = if (group >= 0) spatialTypeCount[group] else SPATIAL_SLOTS_PER_TYPE
+                    if (group >= 0 && occurrence < SPATIAL_SLOTS_PER_TYPE) {
+                        spatialTypeCount[group] = occurrence + 1
+                        val slot = group * SPATIAL_SLOTS_PER_TYPE + occurrence
+                        // v0.7.4: SPATIAL_3D is static placement; ORBIT types move; BINAURAL is
+                        // ITD/head-shadow. v0.15: the slot is keyed by (type, occurrence), never
+                        // by list position.
+                        val cand = when (l.type) {
+                            EffectType.SPATIAL_3D -> SpatialPlan(
+                                slot = slot, type = l.type, mix = m, gain = g, moving = false,
+                                speedHz = 0f, radius = l.param("width", 0.6f) * 0.55f, depth = 0f, elevationAmount = l.param("elevation", 0f),
+                                baseDistance = l.param("depth", 0.25f), focus = l.param("focus", 0f),
+                                stereoKeep = l.param("stereoKeep", l.param("width", 0.6f)), hrtf = l.param("hrtf", 0.45f),
+                                phaseRad = 0.5f, wobble = 0f, rhythm = 0f,
+                            )
+                            EffectType.BINAURAL -> SpatialPlan(
+                                slot = slot, type = l.type, mix = m, gain = g, moving = false,
+                                speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
+                                baseDistance = l.param("distance", 0.3f), focus = l.param("focus", 0f),
+                                stereoKeep = l.param("stereoKeep", l.param("width", 0.7f)), hrtf = l.param("hrtf", 1f),
+                                phaseRad = 0f, wobble = 0f, rhythm = 0f,
+                            )
+                            else -> SpatialPlan(
+                                slot = slot, type = l.type, mix = m, gain = g, moving = true,
+                                speedHz = l.param("speed", 0.15f), radius = l.param("radius", 0.8f),
+                                depth = l.param("depth", 0.35f), elevationAmount = l.param("elevation", 0.25f),
+                                baseDistance = l.param("distance", 0.35f), focus = 0f,
+                                stereoKeep = l.param("stereoKeep", 0.7f), hrtf = l.param("hrtf", 0.65f),
+                                phaseRad = l.param("phase", 0f) * DspMath.TWO_PI, wobble = l.param("wobble", 0.15f),
+                                rhythm = l.param("rhythm", 0f),
+                            )
+                        }
+                        spatial += cand
+                    }
                 }
                 EffectType.IMMERSIVE -> {
                     val cand = ImmersivePlan(m, g, l.param("width", 0.75f), l.param("air", 0.6f), l.param("reflections", 0.6f))
@@ -865,8 +910,12 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         bassMixSmooth = approach(bassMixSmooth, if (pl.bassActive) 1f else 0f)
         if (pl.bassActive) { bassPrevActive = true; bassPrevBoost = pl.bassBoostDb; bassPrevHarm = pl.bassHarmonics }
         if (pl.bassActive || (bassPrevActive && (bassMixSmooth > 0.001f || bassStart > 0.001f))) {
-            bass.boostDb = if (pl.bassActive) pl.bassBoostDb else bassPrevBoost
-            bass.harmonics = if (pl.bassActive) pl.bassHarmonics else bassPrevHarm
+            val tBoost = if (pl.bassActive) pl.bassBoostDb else bassPrevBoost
+            val tHarm = if (pl.bassActive) pl.bassHarmonics else bassPrevHarm
+            bassBoostSmooth = approachInit(bassBoostSmooth, tBoost)
+            bassHarmSmooth = approachInit(bassHarmSmooth, tHarm)
+            bass.boostDb = bassBoostSmooth
+            bass.harmonics = bassHarmSmooth
             if (bassStart >= 0.999f && bassMixSmooth >= 0.999f) {
                 bass.process(workL, workR, n)
             } else {
@@ -896,15 +945,32 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // limiter or the rest of the graph.
         for (s in 0 until MAX_SPATIAL) {
             spatialMixStart[s] = spatialMixSmooth[s]
-            val cur = if (s < pl.spatial.size) pl.spatial[s] else null
+            // v0.15: each slot belongs to one spatial type, so a plan change can never hand an
+            // old type's smoothed mix to a different type. Lookup is allocation-free.
+            var cur: SpatialPlan? = null
+            for (k in 0 until pl.spatial.size) {
+                val c = pl.spatial[k]
+                if (c.slot == s) { cur = c; break }
+            }
             if (cur != null) spatialPrev[s] = cur
             spatialMixSmooth[s] = approach(spatialMixSmooth[s], cur?.mix ?: 0f)
             if (cur == null && spatialMixSmooth[s] <= 0.001f) spatialPrev[s] = null
         }
         val immersiveStart = immersiveMixSmooth
         immersiveMixSmooth = approach(immersiveMixSmooth, pl.immersive?.mix ?: 0f)
-        if (pl.immersive != null) immersivePrev = pl.immersive
-        else if (immersiveMixSmooth <= 0.001f) immersivePrev = null
+        val immersiveNew = pl.immersive
+        if (immersiveNew != null) {
+            if (immersivePrev == null && immersiveStart <= 0.001f) {
+                immersiveWidthSmooth = immersiveNew.width
+                immersiveAirSmooth = immersiveNew.air
+                immersiveReflSmooth = immersiveNew.reflections
+            } else {
+                immersiveWidthSmooth = approachInit(immersiveWidthSmooth, immersiveNew.width)
+                immersiveAirSmooth = approachInit(immersiveAirSmooth, immersiveNew.air)
+                immersiveReflSmooth = approachInit(immersiveReflSmooth, immersiveNew.reflections)
+            }
+            immersivePrev = immersiveNew
+        } else if (immersiveMixSmooth <= 0.001f) immersivePrev = null
         val ambisonicsStart = ambisonicsMixSmooth
         ambisonicsMixSmooth = approach(ambisonicsMixSmooth, pl.ambisonics?.mix ?: 0f)
         if (pl.ambisonics != null) ambisonicsPrev = pl.ambisonics
@@ -959,9 +1025,9 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 sumStart += w0; sumEnd += w1
                 System.arraycopy(spInL, 0, unitL, 0, n)
                 System.arraycopy(spInR, 0, unitR, 0, n)
-                immersive.width = im.width
-                immersive.air = im.air
-                immersive.reflections = im.reflections
+                immersive.width = if (immersiveWidthSmooth.isNaN()) im.width else immersiveWidthSmooth
+                immersive.air = if (immersiveAirSmooth.isNaN()) im.air else immersiveAirSmooth
+                immersive.reflections = if (immersiveReflSmooth.isNaN()) im.reflections else immersiveReflSmooth
                 immersive.process(unitL, unitR, n)
                 for (i in 0 until n) {
                     val w = (w0 + (w1 - w0) * (i * invN)) * im.gain
@@ -1016,15 +1082,26 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // 3. Space stage ------------------------------------------------------
         val reverbStart = reverbMixSmooth
         reverbMixSmooth = approach(reverbMixSmooth, pl.reverb?.mix ?: 0f)
-        if (pl.reverb != null) reverbPrev = pl.reverb
-        else if (reverbMixSmooth <= 0.001f) reverbPrev = null
+        val reverbNew = pl.reverb
+        if (reverbNew != null) {
+            if (reverbPrev == null && reverbStart <= 0.001f) {
+                reverbRoomSmooth = reverbNew.room; reverbDampSmooth = reverbNew.damping
+                reverbWidthSmooth = reverbNew.width; reverbPreDelaySmooth = reverbNew.preDelayMs
+            } else {
+                reverbRoomSmooth = approachInit(reverbRoomSmooth, reverbNew.room)
+                reverbDampSmooth = approachInit(reverbDampSmooth, reverbNew.damping)
+                reverbWidthSmooth = approachInit(reverbWidthSmooth, reverbNew.width)
+                reverbPreDelaySmooth = approachInit(reverbPreDelaySmooth, reverbNew.preDelayMs)
+            }
+            reverbPrev = reverbNew
+        } else if (reverbMixSmooth <= 0.001f) reverbPrev = null
         reverbPrev?.let { rv ->
             val w0 = reverbStart; val w1 = reverbMixSmooth
             if (w0 > 0.001f || w1 > 0.001f) {
-                reverb.roomSize = rv.room
-                reverb.damping = rv.damping
-                reverb.width = rv.width
-                reverb.preDelayMs = rv.preDelayMs
+                reverb.roomSize = if (reverbRoomSmooth.isNaN()) rv.room else reverbRoomSmooth
+                reverb.damping = if (reverbDampSmooth.isNaN()) rv.damping else reverbDampSmooth
+                reverb.width = if (reverbWidthSmooth.isNaN()) rv.width else reverbWidthSmooth
+                reverb.preDelayMs = if (reverbPreDelaySmooth.isNaN()) rv.preDelayMs else reverbPreDelaySmooth
                 reverb.processWet(workL, workR, wetL, wetR, n)
                 val invN = 1f / n
                 for (i in 0 until n) {
@@ -1035,11 +1112,15 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             }
         }
         haasMixSmooth = approach(haasMixSmooth, pl.haas?.send ?: 0f)
-        if (pl.haas != null) haasPrev = pl.haas
-        else if (haasMixSmooth <= 0.001f) haasPrev = null
+        val haasNew = pl.haas
+        if (haasNew != null) {
+            if (haasPrev == null && haasMixSmooth <= 0.001f) haasDelaySmooth = haasNew.delayMs
+            else haasDelaySmooth = approachInit(haasDelaySmooth, haasNew.delayMs)
+            haasPrev = haasNew
+        } else if (haasMixSmooth <= 0.001f) haasPrev = null
         haasPrev?.let { h ->
             if (haasMixSmooth > 0.001f) {
-                haas.delayMs = h.delayMs
+                haas.delayMs = if (haasDelaySmooth.isNaN()) h.delayMs else haasDelaySmooth
                 haas.mix = haasMixSmooth
                 haas.process(workL, workR, n)
             }
@@ -1048,15 +1129,23 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // 4. Stereo stage -----------------------------------------------------
         val widenerStart = widenerMixSmooth
         widenerMixSmooth = approach(widenerMixSmooth, pl.widener?.mix ?: 0f)
-        if (pl.widener != null) widenerPrev = pl.widener
-        else if (widenerMixSmooth <= 0.001f) widenerPrev = null
+        val widenerNew = pl.widener
+        if (widenerNew != null) {
+            if (widenerPrev == null && widenerStart <= 0.001f) {
+                widenerWidthSmooth = widenerNew.width; widenerBassMonoSmooth = widenerNew.bassMonoHz
+            } else {
+                widenerWidthSmooth = approachInit(widenerWidthSmooth, widenerNew.width)
+                widenerBassMonoSmooth = approachInit(widenerBassMonoSmooth, widenerNew.bassMonoHz)
+            }
+            widenerPrev = widenerNew
+        } else if (widenerMixSmooth <= 0.001f) widenerPrev = null
         widenerPrev?.let { w ->
             val w0 = widenerStart; val w1 = widenerMixSmooth
             if (w0 > 0.001f || w1 > 0.001f) {
                 System.arraycopy(workL, 0, tmpL, 0, n)
                 System.arraycopy(workR, 0, tmpR, 0, n)
-                widener.width = w.width
-                widener.bassMonoHz = w.bassMonoHz
+                widener.width = if (widenerWidthSmooth.isNaN()) w.width else widenerWidthSmooth
+                widener.bassMonoHz = if (widenerBassMonoSmooth.isNaN()) w.bassMonoHz else widenerBassMonoSmooth
                 widener.protectMono = w.protectMono
                 widener.process(workL, workR, n, sampleRate)
                 blendWetRamp(workL, workR, tmpL, tmpR, n, w0, w1, w.gain)
@@ -1064,14 +1153,18 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         }
         val crossfeedStart = crossfeedMixSmooth
         crossfeedMixSmooth = approach(crossfeedMixSmooth, pl.crossfeed?.mix ?: 0f)
-        if (pl.crossfeed != null) crossfeedPrev = pl.crossfeed
-        else if (crossfeedMixSmooth <= 0.001f) crossfeedPrev = null
+        val crossfeedNew = pl.crossfeed
+        if (crossfeedNew != null) {
+            if (crossfeedPrev == null && crossfeedStart <= 0.001f) crossfeedLevelSmooth = crossfeedNew.level
+            else crossfeedLevelSmooth = approachInit(crossfeedLevelSmooth, crossfeedNew.level)
+            crossfeedPrev = crossfeedNew
+        } else if (crossfeedMixSmooth <= 0.001f) crossfeedPrev = null
         crossfeedPrev?.let { c ->
             val w0 = crossfeedStart; val w1 = crossfeedMixSmooth
             if (w0 > 0.001f || w1 > 0.001f) {
                 System.arraycopy(workL, 0, tmpL, 0, n)
                 System.arraycopy(workR, 0, tmpR, 0, n)
-                crossfeed.level = c.level
+                crossfeed.level = if (crossfeedLevelSmooth.isNaN()) c.level else crossfeedLevelSmooth
                 crossfeed.process(workL, workR, n)
                 blendWetRamp(workL, workR, tmpL, tmpR, n, w0, w1, c.gain)
             }

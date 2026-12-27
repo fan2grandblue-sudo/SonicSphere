@@ -1,0 +1,59 @@
+{
+  "version": "v0.15.0-alpha01",
+  "environment": "PC Linux cloud VM, 4 vCPU, Python 3.12 venv, torch 2.3.1+cpu, torchaudio 2.3.1+cpu, transformers 4.44.0, onnxruntime CPU",
+  "note": "Lab measurements on PC, not Android device measurements.",
+  "artifacts_in_repo": {
+    "music2emo_head.onnx": {
+      "bytes": 4328431,
+      "sha256": "a6aeefca954c902a590055e34dd79eecc71796edd53aad7e605574e380c87ad7",
+      "license": "Apache-2.0 (Music2Emo checkpoint, AMAAI Lab)",
+      "source": "amaai-lab/music2emo saved_models/J_all.ckpt (HF revision b036e59471583c3d5b30c69e63e8c7323cc36c4a); GitHub AMAAI-Lab/Music2Emotion commit c5f7984f78d9928b841f25bd05a47377c12c58ca",
+      "inputs": {"x_mert": [1, 1536], "x_chord_root": [1, 100], "x_chord_attr": [1, 100], "x_key": [1, 1]},
+      "outputs": {"mood_logits": [1, 56], "va_raw": [1, 2]},
+      "params": 1072282,
+      "parity_max_abs_mood_logits_vs_pytorch": 0.00000667572021484375,
+      "parity_max_abs_va_raw_vs_pytorch": 0.000002384185791015625,
+      "pc_cpu_avg_ms_per_call": 0.178
+    }
+  },
+  "artifacts_tested_not_committed": {
+    "mert_v1_95m_layers6_7.onnx": {
+      "bytes": 235857289,
+      "sha256": "be43f6a9991eeffe7692e246f945fb81bff2bc19635a58c0bf817138a8069d1b",
+      "license": "CC-BY-NC-4.0 (m-a-p/MERT-v1-95M, revision 12af15fef9d0ac838c3f475bfbbf26d2060dd4f5) - NOT embeddable",
+      "parity_max_abs_vs_pytorch": 0.0000013113021850585938,
+      "pc_cpu_infer_s": {"12s_clip": 1.11, "10s_clip": 0.53}
+    },
+    "mert_v1_95m_layers6_7_int8.onnx": {
+      "bytes": 59405797,
+      "cosine_similarity_fp32": 0.8268,
+      "max_abs_diff": 0.7786,
+      "pc_cpu_infer_s_12s": 3.42,
+      "verdict": "rejected: degraded embeddings and slower on CPU"
+    },
+    "music2emo_head_int8.onnx": {
+      "bytes": 1148836,
+      "max_abs_diff_mood_logits": 0.2345,
+      "max_abs_diff_va_raw": 0.0398,
+      "verdict": "available but fp32 head (4.33 MB) is small enough; fp32 kept"
+    }
+  },
+  "real_inference_pc": {
+    "corpus": "8 x 10 s clips from upstream inference/input/test.mp3 (204.85 s mono 24 kHz)",
+    "load_s": [5.27, 5.82],
+    "rss_mb_after_load": [562.9, 842.0],
+    "peak_rss_mb": [1224.7, 1486.5],
+    "first_infer_s": 2.28,
+    "steady_infer_s_range": [1.02, 1.35],
+    "results_1_9": [
+      {"clip": "clip_0.wav", "valence": 5.0864, "arousal": 3.2125},
+      {"clip": "clip_20.wav", "valence": 5.9955, "arousal": 4.4822},
+      {"clip": "clip_40.wav", "valence": 5.6297, "arousal": 4.4071},
+      {"clip": "clip_60.wav", "valence": 5.5265, "arousal": 3.8932},
+      {"clip": "clip_80.wav", "valence": 5.8197, "arousal": 3.8285},
+      {"clip": "clip_100.wav", "valence": 5.8320, "arousal": 4.1310},
+      {"clip": "clip_120.wav", "valence": 5.7273, "arousal": 4.2808},
+      {"clip": "clip_140.wav", "valence": 5.9009, "arousal": 4.3929}
+    ]
+  }
+}

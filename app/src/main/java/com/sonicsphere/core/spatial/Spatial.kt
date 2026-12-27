@@ -111,6 +111,10 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
     private var smoothedPan = 0f
     private var smoothedDist = 0f
     private var smoothedElev = 0f
+    // v0.15: stereoKeep and hrtf were applied raw per sample; a parameter change (SMART or plan
+    // update) could step the side gain or ITD instantly. They are now smoothed like pan/dist.
+    private var smoothedKeep = 0f
+    private var smoothedHrtf = 0f
     private var initialized = false
 
     init {
@@ -122,6 +126,7 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
         writePos = 0
         shadowL.reset(); shadowR.reset(); airL.reset(); airR.reset(); airBand.reset()
         smoothedPan = 0f; smoothedDist = 0f; smoothedElev = 0f
+        smoothedKeep = 0f; smoothedHrtf = 0f
         initialized = false
         lastShadowLCut = -1f; lastShadowRCut = -1f; lastAirCut = -1f
     }
@@ -151,13 +156,14 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
     ) {
         if (frames <= 0) return
         val pTarget = DspMath.clamp(sin(azimuthRad), -1f, 1f)
-        val hrtfAmt = DspMath.clamp(hrtf, 0f, 1f)
+        val hrtfTarget = DspMath.clamp(hrtf, 0f, 1f)
         val distTarget = DspMath.clamp(distance, 0f, 1f)
-        val keep = DspMath.clamp(stereoKeep, 0f, 1f)
+        val keepTarget = DspMath.clamp(stereoKeep, 0f, 1f)
         val elevTarget = DspMath.clamp(elevation, -1f, 1f)
 
         if (!initialized) {
             smoothedPan = pTarget; smoothedDist = distTarget; smoothedElev = elevTarget
+            smoothedKeep = keepTarget; smoothedHrtf = hrtfTarget
             initialized = true
         } else {
             // Block-rate smoothing (about 35 ms time constant): no zipper, no click.
@@ -165,10 +171,14 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
             smoothedPan += (pTarget - smoothedPan) * k
             smoothedDist += (distTarget - smoothedDist) * k
             smoothedElev += (elevTarget - smoothedElev) * k
+            smoothedKeep += (keepTarget - smoothedKeep) * k
+            smoothedHrtf += (hrtfTarget - smoothedHrtf) * k
         }
         val pan = smoothedPan
         val dist = smoothedDist
         val elev = smoothedElev
+        val keep = smoothedKeep
+        val hrtfAmt = smoothedHrtf
 
         // Bounded equal-power pan with a constant bed: centre = 1.0 on both ears, extreme pan
         // keeps the far ear at ~28 % of the near ear instead of zero.

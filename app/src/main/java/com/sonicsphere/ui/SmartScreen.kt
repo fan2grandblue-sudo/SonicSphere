@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
+import com.sonicsphere.core.musicai.MusicAiState
 import com.sonicsphere.core.smart.SectionType
 import com.sonicsphere.core.smart.SmartConfig
 import com.sonicsphere.core.smart.SmartPersonality
@@ -251,24 +252,141 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text("Modèle IA local (option)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
+                    Text("Modèles IA locaux (option)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
                     ToggleRow(
-                        title = "Autoriser un modèle IA local",
-                        subtitle = "YAMNet (Apache 2.0) est intégré et tourne hors du thread audio. Ce réglage autorise ou désactive son appel ; il ne bloque jamais le thread audio. Les tags YAMNet restent des hypothèses acoustiques, pas une compréhension émotionnelle.",
+                        title = "Autoriser les modèles IA locaux",
+                        subtitle = "YAMNet (Apache-2.0, tags acoustiques) et CLAP2-M + emotion42 (Apache-2.0 / CC-BY-4.0 : émotions, arousal, valence) tournent hors du thread audio. Ce réglage autorise ou désactive leur appel ; désactivé, aucune inférence n'est lancée et aucun résultat n'est simulé.",
                         checked = cfg.aiEnabled,
                         onCheckedChange = { enabled ->
                             push(cfg.copy(aiEnabled = enabled))
-                            notify(if (enabled) "Modèle IA local : autorisé (YAMNet)" else "Modèle IA local : désactivé")
+                            notify(if (enabled) "Modèle IA local : autorisé (YAMNet + CLAP2-M)" else "Modèle IA local : désactivé")
                         },
                     )
                     ToggleRow(
                         title = "Mode économie de ressources",
-                        subtitle = "Espace les inférences YAMNet (7 s en mode économie).",
+                        subtitle = "Espace les inférences (CLAP2-M : 12 s au lieu de 6 s ; YAMNet : 7 s).",
                         checked = cfg.aiEconomyMode,
                         onCheckedChange = { eco ->
                             push(cfg.copy(aiEconomyMode = eco))
                             notify(if (eco) "IA locale : mode économie" else "IA locale : mode normal")
                         },
+                    )
+                }
+            }
+
+            // ------------------------------------------------------------ Local music AI (v0.16)
+            run {
+                val snap = state.musicAi
+                val em = snap.analysis
+                val ageOk = em != null && snap.analysisAgeMs in 0..20_000L
+                SectionCard(
+                    title = "IA musicale locale — CLAP2-M + emotion42",
+                    subtitle = "Inférence réelle sur l'appareil : log-mel 128 × 10 s → embedding 640-d → 40 émotions, arousal, valence",
+                    accent = SonicColors.Cyan,
+                ) {
+                    InfoBanner(
+                        "CLAP2-M (LAION, poids Apache-2.0, tour audio int8 68,6 Mo) analyse 10 s du signal audio (avant DSP) ; les têtes emotion42 (CC-BY-4.0, 3,88 Mo, Kotlin pur) prédisent 40 émotions (0..5), l'arousal (0..5) et la valence (−2..+2). Les 42 sorties sont celles du modèle : aucune catégorie n'est inventée. La confiance affichée est un indice non calibré (stabilité + netteté + qualité du signal).",
+                        color = SonicColors.TextSecondary,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillBadge(
+                            snap.state.label,
+                            when (snap.state) {
+                                MusicAiState.READY -> SonicColors.Success
+                                MusicAiState.LOADING, MusicAiState.BUSY -> SonicColors.Blue
+                                MusicAiState.ERROR, MusicAiState.TIMEOUT -> SonicColors.Danger
+                                MusicAiState.DISABLED -> SonicColors.Warning
+                                else -> SonicColors.TextSecondary
+                            },
+                        )
+                        if (em != null) PillBadge("Fenêtre ${em.windows}", SonicColors.Violet)
+                    }
+                    Text(snap.statusLabel, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary)
+                    if (snap.modelLabel.isNotBlank()) {
+                        Text(
+                            snap.modelLabel + if (snap.runtimeInfo.isNotBlank()) " · ${snap.runtimeInfo}" else "",
+                            style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary,
+                        )
+                    }
+                    if (snap.state == MusicAiState.ERROR || snap.state == MusicAiState.TIMEOUT) {
+                        InfoBanner(
+                            "Dernière erreur : ${snap.lastError.ifBlank { snap.statusLabel }}. Le moteur réessaie automatiquement ; aucun résultat n'est simulé en attendant.",
+                            color = SonicColors.Danger,
+                        )
+                        OutlinedButton(onClick = { hub.smart.musicAi.retryNow() }, modifier = Modifier.fillMaxWidth()) { Text("Réessayer maintenant") }
+                    }
+                    if (em == null) {
+                        EmptyHint(
+                            if (!running) "Aucune analyse IA pour l'instant. Démarrez SMART pour activer l'analyse locale."
+                            else "Aucune analyse IA pour l'instant : ${snap.statusLabel}",
+                        )
+                    } else {
+                        if (!ageOk) {
+                            InfoBanner(
+                                "Dernier résultat : il y a ${(snap.analysisAgeMs / 1000L).coerceAtLeast(0L)} s (hors durée de fraîcheur de 20 s). Il n'est plus utilisé par le directeur.",
+                                color = SonicColors.Warning,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PillBadge("Valence ${"%+.2f".format(em.valenceRaw)} (−2..+2)", SonicColors.Violet)
+                            PillBadge("Arousal ${"%.2f".format(em.arousalRaw)} / 5", SonicColors.Blue)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PillBadge(
+                                if (em.dominantMood != null) "Humeur dominante : ${em.dominantMood}" else "Aucune humeur saillante",
+                                if (em.dominantMood != null) SonicColors.Success else SonicColors.TextSecondary,
+                            )
+                            PillBadge("Confiance ${(em.confidence * 100).roundToInt()} %", confidenceColor(em.confidence))
+                            PillBadge("Incertitude ${(em.uncertainty * 100).roundToInt()} %", SonicColors.TextSecondary)
+                        }
+                        StatRow("Énergie (suit l'arousal, non prédite séparément)", "${(em.energy * 100).roundToInt()} %")
+                        StatRow("Valence normalisée / arousal normalisé", "${(em.valence * 100).roundToInt()} % / ${(em.arousal * 100).roundToInt()} %")
+                        StatRow("Stabilité temporelle (lissage EMA)", "${(em.stability * 100).roundToInt()} %")
+                        StatRow("Latence de la dernière inférence", "${em.latencyMs.roundToInt()} ms")
+                        StatRow("Dernières valeurs brutes (valence / arousal)", "${"%+.2f".format(em.lastRawValence)} / ${"%.2f".format(em.lastRawArousal)}")
+                        StatRow(
+                            "Changement sur la dernière fenêtre",
+                            if (em.transition) "Oui (Δ ${"%.2f".format(em.change)}) — cadence accélérée" else "Non",
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text("Émotions prédites les plus fortes (brut 0..5 · z musique)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            em.moods.take(4).joinToString(" · ") { m -> "${m.name} ${"%.2f".format(m.raw)} (z ${"%+.2f".format(m.z)})" },
+                            style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text("Plan d'ambiance artistique — prévisualisation", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
+                        val plan = if (running) state.smartDecision?.atmospherePlan else null
+                        if (plan == null) {
+                            Text("Aucun plan (SMART arrêté ou analyse indisponible).", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                        } else {
+                            Text(
+                                when {
+                                    plan.phase == "arret" -> "Arrêt : ${plan.reason}"
+                                    plan.targets.isEmpty() -> plan.reason
+                                    else -> plan.reason + " — " + plan.targets.joinToString(" · ") { t -> "${t.name} ${"%.1f".format(t.level * 100)} %" } +
+                                        " (plafond ${"%.0f".format(plan.maxBedLevel * 100)} %)"
+                                },
+                                style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary,
+                            )
+                            Text(
+                                "Mode ${plan.style.label} · prévisualisation uniquement : ce plan n'est PAS appliqué au son (validation d'écoute requise avant activation).",
+                                style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary,
+                            )
+                        }
+                    }
+                    if (snap.history.isNotEmpty()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text("Historique IA local (${snap.history.size} derniers résultats)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            snap.history.takeLast(6).joinToString("  →  ") { h -> "V ${"%+.1f".format(h.valenceRaw)} · A ${"%.1f".format(h.arousalRaw)}" },
+                            style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary,
+                        )
+                    }
+                    Text(
+                        "Inférences : ${snap.successes} réussies · ${snap.failures} échecs · ${snap.timeouts} expirations" +
+                            if (snap.lastSkipReason.isNotBlank()) " · en attente : ${snap.lastSkipReason}" else "",
+                        style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary,
                     )
                 }
             }

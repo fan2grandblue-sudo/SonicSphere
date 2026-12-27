@@ -36,8 +36,8 @@ android {
         applicationId = "com.sonicsphere"
         minSdk = 29
         targetSdk = 35
-        versionCode = 21
-        versionName = "0.14.0-alpha01"
+        versionCode = 23
+        versionName = "0.16.0-alpha01"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -55,6 +55,8 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            // x86_64 for the emulator + arm64-v8a for physical devices (ONNX Runtime native libs).
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
         release {
             isMinifyEnabled = false
@@ -63,7 +65,20 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // v0.16: the release APK targets 64-bit ARM (Pixel 6a and current phones). Keeping
+            // armeabi-v7a/x86 would add ~26 MB of ONNX Runtime libraries for a negligible audience.
+            ndk { abiFilters += listOf("arm64-v8a") }
         }
+    }
+
+    androidResources {
+        // CLAP2-M ONNX model is memory-mapped from the APK asset: it must stay un-compressed.
+        noCompress += listOf("onnx")
+    }
+
+    sourceSets {
+        // Instrumented tests read the JVM parity references (src/test/resources/musicai) from test assets.
+        getByName("androidTest").assets.srcDirs("src/test/resources")
     }
 
     compileOptions {
@@ -128,8 +143,19 @@ dependencies {
     // Runs off the audio thread inside AiAnalysisHost; the model file ships in assets/ (no INTERNET permission).
     implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
+    // v0.16 real on-device music-emotion model: CLAP2-M audio tower (int8 ONNX, Apache-2.0) and
+    // emotion42 heads (CC-BY-4.0, pure Kotlin). ONNX Runtime Android (MIT) runs off the audio thread.
+    // onnxruntime-mobile:1.18.0 was evaluated first but has no zero-copy ByteBuffer session loading;
+    // onnxruntime-android is the maintained line (ByteBuffer mmap of the 68.6 MB APK asset).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+
     // Unit tests run on the JVM; org.json is provided by Android at runtime
     // and by this artifact in JVM tests.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+
+    // Instrumented tests (emulator API 35): real CLAP2-M ONNX inference through the Android path.
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
 }

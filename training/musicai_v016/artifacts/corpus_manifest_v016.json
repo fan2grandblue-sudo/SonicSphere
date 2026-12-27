@@ -1,0 +1,228 @@
+{
+  "version": "v0.16.0-alpha01",
+  "source": "https://incompetech.com/music/royalty-free/",
+  "licence": "CC BY 4.0 (Kevin MacLeod)",
+  "note": "Audio files are not committed; this manifest makes the corpus reproducible. 3 windows of 10 s per track (20 %, 50 %, 80 %) = 60 clips.",
+  "tracks": [
+    {
+      "title": "Relaxing Piano Music",
+      "style": "calm instrumental piano",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Relaxing%20Piano%20Music.mp3",
+      "file": "Relaxing Piano Music.mp3",
+      "bytes": 47812614,
+      "sha256": "3c4683a8c6396df9be99194aeffddfc01036f3c3ed3384a3e39fd1cc1d9f1e43",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Sincerely",
+      "style": "calm melodic piano",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sincerely.mp3",
+      "file": "Sincerely.mp3",
+      "bytes": 15023460,
+      "sha256": "1da4a58ebbae4f2bbdf297e441574788cc85cb59600b03b2dcc93f6a699927cc",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Canon in D Major",
+      "style": "classical canon",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Canon%20in%20D%20Major.mp3",
+      "file": "Canon in D Major.mp3",
+      "bytes": 11851012,
+      "sha256": "9377b058b8c132d87e977f6c1a7686b18c59e5f3a0ae457cd39005680363fadc",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Hall of the Mountain King",
+      "style": "classical / orchestral drama",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Hall%20of%20the%20Mountain%20King.mp3",
+      "file": "Hall of the Mountain King.mp3",
+      "bytes": 6123136,
+      "sha256": "2e73e3525158b1ec0ff2b1abe30bbe01d8871823880f2c2327fbe04b349f5e43",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Prelude and Action",
+      "style": "orchestral action / cinematic",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Prelude%20and%20Action.mp3",
+      "file": "Prelude and Action.mp3",
+      "bytes": 3956095,
+      "sha256": "104a25f501951939fe87292b6116fa82f4a4b7be22122805154b316451d4fefd",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Impact Moderato",
+      "style": "cinematic tension",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Impact%20Moderato.mp3",
+      "file": "Impact Moderato.mp3",
+      "bytes": 3031166,
+      "sha256": "a85d378af027d75014be4a95b43007b19e03b06693c4b4ad72594cf392f4bc1c",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "The Descent",
+      "style": "dark cinematic",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/The%20Descent.mp3",
+      "file": "The Descent.mp3",
+      "bytes": 7672813,
+      "sha256": "f097d51700b970efffc62499473ea3a31e09aad4172e787978bc9c2a644d53a2",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Volatile Reaction",
+      "style": "trailer / tension",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Volatile%20Reaction.mp3",
+      "file": "Volatile Reaction.mp3",
+      "bytes": 5293585,
+      "sha256": "ced1148df201a6c69062a96b7ef49c49924572ca5023c2ac5a2d6c5828ecb218",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Carefree",
+      "style": "upbeat pop / ukulele",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3",
+      "file": "Carefree.mp3",
+      "bytes": 6566713,
+      "sha256": "8433b770a630d9b1594fd484442c677907ece899a4d149954cd2e74fd733e311",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Monkeys Spinning Monkeys",
+      "style": "playful pop",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Monkeys%20Spinning%20Monkeys.mp3",
+      "file": "Monkeys Spinning Monkeys.mp3",
+      "bytes": 5005207,
+      "sha256": "a5bb345c23849ad0786aa0bc5157a9f2d4039660fe00282e55754d475f36dc14",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Funkorama",
+      "style": "funk",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Funkorama.mp3",
+      "file": "Funkorama.mp3",
+      "bytes": 8199078,
+      "sha256": "6be229815d85a0b99382b944d31098b882702c04ac7ad899e44ab7f8ba89b5ad",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Hard Boiled",
+      "style": "funk / retro",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Hard%20Boiled.mp3",
+      "file": "Hard Boiled.mp3",
+      "bytes": 5795162,
+      "sha256": "447df744a4cf9c3b18974c7d96750523a843db3970eb6fa69147d21c64366d79",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Bass Walker",
+      "style": "funky bass instrumental",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bass%20Walker.mp3",
+      "file": "Bass Walker.mp3",
+      "bytes": 6463882,
+      "sha256": "094332b56f4bdd5446b17cbc87a40610518c3aec787c7e289ac6ef4e3eb3e817",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Electro Cabello",
+      "style": "electronic",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Electro%20Cabello.mp3",
+      "file": "Electro Cabello.mp3",
+      "bytes": 7635233,
+      "sha256": "f304151035c2647de56dbf1995dcc90f3c942c656edfe7516541e7b76e4044ef",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Neon Laser Horizon",
+      "style": "electronic synthwave",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Neon%20Laser%20Horizon.mp3",
+      "file": "Neon Laser Horizon.mp3",
+      "bytes": 3573716,
+      "sha256": "1921dce762a8589e1f50fe68f827701a129946884eccd33a36c9ac7e1c2c8005",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Raving Energy",
+      "style": "energetic electronic",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Raving%20Energy.mp3",
+      "file": "Raving Energy.mp3",
+      "bytes": 10708031,
+      "sha256": "0aa9c5fc963d458a75df8760d67b5709465ba8badccd2cd356310ea856250b50",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Future Gladiator",
+      "style": "energetic electronic / epic",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Future%20Gladiator.mp3",
+      "file": "Future Gladiator.mp3",
+      "bytes": 8683233,
+      "sha256": "b4894f98d8df121b5194fbea8c23dc238b140a56b7933b2b0134808a8e6878ca",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Cyborg Ninja",
+      "style": "energetic rock / electronic",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cyborg%20Ninja.mp3",
+      "file": "Cyborg Ninja.mp3",
+      "bytes": 5764236,
+      "sha256": "b266d2ac6af6b295b8ac278dafc63cb6c336551b7cc3c66e824f9c1bda945f7a",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Ouroboros",
+      "style": "atmospheric electronic",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ouroboros.mp3",
+      "file": "Ouroboros.mp3",
+      "bytes": 6464926,
+      "sha256": "c9ed09f7086eb9a084a080a2fc2ad4c164db78fd4078e21c3a5f49cd615a1df6",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "title": "Scheming Weasel faster",
+      "style": "quirky / playful",
+      "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Scheming%20Weasel%20faster.mp3",
+      "file": "Scheming Weasel faster.mp3",
+      "bytes": 3664410,
+      "sha256": "f2f20d0737560a2dec0d82119810757326b1eec7eae211f2d3e056e9754834a9",
+      "author": "Kevin MacLeod",
+      "licence": "CC BY 4.0",
+      "attribution": "Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/"
+    }
+  ]
+}

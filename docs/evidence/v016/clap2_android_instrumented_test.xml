@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.sonicsphere.core.musicai.Clap2AndroidInferenceTest" tests="3" failures="0" errors="0" skipped="0" time="25.562" timestamp="2026-12-27T17:19:54" hostname="localhost">
+  <properties>
+    <property name="device" value="sonic35(AVD) - 15" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="analyzerPipelineRunsRealInferenceAsynchronously" classname="com.sonicsphere.core.musicai.Clap2AndroidInferenceTest" time="3.68" />
+  <testcase name="realOnnxInferenceMatchesPcReferenceAndMeasuresPerformance" classname="com.sonicsphere.core.musicai.Clap2AndroidInferenceTest" time="19.076" />
+  <testcase name="smartEnginePathUsesRealInferenceThroughThe10sAudioRing" classname="com.sonicsphere.core.musicai.Clap2AndroidInferenceTest" time="2.218" />
+</testsuite>
