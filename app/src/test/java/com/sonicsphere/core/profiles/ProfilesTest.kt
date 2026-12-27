@@ -337,8 +337,10 @@ class ProfilesTest {
     fun freshStoreContainsBuiltInsDemosAndModeProfiles() {
         val store = ProfileStore(null, nowMs = { 1_000L }, random = Random(1))
         val all = store.all()
-        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, all.size)
-        assertEquals(51, all.size) // 32 modes + 10 profils audio + 4 démos + 5 profils casques
+        assertEquals(ProfileStore.builtInProfiles().size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, all.size)
+        // v0.9: 23 built-in mode profiles left (9 technical presets removed) + 10 audio + 4 démos + 5 casques
+        assertEquals(23 + 10 + 4 + 5, all.size)
+        assertEquals(42, all.size)
 
         // v0.3: ten audio profiles (Music, Cinema, Gaming, Podcast, Classical, Electronic, Rock, Acoustic, Night, Neutral).
         val audio = all.filter { it.id.startsWith("ap_") }
@@ -350,7 +352,13 @@ class ProfilesTest {
         assertEquals(all.size, all.map { it.id }.distinct().size)
 
         for (spec in Modes.all) {
-            val p = store.byId("mode_${spec.id.name.lowercase()}")
+            val pid = "mode_${spec.id.name.lowercase()}"
+            if (pid in ProfileStore.REMOVED_TECHNICAL_PRESET_IDS) {
+                // v0.9: nine technical presets are removed from the built-in profiles (modes stay).
+                assertNull("removed technical preset $pid must be absent", store.byId(pid))
+                continue
+            }
+            val p = store.byId(pid)
             assertNotNull("missing built-in profile for ${spec.id}", p)
             assertEquals(spec.name, p!!.name)
             assertEquals(spec.id, p.modeId)
@@ -533,7 +541,7 @@ class ProfilesTest {
         assertFalse(deux.builtIn)
         assertEquals(store.all().first { it.name == "Un" }.layers, un.layers)
         assertEquals(store.all().first { it.name == "Deux" }.layers, deux.layers)
-        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 2, fresh.all().size)
+        assertEquals(ProfileStore.builtInProfiles().size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 2, fresh.all().size)
 
         // Importing again keeps every profile but renames duplicates.
         assertEquals(2, fresh.importMany(bundle))
@@ -565,19 +573,19 @@ class ProfilesTest {
         assertEquals(0.5f, loaded.masterGainDb, 0f)
         assertEquals(created.layers, loaded.layers)
         assertFalse(loaded.builtIn)
-        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 1, store2.all().size)
+        assertEquals(ProfileStore.builtInProfiles().size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size + 1, store2.all().size)
         assertNotNull(store2.byId("mode_orbit_8d"))
 
         // Deleting the user profile updates the persisted payload.
         assertTrue(store2.delete(created.id))
         val store3 = ProfileStore(mem, nowMs = { 7_000L }, random = Random(12))
         assertNull(store3.byId(created.id))
-        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store3.all().size)
+        assertEquals(ProfileStore.builtInProfiles().size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store3.all().size)
 
         // Corrupted storage is ignored gracefully (built-ins still load).
         val broken = MemoryPersistence().also { it.json = "not-a-store" }
         val store4 = ProfileStore(broken, nowMs = { 8_000L }, random = Random(13))
-        assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store4.all().size)
+        assertEquals(ProfileStore.builtInProfiles().size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, store4.all().size)
     }
 
     @Test

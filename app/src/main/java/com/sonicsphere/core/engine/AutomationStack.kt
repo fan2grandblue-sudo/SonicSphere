@@ -141,4 +141,30 @@ object AutomationStack {
             engineLayers = scaleForIntensity(layers, decisionIntensity, masterIntensity),
         )
     }
+
+    /**
+     * v0.9 SMART Immersive: the plan is built ONLY from the ArtisticDirector layers (never from a
+     * preset profile stack). Quick-tone layers and the A/B bypass stay effective, motion is frozen
+     * on silence, and every layer mix is scaled by the decision intensity and the master intensity.
+     */
+    fun artisticPlan(
+        artisticLayers: List<LayerConfig>,
+        label: String,
+        freezeMotion: Boolean,
+        bypass: Boolean,
+        bassDb: Float,
+        clarity: Float,
+        space: Float,
+        decisionIntensity: Float,
+        masterIntensity: Float,
+    ): Plan {
+        val base = withQuickLayers(artisticLayers, bassDb, clarity, space)
+        val frozen = if (freezeMotion) freezeMotion(base) else base
+        return Plan(
+            layers = frozen,
+            bypass = bypass,
+            label = label,
+            engineLayers = scaleForIntensity(frozen, decisionIntensity, masterIntensity),
+        )
+    }
 }

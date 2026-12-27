@@ -364,6 +364,17 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
     o.put("smartNovelty", (sd?.novelty ?: 0f).toDouble())
     o.put("smartTransitionMs", sd?.transitionMs ?: 1000)
     o.put("smartVoiceAnchor", sd?.voiceAnchor ?: false)
+    // v0.9 artistic director: probabilistic atmosphere, intervention state, AI availability (honest: none).
+    val art = sd?.artistic
+    o.put("smartAtmosphere", art?.atmosphere?.label ?: "")
+    o.put("smartAtmosphereConfidence", (art?.confidence ?: 0f).toDouble())
+    o.put("smartUncertainty", (art?.uncertainty ?: 0f).toDouble())
+    o.put("smartArtisticActive", art?.active ?: false)
+    o.put("smartArtisticHeld", art?.held ?: false)
+    o.put("smartArtisticLayers", art?.layers?.joinToString(" + ") { it.type.label } ?: "")
+    o.put("smartArtisticReason", art?.reason ?: "")
+    o.put("smartAiAvailable", art?.aiAvailable ?: false)
+    o.put("smartEstimator", art?.estimator ?: "")
     // v0.8 preset management: full summary of every profile for the comparison view.
     val psArr = JSONArray()
     for (p in profiles) {

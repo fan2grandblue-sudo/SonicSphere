@@ -21,6 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sonicsphere.audio.CaptureStatus
+import com.sonicsphere.core.audio.CaptureDiagnostics
+import com.sonicsphere.core.audio.CaptureVerdict
+import com.sonicsphere.core.audio.StepState
 import com.sonicsphere.service.DiagnosticsInfo
 import com.sonicsphere.service.EngineHub
 import com.sonicsphere.service.HubState
@@ -28,8 +31,16 @@ import com.sonicsphere.service.HubState
 @Composable
 fun DiagnosticsScreen(hub: EngineHub, state: HubState) {
     var info by remember { mutableStateOf(hub.diagnostics()) }
+    var captureDiag by remember { mutableStateOf(hub.captureDiagnostics()) }
+    var captureLog by remember { mutableStateOf(hub.captureLog()) }
+    var playbackText by remember { mutableStateOf(hub.playbackActivity().summary()) }
     // The hub publishes state at 20 Hz (5 Hz in energy saving mode): recompute on each publication.
-    LaunchedEffect(state) { info = hub.diagnostics() }
+    LaunchedEffect(state) {
+        info = hub.diagnostics()
+        captureDiag = hub.captureDiagnostics()
+        captureLog = hub.captureLog()
+        playbackText = hub.playbackActivity().summary()
+    }
 
     GradientBackground(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -102,6 +113,21 @@ fun DiagnosticsScreen(hub: EngineHub, state: HubState) {
                     if (info.captureMessage.isNotBlank()) {
                         Text(info.captureMessage, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
                     }
+                    StatRow("Verdict réel", captureDiag.verdict.label, valueColor = diagnosticsVerdictColor(captureDiag.verdict))
+                    Text(captureDiag.advice, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                    Text("Chaîne de capture — 9 étapes vérifiées séparément", style = MaterialTheme.typography.labelSmall, color = SonicColors.Warning)
+                    for (s in captureDiag.steps) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PillBadge(stepLabel(s.state), stepColor(s.state))
+                            Text("${s.step.number}. ${s.step.title}", style = MaterialTheme.typography.labelMedium)
+                        }
+                        Text(s.detail, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                    }
+                    StatRow("Lecteurs actifs (données anonymes Android)", playbackText)
+                    if (captureLog.isNotEmpty()) {
+                        Text("Journal technique (${captureLog.size} lignes, jamais persisté, sans contenu audio)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan)
+                        Text(captureLog.takeLast(14).joinToString("\n"), style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                    }
                     Text(
                         "Niveau 1 : flux interne Sonic Sphere (démo, sinus, WAV) — fonctionne sans permission spéciale.\n" +
                             "Niveau 2 : capture d'autres applications compatibles via AudioPlaybackCapture — consentement à chaque session, l'application source peut refuser, le son original continue (écho possible).\n" +
@@ -135,6 +161,28 @@ fun DiagnosticsScreen(hub: EngineHub, state: HubState) {
             }
         }
     }
+}
+
+private fun stepLabel(state: StepState): String = when (state) {
+    StepState.OK -> "OK"
+    StepState.WAITING -> "EN ATTENTE"
+    StepState.WARNING -> "ATTENTION"
+    StepState.FAILED -> "ÉCHEC"
+}
+
+private fun stepColor(state: StepState) = when (state) {
+    StepState.OK -> SonicColors.Success
+    StepState.WAITING -> SonicColors.TextSecondary
+    StepState.WARNING -> SonicColors.Warning
+    StepState.FAILED -> SonicColors.Danger
+}
+
+private fun diagnosticsVerdictColor(v: CaptureVerdict) = when (v) {
+    CaptureVerdict.DSP_ACTIVE -> SonicColors.Success
+    CaptureVerdict.ERROR, CaptureVerdict.UNSUPPORTED, CaptureVerdict.INTERRUPTED -> SonicColors.Danger
+    CaptureVerdict.NO_OUTPUT, CaptureVerdict.SILENT_PCM, CaptureVerdict.PCM_NOT_PROCESSED, CaptureVerdict.WAITING_FOR_PCM ->
+        if (v == CaptureVerdict.NO_OUTPUT || v == CaptureVerdict.SILENT_PCM) SonicColors.Danger else SonicColors.Warning
+    else -> SonicColors.TextSecondary
 }
 
 private fun captureColor(status: CaptureStatus) = when (status) {

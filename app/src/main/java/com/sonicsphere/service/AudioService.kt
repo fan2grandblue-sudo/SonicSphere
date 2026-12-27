@@ -93,21 +93,24 @@ class AudioService : Service() {
                     intent?.getParcelableExtra(EXTRA_RESULT_DATA)
                 }
                 if (data == null) {
-                    hub.onCaptureServiceRefused()
+                    hub.onCaptureServiceRefused("Données de consentement MediaProjection absentes (autorisation annulée).")
                     stopSelf()
                     return START_NOT_STICKY
                 }
                 // On Android 14+ the mediaProjection FGS must be running BEFORE getMediaProjection().
+                // No silent fallback: falling back to mediaPlayback alone would make getMediaProjection()
+                // throw a SecurityException later with no useful explanation.
                 val started = startAsForeground(
                     listOf(
                         ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
                         ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
-                    )
+                    ),
+                    allowPlaybackFallback = false,
                 )
                 if (started) {
                     hub.onCaptureServiceReady(resultCode, data)
                 } else {
-                    hub.onCaptureServiceRefused()
+                    hub.onCaptureServiceRefused(lastForegroundError.ifBlank { "Android a refusé de démarrer le service de capture (type mediaProjection)." })
                     stopSelf()
                 }
             }
@@ -124,14 +127,19 @@ class AudioService : Service() {
     }
 
     private var foregroundStarted = false
+    private var lastForegroundError: String = ""
 
     private fun ensureForeground(): Boolean {
         if (foregroundStarted) return true
         return startAsForeground(listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK))
     }
 
-    /** Promotes the service to foreground with [types]. Returns false when Android refuses. */
-    private fun startAsForeground(types: List<Int>): Boolean {
+    /**
+     * Promotes the service to foreground with [types]. Returns false when Android refuses; the exact
+     * exception is kept in [lastForegroundError] for the capture diagnostic.
+     */
+    private fun startAsForeground(types: List<Int>, allowPlaybackFallback: Boolean = true): Boolean {
+        lastForegroundError = ""
         val state = hub?.state?.value
         val playing = state?.playing ?: false
         val notif = buildNotification(state?.activeModeName ?: "Sonic Sphere", state?.bypass ?: false, playing)
@@ -142,16 +150,19 @@ class AudioService : Service() {
             foregroundStarted = true
             return true
         } catch (t: Throwable) {
+            lastForegroundError = "startForeground(types=$mask) refusé : ${t.javaClass.simpleName}: ${t.message?.take(160) ?: ""}"
             Log.e(TAG, "startForeground failed (types=$mask)", t)
         }
-        // On Android 14+, a mask that includes mediaProjection is refused without a fresh consent:
-        // fall back to the mediaPlayback type alone so the service is still legitimately foreground.
-        if (mask != ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) {
+        // On Android 14+, a mask that includes mediaProjection is refused without a fresh consent.
+        // For a capture request we never fall back (the caller must report the exact refusal);
+        // for a plain playback start the mediaPlayback type alone is a legitimate fallback.
+        if (allowPlaybackFallback && mask != ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) {
             try {
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
                 foregroundStarted = true
                 return true
             } catch (t: Throwable) {
+                lastForegroundError += " ; fallback mediaPlayback refusé : ${t.javaClass.simpleName}: ${t.message?.take(120) ?: ""}"
                 Log.e(TAG, "fallback startForeground failed", t)
             }
         }

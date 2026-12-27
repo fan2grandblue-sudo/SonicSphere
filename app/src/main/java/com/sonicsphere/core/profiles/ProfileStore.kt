@@ -229,10 +229,22 @@ class ProfileStore(
     }
 
     companion object {
-        /** One built-in profile per catalogue mode. */
-        fun builtInProfiles(): List<Profile> = Modes.all.map { spec ->
+        /**
+         * v0.9: nine technical presets are removed from the built-in profile catalogue (the
+         * Instrumental MODE stays available in [Modes.all]). The spatial presets are untouched.
+         * Only the built-in profiles are filtered: existing user profiles are never modified.
+         */
+        val REMOVED_TECHNICAL_PRESET_IDS: Set<String> = setOf(
+            "mode_binaural", "mode_ambisonics", "mode_instrumental", "mode_bass", "mode_crossfeed",
+            "mode_equalizer", "mode_treble", "mode_compressor", "mode_loudness",
+        )
+
+        /** One built-in profile per catalogue mode, minus the removed technical presets. */
+        fun builtInProfiles(): List<Profile> = Modes.all.mapNotNull { spec ->
+            val id = "mode_${spec.id.name.lowercase()}"
+            if (id in REMOVED_TECHNICAL_PRESET_IDS) return@mapNotNull null
             Profile(
-                id = "mode_${spec.id.name.lowercase()}",
+                id = id,
                 name = spec.name,
                 description = spec.tagline,
                 modeId = spec.id,
