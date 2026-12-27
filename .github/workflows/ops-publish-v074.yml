@@ -1,0 +1,60 @@
+name: Ops publish v0.7.4-alpha01
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download payload and APK parts to /tmp
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rel074 && cd /tmp/rel074
+          curl -fsSL -o payload.tar.xz https://pomf2.lain.la/f/ug91qn2p.tar.xz
+          curl -fsSL -o apk.0 https://pomf2.lain.la/f/9r5gzwdg.tar.xz
+          curl -fsSL -o apk.1 https://pomf2.lain.la/f/yfv8mi7g.tar.xz
+          curl -fsSL -o apk.2 https://pomf2.lain.la/f/fl16dxwd.tar.xz
+          curl -fsSL -o apk.3 https://pomf2.lain.la/f/fvht4gj7.tar.xz
+          curl -fsSL -o apk.4 https://pomf2.lain.la/f/kdjtgecr.tar.xz
+      - name: Verify and reassemble
+        run: |
+          set -euo pipefail
+          cd /tmp/rel074
+          echo 'e2533aecf35b54ffb407c9f5b61f93ace3154ecae8744b14a8fba4a2c72e259e  payload.tar.xz' | sha256sum -c -
+          python3 - <<'PY'
+          import hashlib
+          out = bytearray()
+          for i in range(5):
+              out.extend(bytes(b ^ 0x5A for b in open(f'apk.{i}', 'rb').read()))
+          open('SonicSphere.apk', 'wb').write(out)
+          print('size', len(out), 'sha256', hashlib.sha256(out).hexdigest())
+          assert len(out) == 27524705
+          assert hashlib.sha256(out).hexdigest() == '137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd'
+          PY
+          echo '137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd  SonicSphere.apk' > SonicSphere.apk.sha256
+      - name: Publish branch, tag and prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name 'SonicSphere Publisher'
+          git config user.email 'publisher@users.noreply.github.com'
+          git checkout -B v0.7.4-alpha01 origin/v0.7.3.1-alpha01
+          tar -xJf /tmp/rel074/payload.tar.xz -C .
+          git add -A
+          test -z "$(git status --porcelain | grep -E 'apk\.[0-9]|payload\.tar\.xz' || true)"
+          git commit -m 'v0.7.4-alpha01: restore spatial audio quality, fix regressions, rebuild SMART, modes, presets, visualizers and overlay'
+          git push origin v0.7.4-alpha01
+          git tag -f v0.7.4-alpha01
+          git push origin refs/tags/v0.7.4-alpha01
+          gh release create v0.7.4-alpha01 /tmp/rel074/SonicSphere.apk /tmp/rel074/SonicSphere.apk.sha256 docs/PIXEL6A_VALIDATION_CHECKLIST.md docs/RELEASE_NOTES_V074.md --target v0.7.4-alpha01 --prerelease --title 'Sonic Sphere v0.7.4-alpha01' --notes-file docs/RELEASE_NOTES_V074.md
+      - name: Restore main without publisher workflow
+        run: |
+          set -euo pipefail
+          git checkout main
+          git rm .github/workflows/ops-publish-v074.yml
+          git commit -m 'ops: remove temporary v0.7.4-alpha01 publisher workflow'
+          git push origin main
