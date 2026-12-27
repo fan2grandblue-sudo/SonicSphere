@@ -1,5 +1,6 @@
 package com.sonicsphere.service
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -12,11 +13,22 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Handler
+import android.os.SystemClock
 import android.os.Looper
 import android.os.Process
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.sonicsphere.audio.CaptureStatus
+import com.sonicsphere.audio.CaptureTelemetry
+import com.sonicsphere.audio.PlaybackMonitor
+import com.sonicsphere.core.audio.CaptureDiagInput
+import com.sonicsphere.core.audio.CaptureDiagnostics
+import com.sonicsphere.core.audio.CaptureDiagnosticsEngine
+import com.sonicsphere.core.audio.CaptureJournal
+import com.sonicsphere.core.audio.CaptureReliability
+import com.sonicsphere.core.audio.CaptureSnapshot
+import com.sonicsphere.core.audio.CaptureStage
 import com.sonicsphere.audio.DemoSynthSource
 import com.sonicsphere.audio.DeviceMonitor
 import com.sonicsphere.audio.ExternalCapture
@@ -26,6 +38,10 @@ import com.sonicsphere.audio.TestToneSource
 import com.sonicsphere.audio.WavLoader
 import com.sonicsphere.audio.WavSource
 import com.sonicsphere.core.dsp.AutoEq
+import com.sonicsphere.core.dsp.LoudnessMode
+import com.sonicsphere.core.dsp.LoudnessSettings
+import com.sonicsphere.core.dsp.OutputSettings
+import com.sonicsphere.core.dsp.OutputSettingsCodec
 import com.sonicsphere.core.engine.AutomationStack
 import com.sonicsphere.core.engine.Conflict
 import com.sonicsphere.core.engine.ConflictDetector
@@ -37,7 +53,9 @@ import com.sonicsphere.core.engine.EngineTelemetry
 import com.sonicsphere.core.engine.LayerConfig
 import com.sonicsphere.core.engine.LayerVis
 import com.sonicsphere.core.engine.OutputRoute
+import com.sonicsphere.core.engine.SpatialSelection
 import com.sonicsphere.core.mix.MixConfig
+import com.sonicsphere.core.mix.MixFrame
 import com.sonicsphere.core.mix.MixEngine
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
@@ -46,16 +64,20 @@ import com.sonicsphere.core.studio.ClarityMode
 import com.sonicsphere.core.studio.StudioState
 import com.sonicsphere.core.music.Track
 import com.sonicsphere.music.MusicController
+import com.sonicsphere.core.profiles.AutomationRuntimeState
 import com.sonicsphere.core.profiles.ImportResult
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.core.profiles.ProfileCodec
 import com.sonicsphere.core.profiles.ProfilePersistence
 import com.sonicsphere.core.profiles.ProfileStore
 import org.json.JSONObject
+import com.sonicsphere.core.smart.Atmosphere
 import com.sonicsphere.core.smart.ContentClass
 import com.sonicsphere.core.smart.SmartConfig
 import com.sonicsphere.core.smart.SmartDecision
 import com.sonicsphere.core.smart.SmartEngine
+import com.sonicsphere.core.smart.SmartPersonality
+import com.sonicsphere.core.smart.YamnetMusicModel
 import com.sonicsphere.core.spatial.HeadTracking
 import com.sonicsphere.core.spatial.HeadTrackingConfig
 import com.sonicsphere.core.spatial.HeadTrackingMethod
@@ -129,6 +151,9 @@ data class HubState(
     val wavName: String = "",
     val energyMode: Boolean = false,
     val overlayEnabled: Boolean = false,
+    /** True between the start request and the service confirmation (never shown as active). */
+    val overlayStarting: Boolean = false,
+    val overlayPermitted: Boolean = false,
     val activeProfileId: String? = null,
     val activeProfileName: String? = null,
     val mixConfig: MixConfig = MixConfig(),
@@ -197,6 +222,25 @@ data class HubState(
     val musicSort: String = "title",
     val abLoudnessMatch: Boolean = false,
     val musicPreferred: Boolean = false,
+    // v0.7.2 independent software volume + loudness normalisation (real engine values).
+    val volumePercent: Int = 100,
+    val volumeMuted: Boolean = false,
+    val volumeGainDb: Float = 0f,
+    val volumeClipping: Boolean = false,
+    val normMode: String = "OFF",
+    val normEnabled: Boolean = false,
+    val normTargetLufs: Float = -16f,
+    val normIntensity: Float = 1f,
+    val normTransitionMs: Int = 1000,
+    val normPeakProtection: Boolean = true,
+    val normMaxBoostDb: Float = 12f,
+    val normMaxCutDb: Float = 18f,
+    val normGainDb: Float = 0f,
+    val normMeasuredLufs: Float = Float.NaN,
+    val normMeasuredPeakDb: Float = -120f,
+    val normSource: String = "",
+    val limiterGrDb: Float = 0f,
+    val bypassThroughLimiter: Boolean = false,
 )
 
 /** Diagnostics snapshot for the Diagnostic screen. */
@@ -238,6 +282,7 @@ class EngineHub private constructor(private val appContext: Context) {
         private const val TAG = "SonicHub"
         private const val PREFS = "sonic_sphere_prefs"
         private const val KEY_PROFILES = "profiles_json_v1"
+        private const val KEY_OUTPUT_STATE = "output_state_v1"
         private const val MAX_WAV_BYTES = 48 * 1024 * 1024
         /** Maximum decoded stereo frames kept in memory (~125 s at 48 kHz; two float arrays = 48 MB). */
         private const val MAX_WAV_FRAMES = 6_000_000
@@ -280,7 +325,7 @@ class EngineHub private constructor(private val appContext: Context) {
     // ------------------------------------------------------------------ engine
     val engine = EngineCore(SAMPLE_RATE, 2048)
     val telemetry: EngineTelemetry get() = engine.telemetry
-    val smart = SmartEngine(SAMPLE_RATE)
+    val smart = SmartEngine(SAMPLE_RATE).also { it.aiHost.attach(YamnetMusicModel(appContext)) }
     val mix = MixEngine(Random())
     /** v0.5 local music player: library + Media3 MediaController bound to MusicService. */
     val music: MusicController = MusicController(appContext) { onMusicChanged() }
@@ -292,6 +337,11 @@ class EngineHub private constructor(private val appContext: Context) {
     // ------------------------------------------------------------------ control state (control thread only)
     // Read by the audio thread (SMART analysis gate), hence @Volatile.
     @Volatile private var automation: String = "NONE" // NONE | MIX | SMART
+    /** Persisted MIX runtime state (scene, pause, lock); never restarts audio playback by itself. */
+    private var automationState: AutomationRuntimeState = AutomationRuntimeState()
+    private var lastPersistedMixScene: Int = -1
+    private var lastPersistedMixPaused: Boolean = false
+    private var lastPersistedMixLocked: Boolean = false
     private var activeMode: ModeId = ModeId.SPATIAL_3D
     private var customLayers: List<LayerConfig> = defaultCustomLayers()
     private var masterIntensity: Float = 1f
@@ -307,6 +357,7 @@ class EngineHub private constructor(private val appContext: Context) {
     private var wavName: String = ""
     private var energyMode: Boolean = false
     private var overlayEnabled: Boolean = false
+    private var overlayStarting: Boolean = false
     // Head tracking (see core/spatial/HeadTracking.kt): phone sensors are only an approximation.
     private var headEnabled: Boolean = false
     private var headMethod: HeadTrackingMethod = HeadTrackingMethod.SIMULATED
@@ -339,6 +390,13 @@ class EngineHub private constructor(private val appContext: Context) {
     private var outputOverride: OutputRoute? = null
     private var preferLowLatency: Boolean = true
     private var message: String = ""
+    // v0.7.2: independent software volume + loudness normalisation (persisted as one payload).
+    @Volatile private var volumePercent: Int = 100
+    @Volatile private var volumeMuted: Boolean = false
+    @Volatile private var loudnessSettings: LoudnessSettings = LoudnessSettings()
+    private val loudnessPrefs: SharedPreferences = appContext.getSharedPreferences("sonic_sphere_loudness", Context.MODE_PRIVATE)
+    private var lastLoudnessTrackId: String? = null
+    private var lastCacheSaveMs: Long = 0L
     @Volatile private var autoEqPending: Boolean = false
     private var autoEqDeadlineMs: Long = 0L
     private var autoEqReport: String = ""
@@ -361,6 +419,19 @@ class EngineHub private constructor(private val appContext: Context) {
     @Volatile private var capture: ExternalCapture? = null
     @Volatile private var captureStatus: CaptureStatus = CaptureStatus.NOT_STARTED
     @Volatile private var captureMessage: String = ""
+    // v0.9 capture diagnostic: each stage of the pipeline is tracked separately.
+    @Volatile private var captureRequested: Boolean = false
+    @Volatile private var captureConsentGranted: Boolean = false
+    @Volatile private var captureServiceForeground: Boolean = false
+    @Volatile private var captureServiceError: String = ""
+    @Volatile private var captureInitAttempted: Boolean = false
+    @Volatile private var captureRecordInitError: String = ""
+    @Volatile private var captureStartMs: Long = 0L
+    @Volatile private var captureInterrupted: Boolean = false
+    @Volatile private var lastCaptureTelemetry: CaptureTelemetry = CaptureTelemetry()
+    @Volatile private var lastCaptureDspRenderAtMs: Long = 0L
+    @Volatile private var lastCaptureOutputWriteAtMs: Long = 0L
+    @Volatile private var captureDspPeak: Float = 0f
     @Volatile private var serviceRunning: Boolean = false
     @Volatile private var trackFormatLabel: String = "—"
     @Volatile private var trackLatencyMs: Float = 0f
@@ -377,6 +448,7 @@ class EngineHub private constructor(private val appContext: Context) {
 
     private var audioFocusRequest: AudioFocusRequest? = null
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val playbackMonitor = PlaybackMonitor(appContext)
     private val deviceMonitor = DeviceMonitor(appContext) { route, label ->
         val previous = currentRoute
         currentRoute = route
@@ -413,11 +485,30 @@ class EngineHub private constructor(private val appContext: Context) {
             captureMessage = "Permission micro (RECORD_AUDIO) requise pour la capture externe."
         }
         buildInternalSource()
+        // Restart the persisted automation engine (MIX/SMART) so the saved choice is really active.
+        // This restores the configuration only: audio playback still needs an explicit user action.
+        if (automation == "MIX") {
+            mix.updateConfig(mixConfig)
+            val now = nowMs()
+            val scene = automationState.mixSceneIndex.coerceIn(0, max(0, mixConfig.scenes.size - 1))
+            mix.start(now, scene)
+            if (automationState.mixPaused) mix.pause(now)
+            if (automationState.mixLocked) mix.lock(now)
+            lastPersistedMixScene = scene
+            lastPersistedMixPaused = automationState.mixPaused
+            lastPersistedMixLocked = automationState.mixLocked
+        } else if (automation == "SMART") {
+            smart.updateConfig(smartConfig)
+            smart.reset()
+        }
         control.scheduleWithFixedDelay({ safeTick() }, 0, 50, TimeUnit.MILLISECONDS)
     }
 
     private fun loadSettings() {
         energyMode = prefs.getBoolean("energy_mode", false)
+        // Persisted automation mode (MIX/SMART) is restored so the user's choice survives a restart.
+        // Engine objects are (re)started in init() after loadSettings().
+        automation = SpatialSelection.normalizeAutomation(runCatching { prefs.getString("automation", "NONE") }.getOrNull())
         preferLowLatency = prefs.getBoolean("prefer_low_latency", true)
         // The overlay service is not restarted with the process: its live state always starts as disabled.
         overlayEnabled = false
@@ -438,6 +529,10 @@ class EngineHub private constructor(private val appContext: Context) {
         }
         prefs.getString("mix_config", null)?.let { stored -> ProfileCodec.decodeMixStored(stored)?.let { mixConfig = it } }
         prefs.getString("smart_config", null)?.let { stored -> ProfileCodec.decodeSmartStored(stored)?.let { smartConfig = it } }
+        // Runtime state of MIX (scene, pause, lock). Corrupted or unknown data falls back to defaults.
+        automationState = prefs.getString("automation_state", null)
+            ?.let { runCatching { ProfileCodec.decodeAutomationState(it) }.getOrNull() }
+            ?: AutomationRuntimeState()
         headEnabled = prefs.getBoolean("head_enabled", false)
         headMethod = HeadTrackingMethod.fromKey(prefs.getString("head_method", HeadTrackingMethod.SIMULATED.key))
         headSensitivity = prefs.getFloat("head_sensitivity", 1f).coerceIn(HeadTrackingProcessor.MIN_SENSITIVITY, HeadTrackingProcessor.MAX_SENSITIVITY)
@@ -462,6 +557,25 @@ class EngineHub private constructor(private val appContext: Context) {
         btDetect = prefs.getBoolean("bt_detect", true)
         abActiveSlot = ""
         sourceKindVolatile = sourceKind
+        // v0.7.2: restore software volume + loudness settings without starting playback.
+        OutputSettingsCodec.decode(prefs.getString(KEY_OUTPUT_STATE, null))?.let { saved ->
+            val s = saved.sanitized()
+            volumePercent = s.volumePercent
+            volumeMuted = s.muted
+            loudnessSettings = s.loudness
+        }
+        applyOutputToEngineLocked()
+    }
+
+    /** Pushes the persisted output settings to the engine (control thread). */
+    private fun applyOutputToEngineLocked() {
+        engine.setLoudness(loudnessSettings)
+        engine.setVolume(volumePercent, volumeMuted)
+    }
+
+    private fun saveOutputLocked() {
+        val payload = OutputSettingsCodec.encode(OutputSettings(volumePercent, volumeMuted, loudnessSettings))
+        prefs.edit().putString(KEY_OUTPUT_STATE, payload).apply()
     }
 
     private fun saveSettings() {
@@ -499,6 +613,9 @@ class EngineHub private constructor(private val appContext: Context) {
             .putString("ui_theme", uiTheme)
             .putBoolean("rhythm_sync", rhythmSync)
             .putBoolean("bt_detect", btDetect)
+            .putString("automation", automation)
+            .putString("automation_state", ProfileCodec.encodeAutomationState(automationState))
+            .putString(KEY_OUTPUT_STATE, OutputSettingsCodec.encode(OutputSettings(volumePercent, volumeMuted, loudnessSettings)))
             .apply()
     }
 
@@ -546,9 +663,9 @@ class EngineHub private constructor(private val appContext: Context) {
         )
     }
 
-    private fun layersSignature(mode: ModeId, layers: List<LayerConfig>, b: Boolean): String {
+    private fun layersSignature(modeKey: String, layers: List<LayerConfig>, b: Boolean): String {
         val sb = StringBuilder(64 + layers.size * 48)
-        sb.append(mode).append('|').append(b).append('|').append(masterIntensity).append('|').append(masterGainDb).append('|').append(effectiveRoute()).append("|lm=").append(music.snapshot.loudnessMatch)
+        sb.append(modeKey).append('|').append(b).append('|').append(masterIntensity).append('|').append(masterGainDb).append('|').append(effectiveRoute()).append("|lm=").append(music.snapshot.loudnessMatch)
         for (l in layers) {
             sb.append('|').append(l.id).append(',').append(l.type).append(',').append(l.enabled).append(',').append(l.mix).append(',').append(l.gainDb)
             if (l.params.isNotEmpty()) {
@@ -565,6 +682,20 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
+    /** Quantised signature of an artistic plan: the engine is only recompiled on meaningful steps. */
+    private fun artisticSignature(key: String, layers: List<LayerConfig>, b: Boolean): String {
+        val sb = StringBuilder(96 + layers.size * 64)
+        sb.append(key).append('|').append(b).append('|').append((masterIntensity * 10).toInt()).append('|').append(effectiveRoute())
+        for (l in layers) {
+            sb.append('|').append(l.id).append(',').append(l.type).append(',').append(l.enabled)
+                .append(',').append((l.mix * 200).toInt()).append(',').append((l.gainDb * 10).toInt())
+            if (l.params.isNotEmpty()) {
+                for ((k, v) in l.params.toSortedMap()) sb.append(',').append(k).append('=').append(Math.round(v * 50f))
+            }
+        }
+        return sb.toString()
+    }
+
     // ------------------------------------------------------------------ main tick (control thread)
     private fun tick() {
         syncHeadSensorLocked()
@@ -573,6 +704,7 @@ class EngineHub private constructor(private val appContext: Context) {
         var displayName = Modes.spec(activeMode).name
         var stateBypass = bypass
         val musicSnap = music.snapshot
+        syncLoudnessTrackLocked(musicSnap, now)
         val anyPlaying = playing || musicSnap.playing
 
         // Auto EQ: finish the measurement window started by runAutoEq().
@@ -591,9 +723,12 @@ class EngineHub private constructor(private val appContext: Context) {
             "MIX" -> {
                 val frame = mix.frame(now)
                 lastMixFrame = frame
+                persistMixRuntimeIfChanged(frame)
                 // Quick layers and the A/B bypass stay effective while MIX drives the scenes.
                 val plan = AutomationStack.mixPlan(frame.layers, frame.sceneName, bypass, quickBassDb, quickClarity, quickSpace)
-                val sig = layersSignature(activeMode, plan.engineLayers, plan.bypass)
+                // The base spatial mode does not drive the sound while MIX runs: it is not part of
+                // the signature, so selecting 3D/4D/8D/16D/360 never recompiles or restarts the engine.
+                val sig = layersSignature("MIX", plan.engineLayers, plan.bypass)
                 if (sig != lastMixSig) {
                     lastMixSig = sig
                     engine.setParams(compileParams(plan.engineLayers, plan.bypass, plan.label))
@@ -606,13 +741,32 @@ class EngineHub private constructor(private val appContext: Context) {
             "SMART" -> {
                 val decision = smart.tick(now)
                 val profileSpec = Modes.spec(decision.profile)
-                val base = if (decision.profile == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(profileSpec, route)
-                // Quick layers and the A/B bypass stay effective while SMART adapts the profile.
-                val plan = AutomationStack.smartPlan(
-                    base, profileSpec.name, decision.freezeMotion, bypass,
-                    quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
-                )
-                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile, plan.layers, plan.bypass)}"
+                val art = decision.artistic
+                // v0.9 personalities:
+                //  - SMART Immersive = continuous artistic director: the layers built by ArtisticDirector
+                //    are rendered directly (no preset profile stack);
+                //  - SMART Balanced = discreet profile-based plan (preserved v0.8 behaviour).
+                val immersive = smartConfig.personality == SmartPersonality.IMMERSIVE
+                val plan: AutomationStack.Plan
+                val sig: String
+                if (immersive) {
+                    val label = if (art.atmosphere != Atmosphere.UNKNOWN) "SMART Immersive · ${art.atmosphere.label}" else "SMART Immersive"
+                    plan = AutomationStack.artisticPlan(
+                        art.layers, label, decision.freezeMotion || art.silent, bypass,
+                        quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
+                    )
+                    sig = "ART|${art.atmosphere}|${art.active}|${art.held}|${art.silent}|${art.voiceAnchor}|${decision.freezeMotion}|${decision.clippingWarning}|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${artisticSignature(label, plan.layers, plan.bypass)}"
+                } else {
+                    val base = if (decision.profile == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(profileSpec, route)
+                    // Quick layers and the A/B bypass stay effective while SMART adapts the profile.
+                    plan = AutomationStack.smartPlan(
+                        base, profileSpec.name, decision.freezeMotion, bypass,
+                        quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
+                        decision.environmentDepth, decision.environmentWidth, decision.environmentDiffusion,
+                        decision.environmentAmbience,
+                    )
+                    sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${(decision.environmentDepth * 50).toInt()}|${(decision.environmentWidth * 50).toInt()}|${(decision.environmentDiffusion * 50).toInt()}|${(decision.environmentAmbience * 50).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile.name, plan.layers, plan.bypass)}"
+                }
                 if (sig != lastSmartSig) {
                     lastSmartSig = sig
                     // Decision intensity scales every layer (quick layers included) in engineLayers.
@@ -626,7 +780,7 @@ class EngineHub private constructor(private val appContext: Context) {
             }
             else -> {
                 val layers = if (activeMode == ModeId.ORIGINAL) emptyList() else withQuickLayers(staticLayersFor(activeMode, route))
-                val sig = layersSignature(activeMode, layers, bypass)
+                val sig = layersSignature(activeMode.name, layers, bypass)
                 if (sig != lastStaticSig) {
                     lastStaticSig = sig
                     val params = if (activeMode == ModeId.ORIGINAL) {
@@ -662,6 +816,25 @@ class EngineHub private constructor(private val appContext: Context) {
         }
         // Widgets refresh on significant state changes; the provider also applies its own rate limit.
         maybeRefreshWidgets(displayName, stateBypass)
+    }
+
+    /**
+     * Persists the stable MIX position (target scene when a crossfade is in progress), pause and
+     * lock flags. Called from the control thread only and writes only on an actual change.
+     */
+    private fun persistMixRuntimeIfChanged(frame: MixFrame) {
+        val scenes = mixConfig.scenes
+        val stableIndex = if (frame.inTransition) {
+            val idx = scenes.indexOfFirst { it.name == frame.nextSceneName }
+            if (idx >= 0) idx else frame.sceneIndex
+        } else frame.sceneIndex
+        if (stableIndex != lastPersistedMixScene || frame.paused != lastPersistedMixPaused || frame.locked != lastPersistedMixLocked) {
+            lastPersistedMixScene = stableIndex
+            lastPersistedMixPaused = frame.paused
+            lastPersistedMixLocked = frame.locked
+            automationState = automationState.copy(mixSceneIndex = stableIndex, mixPaused = frame.paused, mixLocked = frame.locked)
+            prefs.edit().putString("automation_state", ProfileCodec.encodeAutomationState(automationState)).apply()
+        }
     }
 
     private var lastWidgetKey: String = ""
@@ -726,6 +899,8 @@ class EngineHub private constructor(private val appContext: Context) {
             wavName = wavName,
             energyMode = energyMode,
             overlayEnabled = overlayEnabled,
+            overlayStarting = overlayStarting,
+            overlayPermitted = runCatching { Settings.canDrawOverlays(appContext) }.getOrDefault(false),
             activeProfileId = activeProfileId,
             activeProfileName = activeProfileName,
             mixConfig = mixConfig,
@@ -792,7 +967,70 @@ class EngineHub private constructor(private val appContext: Context) {
             musicSort = ms.sort.key,
             abLoudnessMatch = ms.loudnessMatch,
             musicPreferred = ms.musicPreferred,
+            volumePercent = volumePercent,
+            volumeMuted = volumeMuted,
+            volumeGainDb = t.volumeGainDb,
+            volumeClipping = t.volumeGainDb > 1f && t.limiterGrDb > 0.1f,
+            normMode = loudnessSettings.mode.key,
+            normEnabled = loudnessSettings.mode != LoudnessMode.OFF,
+            normTargetLufs = loudnessSettings.targetLufs,
+            normIntensity = loudnessSettings.intensity,
+            normTransitionMs = loudnessSettings.transitionMs,
+            normPeakProtection = loudnessSettings.peakProtection,
+            normMaxBoostDb = loudnessSettings.maxBoostDb,
+            normMaxCutDb = loudnessSettings.maxCutDb,
+            normGainDb = t.loudnessGainDb,
+            normMeasuredLufs = t.measuredLufs,
+            normMeasuredPeakDb = t.measuredPeakDb,
+            normSource = t.normalizationSource,
+            limiterGrDb = t.limiterGrDb,
+            bypassThroughLimiter = t.bypassThroughLimiter,
         )
+    }
+
+    /**
+     * Feeds the loudness normaliser with the per-track seed (ReplayGain/R128 tags first, then a
+     * cached measurement) when the music track changes, and stores progressive measurements in a
+     * local cache. Called from the control thread only; never allocates on the audio thread.
+     */
+    private fun syncLoudnessTrackLocked(ms: com.sonicsphere.music.MusicSnapshot, now: Long) {
+        val id = ms.trackId
+        if (id != lastLoudnessTrackId) {
+            lastLoudnessTrackId = id
+            var lufs = Float.NaN
+            var peak = 0f
+            var source = ""
+            if (id != null) {
+                val track = music.library.track(id)
+                val tagged = track?.taggedLufs
+                if (tagged != null) {
+                    lufs = tagged
+                    peak = track.replayGainPeak ?: 0f
+                    source = "metadata"
+                } else {
+                    val cached = loudnessPrefs.getFloat("lufs_$id", Float.NaN)
+                    if (cached.isFinite() && cached in -60f..0f) {
+                        lufs = cached
+                        peak = loudnessPrefs.getFloat("peak_$id", 0f)
+                        source = "cache"
+                    }
+                }
+            }
+            engine.setTrackSeed(lufs, peak, source)
+            lastCacheSaveMs = 0L
+        }
+        if (id != null && now - lastCacheSaveMs > 10_000L) {
+            val t = engine.telemetry
+            val l = t.measuredLufs
+            if (t.loudnessBlocks >= 5L && l.isFinite() && l in -60f..0f) {
+                val old = loudnessPrefs.getFloat("lufs_$id", Float.NaN)
+                if (!old.isFinite() || kotlin.math.abs(old - l) >= 0.2f) {
+                    lastCacheSaveMs = now
+                    val peak = if (t.measuredPeakDb > -100f) Math.pow(10.0, t.measuredPeakDb / 20.0).toFloat() else 0f
+                    loudnessPrefs.edit().putFloat("lufs_$id", l).putFloat("peak_$id", peak).apply()
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ playback control
@@ -944,7 +1182,8 @@ class EngineHub private constructor(private val appContext: Context) {
             return
         }
         playing = true
-        requestAudioFocus()
+        // Capture mode never takes the audio focus: doing so would pause the very app we capture.
+        if (sourceKind != SourceKind.EXTERNAL_CAPTURE) requestAudioFocus()
         startPlaybackThread()
         tick()
     }
@@ -967,13 +1206,15 @@ class EngineHub private constructor(private val appContext: Context) {
 
     fun selectMode(id: ModeId) {
         post {
-            automation = "NONE"
-            mix.stop()
-            smartDecision = null
-            activeMode = id
+            // v0.7.1: the base spatial mode and the automation mode are independent.
+            // Selecting 3D/4D/8D/16D/360 never stops MIX or SMART and never restarts them.
+            val next = SpatialSelection.select(SpatialSelection.State(activeMode, automation), id)
+            activeMode = next.activeMode
             activeProfileId = null
             activeProfileName = null
-            bypass = false
+            // A static selection leaves bypass so the chosen mode is audible; under automation
+            // the bypass switch is left untouched (only the spatial mode changes).
+            if (!next.automationActive) bypass = false
             lastStaticSig = ""
             saveSettings()
             tick()
@@ -992,11 +1233,11 @@ class EngineHub private constructor(private val appContext: Context) {
     fun setCustomLayers(layers: List<LayerConfig>) {
         post {
             customLayers = layers.mapIndexed { i, l -> l.copy(params = EffectSpecs.sanitize(l.type, l.params), mix = l.mix.coerceIn(0f, 1f), gainDb = l.gainDb.coerceIn(-24f, 12f), order = i) }
-            automation = "NONE"
+            // Same rule as selectMode: the base mode changes, the automation mode is preserved.
             activeMode = ModeId.CUSTOM
             activeProfileId = null
             activeProfileName = null
-            bypass = false
+            if (automation == "NONE") bypass = false
             lastStaticSig = ""
             saveSettings()
             tick()
@@ -1010,13 +1251,34 @@ class EngineHub private constructor(private val appContext: Context) {
             smartDecision = null
             lastMixSig = ""
             mix.updateConfig(mixConfig)
-            mix.start(nowMs())
+            // Resume on the persisted scene (the scene is part of the saved MIX state).
+            val scene = automationState.mixSceneIndex.coerceIn(0, max(0, mixConfig.scenes.size - 1))
+            mix.start(nowMs(), scene)
+            lastPersistedMixScene = scene
+            lastPersistedMixPaused = false
+            lastPersistedMixLocked = false
+            automationState = automationState.copy(mixSceneIndex = scene, mixPaused = false, mixLocked = false)
+            saveSettings()
             tick()
         }
     }
 
     fun stopMix() {
-        post { if (automation == "MIX") { automation = "NONE"; mix.stop(); lastStaticSig = ""; lastMixSig = "" }; tick() }
+        post {
+            if (automation == "MIX") {
+                automation = "NONE"
+                mix.stop()
+                lastStaticSig = ""
+                lastMixSig = ""
+                lastMixFrame = null
+                // The scene is kept for the next start; pause and lock are engine-transient.
+                automationState = automationState.copy(mixPaused = false, mixLocked = false)
+                lastPersistedMixPaused = false
+                lastPersistedMixLocked = false
+                saveSettings()
+            }
+            tick()
+        }
     }
 
     fun pauseMix(paused: Boolean) {
@@ -1034,6 +1296,9 @@ class EngineHub private constructor(private val appContext: Context) {
     fun updateMixConfig(cfg: MixConfig) {
         post {
             mixConfig = cfg
+            automationState = automationState.copy(
+                mixSceneIndex = automationState.mixSceneIndex.coerceIn(0, max(0, cfg.scenes.size - 1)),
+            )
             mix.updateConfig(cfg)
             saveSettings()
             tick()
@@ -1048,6 +1313,7 @@ class EngineHub private constructor(private val appContext: Context) {
             smart.reset()
             smartDecision = null
             lastSmartSig = ""
+            saveSettings()
             tick()
         }
     }
@@ -1060,6 +1326,7 @@ class EngineHub private constructor(private val appContext: Context) {
                 lastStaticSig = ""
                 beatPulse = 0f
                 engine.beatPulse = 0f
+                saveSettings()
             }
             tick()
         }
@@ -1075,11 +1342,30 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
+    /** v0.8: switches the SMART personality (BALANCED = SMART Balanced, IMMERSIVE = SMART Immersive). */
+    fun setSmartPersonality(name: String) {
+        post {
+            val p = SmartPersonality.parse(name)
+            if (smartConfig.personality != p) {
+                smartConfig = smartConfig.copy(personality = p)
+                smart.updateConfig(smartConfig)
+                lastSmartSig = ""
+                message = "Directeur SMART : ${p.label}"
+                saveSettings()
+                tick()
+            }
+        }
+    }
+
     fun lockSmart(locked: Boolean, profile: ModeId? = null) {
         post {
-            smartConfig = smartConfig.copy(locked = locked, lockedProfile = if (locked) profile else null)
+            // Locking without an explicit profile keeps the profile SMART is currently applying,
+            // and persists it so a restart stays locked on the same profile.
+            val effective = if (locked) (profile ?: smartDecision?.profile ?: smart.current().profile) else null
+            smartConfig = smartConfig.copy(locked = locked, lockedProfile = effective)
             smart.updateConfig(smartConfig)
             lastSmartSig = ""
+            saveSettings()
             tick()
         }
     }
@@ -1146,18 +1432,78 @@ class EngineHub private constructor(private val appContext: Context) {
 
     fun deleteProfile(id: String): Boolean {
         val ok = profileStore.delete(id)
-        refreshProfiles()
+        if (ok) {
+            if (activeProfileId == id) {
+                activeProfileId = null
+                activeProfileName = null
+                lastStaticSig = ""
+            }
+            refreshProfiles()
+            saveSettings()
+            post { tick() }
+        }
         return ok
     }
 
     fun duplicateProfile(id: String) {
-        profileStore.duplicate(id)
+        val copy = profileStore.duplicate(id)
         refreshProfiles()
+        if (copy != null) post { message = "Profil dupliqué : ${copy.name}"; tick() }
     }
 
     fun renameProfile(id: String, name: String) {
-        profileStore.rename(id, name)
-        refreshProfiles()
+        val updated = profileStore.rename(id, name)
+        if (updated != null) {
+            if (activeProfileId == id) activeProfileName = updated.name
+            refreshProfiles()
+            saveSettings()
+            post { tick() }
+        }
+    }
+
+    /** v0.8: overwrites a custom preset with the current engine settings (mode, layers, intensity, gain). */
+    fun updateProfileFromCurrent(id: String) {
+        post {
+            val existing = profileStore.byId(id) ?: return@post
+            if (existing.builtIn) {
+                message = "Preset système protégé : duplication uniquement."
+                tick()
+                return@post
+            }
+            val mode = activeMode
+            val layers = if (mode == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(Modes.spec(mode), effectiveRoute())
+            val updated = profileStore.upsert(existing.copy(
+                modeId = mode, layers = layers, masterIntensity = masterIntensity.coerceIn(0f, 1.5f),
+                masterGainDb = masterGainDb.coerceIn(-24f, 12f),
+            ))
+            refreshProfiles()
+            if (activeProfileId == id) activeProfileName = updated.name
+            lastStaticSig = ""; lastSmartSig = ""
+            message = "Preset mis à jour : ${updated.name}"
+            tick()
+        }
+    }
+
+    /** v0.8: resets a custom preset to the default settings of its mode (keeps its name and id). */
+    fun resetProfile(id: String) {
+        post {
+            val existing = profileStore.byId(id) ?: return@post
+            if (existing.builtIn) {
+                message = "Preset système protégé : duplication uniquement."
+                tick()
+                return@post
+            }
+            val layers = if (existing.modeId == ModeId.CUSTOM) emptyList() else Modes.spec(existing.modeId).layers
+            val updated = profileStore.upsert(existing.copy(
+                layers = layers, masterIntensity = 1f, masterGainDb = 0f, mix = null, smart = null,
+            ))
+            refreshProfiles()
+            if (activeProfileId == id) {
+                applyProfile(updated)
+            }
+            message = "Preset réinitialisé sur les réglages du mode : ${updated.name}"
+            tick()
+        }
     }
 
     fun importProfileJson(json: String): ImportResult {
@@ -1284,7 +1630,7 @@ class EngineHub private constructor(private val appContext: Context) {
                 message = "La capture externe demande un consentement (bouton Démarrer la capture)."
                 tick(); return@post
             }
-            if (sourceKind == SourceKind.EXTERNAL_CAPTURE) stopExternalCapture()
+            if (sourceKind == SourceKind.EXTERNAL_CAPTURE) resetCaptureSessionState("Capture arrêtée (changement de source).")
             sourceKind = kind
             captureStatus = if (capture == null) initialCaptureStatus() else captureStatus
             buildInternalSource()
@@ -1335,7 +1681,7 @@ class EngineHub private constructor(private val appContext: Context) {
                             val res = if (data.sampleRate == SAMPLE_RATE) data else WavLoader.resample(data, SAMPLE_RATE)
                             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "audio.wav"
                             post {
-                                if (capture != null) stopExternalCapture()
+                                if (capture != null) resetCaptureSessionState("Capture arrêtée (chargement WAV).")
                                 wavResampled = WavSource(res, loop = true)
                                 wavName = name
                                 sourceKind = SourceKind.WAV_FILE
@@ -1368,8 +1714,29 @@ class EngineHub private constructor(private val appContext: Context) {
      * [beginCaptureInternal] is invoked from the service.
      */
     fun requestExternalCapture(resultCode: Int, data: Intent) {
+        if (resultCode != Activity.RESULT_OK) {
+            captureStatus = CaptureStatus.ERROR
+            captureMessage = "Consentement MediaProjection refusé ou annulé."
+            post { tick() }
+            return
+        }
+        CaptureJournal.clear()
+        captureRequested = true
+        captureConsentGranted = true
+        captureServiceForeground = false
+        captureServiceError = ""
+        captureInitAttempted = false
+        captureRecordInitError = ""
+        captureInterrupted = false
+        lastCaptureDspRenderAtMs = 0L
+        lastCaptureOutputWriteAtMs = 0L
+        captureDspPeak = 0f
+        lastCaptureTelemetry = CaptureTelemetry()
+        captureStartMs = SystemClock.elapsedRealtime()
         captureStatus = CaptureStatus.STARTING
         captureMessage = "Démarrage de la capture…"
+        val playback = playbackMonitor.snapshot()
+        CaptureJournal.add("Hub", "demande de capture : consentement OK (resultCode=$resultCode, écran entier) ; ${playback.summary()}")
         val intent = Intent(appContext, AudioService::class.java)
             .setAction(AudioService.ACTION_START_CAPTURE)
             .putExtra(AudioService.EXTRA_RESULT_CODE, resultCode)
@@ -1378,6 +1745,8 @@ class EngineHub private constructor(private val appContext: Context) {
             ContextCompat.startForegroundService(appContext, intent)
         } catch (t: Throwable) {
             Log.w(TAG, "capture service start refused", t)
+            captureServiceError = "startForegroundService refusé : ${t.javaClass.simpleName}: ${t.message?.take(160) ?: ""}"
+            CaptureJournal.add("Hub", captureServiceError)
             captureStatus = CaptureStatus.ERROR
             captureMessage = "Android a refusé de démarrer la capture (service en arrière-plan bloqué)."
             post { tick() }
@@ -1386,33 +1755,34 @@ class EngineHub private constructor(private val appContext: Context) {
 
     /** Called on the main thread by [AudioService] once the FGS is foreground with mediaProjection type. */
     fun beginCaptureInternal(resultCode: Int, data: Intent) {
+        captureServiceForeground = true
+        captureInitAttempted = true
+        captureStartMs = SystemClock.elapsedRealtime()
+        CaptureJournal.add("Hub", "service de capture au premier plan (types mediaPlayback + mediaProjection) prêt")
         try {
             val mpm = appContext.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            CaptureJournal.add("Hub", "getMediaProjection(resultCode=$resultCode)")
             val projection = mpm.getMediaProjection(resultCode, data)
             if (projection == null) {
+                captureServiceForeground = false
+                captureInterrupted = true
                 captureStatus = CaptureStatus.ERROR
                 captureMessage = "Consentement refusé ou projection indisponible."
+                CaptureJournal.add("Hub", "getMediaProjection a renvoyé null : consentement refusé ou expiré")
                 post { tick() }
                 return
             }
             stopCaptureInternal()
             mediaProjection = projection
             val cap = ExternalCapture(appContext)
-            val started = cap.start(projection, SAMPLE_RATE) { status, msg ->
-                captureStatus = status
-                captureMessage = msg
-                post {
-                    if (status == CaptureStatus.STOPPED && sourceKind == SourceKind.EXTERNAL_CAPTURE) {
-                        sourceKind = SourceKind.DEMO_SYNTH
-                        buildInternalSource()
-                    }
-                    tick()
-                }
-            }
+            lastCaptureTelemetry = CaptureTelemetry()
+            val started = cap.start(projection, SAMPLE_RATE) { status, msg -> onCaptureStatus(status, msg) }
             if (!started) {
-                captureStatus = CaptureStatus.ERROR
-                captureMessage = "AudioRecord n'a pas pu démarrer (capture indisponible sur cet appareil)."
-                projection.stop()
+                lastCaptureTelemetry = cap.telemetry
+                if (captureRecordInitError.isBlank()) captureRecordInitError = cap.telemetry.lastError.ifBlank { captureMessage }
+                captureServiceForeground = false
+                CaptureJournal.add("Hub", "AudioRecord n'a pas démarré : ${captureRecordInitError.ifBlank { captureMessage }}")
+                try { projection.stop() } catch (_: Throwable) {}
                 mediaProjection = null
                 post { tick() }
                 return
@@ -1420,21 +1790,76 @@ class EngineHub private constructor(private val appContext: Context) {
             capture = cap
             captureStatus = CaptureStatus.ACTIVE
             captureMessage = "Capture active (bêta) : le son des applications compatibles est traité, le son original continue d'être joué par la source."
+            val playback = playbackMonitor.snapshot()
+            CaptureJournal.add("Hub", "AudioRecord en cours d'enregistrement ; ${playback.summary()}")
             post {
                 sourceKind = SourceKind.EXTERNAL_CAPTURE
                 sourceKindVolatile = sourceKind
-                if (!playing && ensureService()) {
-                    playing = true
-                    requestAudioFocus()
-                    startPlaybackThread()
+                if (music.snapshot.playing || music.snapshot.playWhenReady) music.pause()
+                // Never request the audio focus here: it would pause YouTube / Musicolet.
+                abandonAudioFocus()
+                if (!playing) {
+                    if (ensureService()) {
+                        playing = true
+                        startPlaybackThread()
+                    }
                 }
                 tick()
             }
         } catch (t: Throwable) {
             Log.e(TAG, "capture start failed", t)
+            captureServiceForeground = false
+            captureServiceError = "getMediaProjection : ${t.javaClass.simpleName}: ${t.message?.take(160) ?: ""}"
             captureStatus = CaptureStatus.ERROR
             captureMessage = "Capture impossible : ${t.javaClass.simpleName} — ${t.message?.take(90) ?: ""}"
+            CaptureJournal.add("Hub", captureServiceError)
             post { tick() }
+        }
+    }
+
+    /**
+     * Status callback of [ExternalCapture]. Never lets a stopped capture fall back silently to a
+     * playing demo: stopping sets playing=false and closes the playback thread.
+     */
+    private fun onCaptureStatus(status: CaptureStatus, msg: String) {
+        captureMessage = msg
+        when (status) {
+            CaptureStatus.STOPPED -> {
+                lastCaptureTelemetry = capture?.telemetry ?: lastCaptureTelemetry
+                captureStatus = status
+                captureInterrupted = true
+                captureServiceForeground = false
+                CaptureJournal.add("Hub", "capture arrêtée : $msg")
+                post {
+                    if (sourceKind == SourceKind.EXTERNAL_CAPTURE) {
+                        sourceKind = SourceKind.DEMO_SYNTH
+                        buildInternalSource()
+                    }
+                    capture = null
+                    if (playing) {
+                        playing = false
+                        stopPlaybackThread()
+                        abandonAudioFocus()
+                        message = "Capture arrêtée : lecture mise en pause."
+                    }
+                    tick()
+                }
+            }
+            CaptureStatus.ACTIVE -> {
+                captureStatus = status
+                post { tick() }
+            }
+            CaptureStatus.ERROR, CaptureStatus.UNSUPPORTED, CaptureStatus.NEEDS_PERMISSION -> {
+                captureStatus = status
+                if (!captureInitAttempted || capture == null) captureRecordInitError = msg
+                captureServiceForeground = false
+                CaptureJournal.add("Hub", "échec de capture ($status) : $msg")
+                post { tick() }
+            }
+            else -> {
+                captureStatus = status
+                post { tick() }
+            }
         }
     }
 
@@ -1445,15 +1870,42 @@ class EngineHub private constructor(private val appContext: Context) {
         mediaProjection = null
     }
 
+    /** Closes the capture session immediately (control thread) and resets its diagnostic state. */
+    private fun resetCaptureSessionState(idleMessage: String) {
+        lastCaptureTelemetry = capture?.telemetry ?: lastCaptureTelemetry
+        stopCaptureInternal()
+        captureRequested = false
+        captureConsentGranted = false
+        captureServiceForeground = false
+        captureServiceError = ""
+        captureInitAttempted = false
+        captureRecordInitError = ""
+        captureInterrupted = false
+        lastCaptureDspRenderAtMs = 0L
+        lastCaptureOutputWriteAtMs = 0L
+        captureDspPeak = 0f
+        captureStatus = initialCaptureStatus()
+        captureMessage = idleMessage
+        CaptureJournal.add("Hub", "session de capture fermée : $idleMessage")
+    }
+
+    /**
+     * User stop: closes the capture and stops playback. The demo source is never started silently
+     * in place of the stopped capture.
+     */
     fun stopExternalCapture() {
         mainHandler.post {
-            stopCaptureInternal()
-            captureStatus = initialCaptureStatus()
-            captureMessage = "Capture arrêtée."
+            resetCaptureSessionState("Capture arrêtée.")
             post {
                 if (sourceKind == SourceKind.EXTERNAL_CAPTURE) {
                     sourceKind = SourceKind.DEMO_SYNTH
                     buildInternalSource()
+                }
+                if (playing) {
+                    playing = false
+                    stopPlaybackThread()
+                    abandonAudioFocus()
+                    message = "Capture arrêtée — lecture arrêtée."
                 }
                 tick()
             }
@@ -1482,27 +1934,70 @@ class EngineHub private constructor(private val appContext: Context) {
         post {
             val intent = Intent(appContext, com.sonicsphere.overlay.OverlayService::class.java)
             if (enabled) {
+                // The permission is checked before starting the foreground service; without it
+                // Android would refuse the overlay window. Open the system settings page so the
+                // user can grant it, and explain what happened.
+                if (!runCatching { Settings.canDrawOverlays(appContext) }.getOrDefault(false)) {
+                    overlayEnabled = false
+                    overlayStarting = false
+                    message = "Autorisez « Afficher par-dessus les autres applications » pour Sonic Sphere, puis réactivez l'overlay."
+                    openOverlayPermissionSettings()
+                    tick()
+                    return@post
+                }
                 intent.action = com.sonicsphere.overlay.OverlayService.ACTION_SHOW
-                overlayEnabled = try {
-                    appContext.startService(intent)
-                    true
+                try {
+                    // Foreground service (type specialUse): the overlay and its controls stay alive
+                    // while other apps are in front, without relying on the audio service.
+                    // v0.8: never report "active" before the service confirms the window is shown.
+                    overlayEnabled = false
+                    overlayStarting = true
+                    message = "Démarrage de l'overlay…"
+                    ContextCompat.startForegroundService(appContext, intent)
                 } catch (t: Throwable) {
                     Log.w(TAG, "overlay start failed", t)
-                    message = "Android a refusé d'afficher l'overlay."
-                    false
+                    overlayEnabled = false
+                    overlayStarting = false
+                    message = "Android a refusé de démarrer l'overlay : ${t.javaClass.simpleName}. L'application reste utilisable sans overlay."
                 }
             } else {
                 overlayEnabled = false
-                intent.action = com.sonicsphere.overlay.OverlayService.ACTION_HIDE
-                try { appContext.startService(intent) } catch (_: Throwable) {}
+                overlayStarting = false
+                try { appContext.stopService(intent) } catch (_: Throwable) {}
+                message = "Overlay désactivé"
             }
             tick()
         }
     }
 
+    /** Called by [com.sonicsphere.overlay.OverlayService] once the overlay window is really shown or refused. */
+    fun onOverlayServiceState(running: Boolean, detail: String? = null) {
+        post {
+            overlayEnabled = running
+            overlayStarting = false
+            if (!detail.isNullOrBlank()) message = detail
+            tick()
+        }
+    }
+
+    /** Opens the Android "Display over other apps" settings page for Sonic Sphere. */
+    fun openOverlayPermissionSettings() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + appContext.packageName),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(intent)
+        } catch (t: Throwable) {
+            Log.w(TAG, "overlay permission settings unavailable", t)
+            message = "Réglages d'overlay introuvables sur cet appareil."
+            post { tick() }
+        }
+    }
+
     /** Called by the overlay when the user closes it from its own UI. */
     fun onOverlayClosedByUser() {
-        post { overlayEnabled = false; saveSettings(); tick() }
+        post { overlayEnabled = false; overlayStarting = false; saveSettings(); tick() }
     }
 
     fun clearTransientMessage() { post { message = "" } }
@@ -1825,14 +2320,90 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
-    /** "+ NEW PRESET" on the HTML Presets page: saves the current engine state under a unique default name. */
-    fun savePresetQuick() {
+    /**
+     * "+ NEW PRESET" on the HTML Presets page: saves the current engine state. When [name] is
+     * given and not blank it is used (trimmed), otherwise a unique default name is generated.
+     */
+    fun savePresetQuick(name: String? = null) {
         post {
-            val names = profileStore.all().map { it.name }.toSet()
-            var n = 1
-            while ("Preset $n" in names) n++
-            saveCurrentProfile("Preset $n", "Enregistré depuis la page Presets")
+            val chosen = name?.trim()?.take(60)?.ifEmpty { null }
+            val finalName = chosen ?: run {
+                val names = profileStore.all().map { it.name.lowercase() }.toSet()
+                var n = 1
+                while ("preset $n" in names) n++
+                "Preset $n"
+            }
+            val saved = saveCurrentProfile(finalName, "Enregistré depuis la page Presets")
+            message = "Profil « ${saved.name} » enregistré"
+            tick()
         }
+    }
+
+    // ------------------------------------------------------------------ v0.7.2 volume + loudness
+
+    /** Sets the independent software volume percentage (0..150; 100 = unity). */
+    fun setVolumePercent(value: Int) = post {
+        volumePercent = value.coerceIn(0, OutputSettings.MAX_VOLUME_PERCENT)
+        engine.setVolume(volumePercent, volumeMuted)
+        saveOutputLocked()
+        tick()
+    }
+
+    /** Steps the software volume by [delta] percent; a positive step also leaves mute. */
+    fun stepVolume(delta: Int) = post {
+        val step = if (delta == 0) OutputSettings.VOLUME_STEP * (if (delta < 0) -1 else 1) else delta
+        if (volumeMuted && step > 0) volumeMuted = false
+        volumePercent = (volumePercent + step).coerceIn(0, OutputSettings.MAX_VOLUME_PERCENT)
+        engine.setVolume(volumePercent, volumeMuted)
+        saveOutputLocked()
+        tick()
+    }
+
+    fun setVolumeMuted(muted: Boolean) = post {
+        volumeMuted = muted
+        engine.setVolume(volumePercent, volumeMuted)
+        saveOutputLocked()
+        tick()
+    }
+
+    fun toggleVolumeMute() = post {
+        volumeMuted = !volumeMuted
+        engine.setVolume(volumePercent, volumeMuted)
+        saveOutputLocked()
+        tick()
+    }
+
+    /** Switches the loudness normaliser mode (OFF / TRACK / SMART). */
+    fun setLoudnessMode(modeKey: String) = post {
+        loudnessSettings = loudnessSettings.copy(mode = LoudnessMode.fromKey(modeKey)).sanitized()
+        engine.setLoudness(loudnessSettings)
+        saveOutputLocked()
+        tick()
+    }
+
+    /** Replaces all loudness settings at once (advanced panel). Values are sanitized. */
+    fun setLoudnessSettings(settings: LoudnessSettings) = post {
+        loudnessSettings = settings.sanitized()
+        engine.setLoudness(loudnessSettings)
+        saveOutputLocked()
+        tick()
+    }
+
+    fun setLoudnessTarget(lufs: Float) = setLoudnessSettings(loudnessSettings.copy(targetLufs = lufs))
+
+    fun setLoudnessIntensity(value: Float) = setLoudnessSettings(loudnessSettings.copy(intensity = value))
+
+    fun setLoudnessTransition(ms: Int) = setLoudnessSettings(loudnessSettings.copy(transitionMs = ms))
+
+    fun setLoudnessPeakProtection(enabled: Boolean) = setLoudnessSettings(loudnessSettings.copy(peakProtection = enabled))
+
+    fun setLoudnessMaxBoost(db: Float) = setLoudnessSettings(loudnessSettings.copy(maxBoostDb = db))
+
+    fun setLoudnessMaxCut(db: Float) = setLoudnessSettings(loudnessSettings.copy(maxCutDb = db))
+
+    /** True while the visualiser screen is visible: skips FFT/waveform work otherwise. */
+    fun setVisualizerActive(active: Boolean) {
+        engine.visualizerActive = active
     }
 
     // ------------------------------------------------------------------ reset settings
@@ -1862,6 +2433,10 @@ class EngineHub private constructor(private val appContext: Context) {
             uiTheme = "dark"
             rhythmSync = true
             btDetect = true
+            volumePercent = 100
+            volumeMuted = false
+            loudnessSettings = LoudnessSettings()
+            applyOutputToEngineLocked()
             applyHeadTrackingLocked()
             saveSettings()
             lastStaticSig = ""
@@ -1897,6 +2472,78 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     // ------------------------------------------------------------------ visualizer helpers (thread-safe reads)
+    /** Snapshot of external capture telemetry (never audio data). */
+    fun captureTelemetry(): CaptureTelemetry = capture?.telemetry ?: lastCaptureTelemetry
+
+    private fun recordAudioGranted(): Boolean =
+        appContext.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** Pure inputs of the nine-step capture diagnostic. */
+    fun captureDiagInput(nowMs: Long = SystemClock.elapsedRealtime()): CaptureDiagInput {
+        val t = captureTelemetry()
+        val inCapturePath = sourceKindVolatile == SourceKind.EXTERNAL_CAPTURE && playing
+        return CaptureDiagInput(
+            nowMs = nowMs,
+            requested = captureRequested,
+            recordAudioGranted = recordAudioGranted(),
+            consentGranted = captureConsentGranted,
+            serviceForeground = captureServiceForeground,
+            serviceError = captureServiceError,
+            recordInitialized = t.recording || t.firstFrameAtMs > 0L || captureStatus == CaptureStatus.ACTIVE,
+            recordInitError = captureRecordInitError,
+            recordActive = captureStatus == CaptureStatus.ACTIVE && t.recording,
+            recordError = t.lastError,
+            sessionStartedAtMs = captureStartMs,
+            capturedFrames = t.capturedFrames,
+            lastFrameAtMs = t.lastFrameAtMs,
+            rmsDb = t.rmsDb,
+            peak = t.peak,
+            nonSilentFrames = t.nonSilentFrames,
+            framesConsumed = t.framesConsumed,
+            lastConsumedAtMs = t.lastConsumedAtMs,
+            lastDspRenderAtMs = if (inCapturePath) lastCaptureDspRenderAtMs else 0L,
+            dspOutputPeak = captureDspPeak,
+            lastOutputWriteAtMs = if (inCapturePath) lastCaptureOutputWriteAtMs else 0L,
+            outputTrackReady = inCapturePath,
+            error = captureStatus == CaptureStatus.ERROR || captureStatus == CaptureStatus.NEEDS_PERMISSION || captureStatus == CaptureStatus.UNSUPPORTED,
+            unsupported = captureStatus == CaptureStatus.UNSUPPORTED,
+            interrupted = captureInterrupted,
+            activePlayback = playbackMonitor.snapshot(),
+        )
+    }
+
+    /** Nine-step diagnostic (consent → service → AudioRecord → PCM → signal → DSP → output). */
+    fun captureDiagnostics(): CaptureDiagnostics = CaptureDiagnosticsEngine.assess(captureDiagInput())
+
+    /** Current anonymous playback activity detected by the platform (never app names). */
+    fun playbackActivity() = playbackMonitor.snapshot()
+
+    /** Technical journal of the current/last capture session (no audio content). */
+    fun captureLog(): List<String> = CaptureJournal.snapshot()
+
+    /**
+     * Pure snapshot of the external pipeline, read by the UI and the state machine.
+     * framesConsumed is incremented only inside ExternalCapture.read(), which the playback
+     * thread calls only when sourceKind == EXTERNAL_CAPTURE: it therefore proves the DSP path
+     * is really fed, not just that AudioRecord started.
+     */
+    fun captureSnapshot(nowMs: Long = SystemClock.elapsedRealtime()): CaptureSnapshot {
+        val t = captureTelemetry()
+        return CaptureSnapshot(
+            sessionStarted = captureStatus == CaptureStatus.ACTIVE,
+            error = captureStatus == CaptureStatus.ERROR || (captureStatus == CaptureStatus.STOPPED && t.lastFrameAtMs > 0L && sourceKind != SourceKind.DEMO_SYNTH && !playing),
+            unsupported = captureStatus == CaptureStatus.UNSUPPORTED,
+            framesReceived = t.capturedFrames,
+            lastFrameAtMs = t.lastFrameAtMs,
+            framesConsumed = t.framesConsumed,
+            lastConsumedAtMs = t.lastConsumedAtMs,
+            nowMs = nowMs,
+            rmsDb = t.rmsDb,
+        )
+    }
+
+    /** Current real capture stage (never a cosmetic "active" flag). */
+    fun captureStage(): CaptureStage = CaptureReliability.evaluate(captureSnapshot())
     fun copySpectrum(dest: FloatArray) = engine.copySpectrum(dest)
     fun copyWaveform(dest: FloatArray) = engine.copyWaveform(dest)
     fun copySources(dest: Array<LayerVis>): Int = engine.copySources(dest)
@@ -1925,9 +2572,12 @@ class EngineHub private constructor(private val appContext: Context) {
     fun onCaptureServiceReady(resultCode: Int, data: Intent) = beginCaptureInternal(resultCode, data)
 
     /** Service calls this when Android refused the capture foreground service or its consent data. */
-    fun onCaptureServiceRefused() {
+    fun onCaptureServiceRefused(reason: String = "") {
+        captureServiceForeground = false
+        captureServiceError = reason.ifBlank { "Android a refusé de démarrer le service de capture (type mediaProjection)." }
         captureStatus = CaptureStatus.ERROR
-        captureMessage = "Android a refusé de démarrer le service de capture."
+        captureMessage = "Android a refusé de démarrer le service de capture : ${captureServiceError.take(140)}"
+        CaptureJournal.add("Hub", "service refusé : $captureServiceError")
         post { tick() }
     }
 
@@ -1942,9 +2592,12 @@ class EngineHub private constructor(private val appContext: Context) {
                 .setAudioAttributes(attrs)
                 .setAcceptsDelayedFocusGain(false)
                 .setOnAudioFocusChangeListener { change ->
+                    // During external capture Sonic Sphere must never react to focus changes: the
+                    // captured app legitimately owns the focus and any pause here would stop the DSP.
+                    if (sourceKindVolatile == SourceKind.EXTERNAL_CAPTURE) return@setOnAudioFocusChangeListener
                     if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                         post {
-                            if (playing) {
+                            if (playing && sourceKindVolatile != SourceKind.EXTERNAL_CAPTURE) {
                                 playing = false
                                 stopPlaybackThread()
                                 message = "Lecture mise en pause (focus audio perdu)"
@@ -2037,6 +2690,8 @@ class EngineHub private constructor(private val appContext: Context) {
                     }
                 }
 
+                val capturePath = sourceKindVolatile == SourceKind.EXTERNAL_CAPTURE
+
                 // 2. Signal analysis of the pre-DSP signal (always on: real tempo, onsets and SMART) --
                 try { smart.analyze(inL, inR, BLOCK_FRAMES) } catch (_: Throwable) {}
 
@@ -2056,9 +2711,21 @@ class EngineHub private constructor(private val appContext: Context) {
                     break
                 }
 
+                if (capturePath) {
+                    // Real DSP-render proof for step 8 (timestamps only, never audio content).
+                    var pk = 0f
+                    for (i in 0 until BLOCK_FRAMES) {
+                        val a = max(kotlin.math.abs(outL[i]), kotlin.math.abs(outR[i]))
+                        if (a > pk) pk = a
+                    }
+                    captureDspPeak = pk
+                    lastCaptureDspRenderAtMs = SystemClock.elapsedRealtime()
+                }
+
                 // 4. Output ------------------------------------------------------
                 try {
                     val written = t.write(outL, outR, BLOCK_FRAMES, pcm)
+                    if (written >= 0 && capturePath) lastCaptureOutputWriteAtMs = SystemClock.elapsedRealtime()
                     if (written < 0 && running) {
                         // Track error (e.g. device removed): rebuild once.
                         Log.w(TAG, "AudioTrack.write error $written, rebuilding track")

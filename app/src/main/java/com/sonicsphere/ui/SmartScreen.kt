@@ -33,7 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
+import com.sonicsphere.core.smart.SectionType
 import com.sonicsphere.core.smart.SmartConfig
+import com.sonicsphere.core.smart.SmartPersonality
 import com.sonicsphere.service.EngineHub
 import com.sonicsphere.service.HubState
 import kotlinx.coroutines.delay
@@ -93,6 +95,26 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                         contentColor = if (running) Color.White else Color(0xFF04140F),
                     ),
                 ) { Text(if (running) "Arrêter SMART" else "Démarrer SMART") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (p in SmartPersonality.entries) {
+                        val selected = state.smartConfig.personality == p
+                        OutlinedButton(
+                            onClick = {
+                                hub.setSmartPersonality(p.name)
+                                cfg = cfg.copy(personality = p)
+                                notify("Directeur : ${p.label}")
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected) SonicColors.Success else SonicColors.TextSecondary),
+                        ) { Text(p.label) }
+                    }
+                }
+                Text(
+                    if (state.smartConfig.personality == SmartPersonality.IMMERSIVE) "Directeur artistique continu : construit lui-même une combinaison d'effets (profondeur, largeur, diffusion, relief, mouvement lent ; réverbération ≤ 10 %, mouvement ≤ 0,10 Hz). Aucun preset n'est imposé."
+                    else "Directeur discret : profils calmes, intensité plafonnée, amélioration fidèle et naturelle ; aucune nouvelle intervention si rien ne le justifie.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SonicColors.TextSecondary,
+                )
                 if (!running) {
                     Text(
                         "SMART est arrêté. Le mode statique « ${state.activeModeName} » reste appliqué.",
@@ -115,6 +137,17 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                         if (decision.clippingWarning) PillBadge("Signal saturé", SonicColors.Danger)
                         if (decision.weakSignal) PillBadge("Signal faible", SonicColors.Warning)
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillBadge(decision.personality.label, SonicColors.Violet)
+                        if (decision.section != SectionType.UNKNOWN) PillBadge("Section estimée : ${decision.section.label}", SonicColors.Blue)
+                        if (!decision.intervene) PillBadge("Aucune nouvelle intervention", SonicColors.TextSecondary)
+                    }
+                    Text(
+                        "Directeur : ${decision.dominantElement.label} · tendance ${"%.1f".format(decision.energyTrendDb)} dB · tension ${(decision.tension * 100).roundToInt()} % · nouveauté ${(decision.novelty * 100).roundToInt()} %" +
+                            (if (decision.section != SectionType.UNKNOWN) " · section ${(decision.sectionConfidence * 100).roundToInt()} % (estimation)" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SonicColors.TextSecondary,
+                    )
                     LinearProgressIndicator(
                         progress = { decision.confidence.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
@@ -135,6 +168,108 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     if (state.smartLocked) {
                         InfoBanner("Profil verrouillé : SMART continue de mesurer et d'expliquer, mais ne change plus de profil.", color = SonicColors.Blue)
                     }
+                }
+            }
+
+            // ------------------------------------------------------------ Artistic direction (v0.9)
+            if (decision != null && running) {
+                val art = decision.artistic
+                SectionCard(
+                    title = "Direction artistique",
+                    subtitle = "Compréhension probabiliste locale — hypothèses, jamais des vérités",
+                    accent = SonicColors.Violet,
+                ) {
+                    InfoBanner(
+                        if (art.aiAvailable) "Analyse IA locale active (${art.estimator}). Les atmosphères restent des hypothèses probabilistes avec confiance et incertitude ; le directeur peut choisir de ne rien modifier."
+                        else "Analyse IA : aucun modèle ML embarqué. ${art.estimator}. Les atmosphères sont des hypothèses probabilistes avec confiance et incertitude ; le directeur peut choisir de ne rien modifier.",
+                        color = SonicColors.TextSecondary,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillBadge("Atmosphère : ${art.atmosphere.label}", SonicColors.Violet)
+                        PillBadge("Confiance ${(art.confidence * 100).roundToInt()} %", confidenceColor(art.confidence))
+                        PillBadge("Incertitude ${(art.uncertainty * 100).roundToInt()} %", SonicColors.TextSecondary)
+                    }
+                    if (art.hypotheses.size > 1) {
+                        Text(
+                            "Hypothèses : " + art.hypotheses.joinToString(" · ") { "${it.atmosphere.label} ${(it.probability * 100).roundToInt()} %" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SonicColors.TextSecondary,
+                        )
+                    }
+                    PillBadge(
+                        when {
+                            art.held -> "Intention précédente conservée"
+                            art.silent -> "Silence : le directeur se retire"
+                            art.active -> "Intervention artistique en cours (${art.layers.size} couche${if (art.layers.size > 1) "s" else ""})"
+                            else -> "Le directeur choisit de ne pas intervenir"
+                        },
+                        when {
+                            art.held -> SonicColors.Warning
+                            art.active -> SonicColors.Success
+                            else -> SonicColors.TextSecondary
+                        },
+                    )
+                    Text(art.reason, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary)
+                    if (art.silent) {
+                        InfoBanner("Silence ou pause : les cibles reviennent progressivement au neutre et le mouvement est gelé.", color = SonicColors.Warning)
+                    }
+                    StatRow("Profondeur / largeur", "${(art.depth * 100).roundToInt()} % / ${(art.width * 100).roundToInt()} %")
+                    StatRow("Proximité / diffusion / enveloppement", "${(art.proximity * 100).roundToInt()} % / ${(art.diffusion * 100).roundToInt()} % / ${(art.envelopment * 100).roundToInt()} %")
+                    StatRow("Réverbération (cible, plafond 10 % de mix)", "${(art.ambience * 100).roundToInt()} %")
+                    StatRow("Texture aérienne / chaleur", "${(art.textureAir * 100).roundToInt()} % / ${(art.textureWarmth * 100).roundToInt()} %")
+                    StatRow("Relief / dynamique préservée", "${(art.relief * 100).roundToInt()} % / ${(art.dynamics * 100).roundToInt()} %")
+                    StatRow("Anticipation de la montée", "${(art.anticipation * 100).roundToInt()} %")
+                    StatRow(
+                        "Mouvement spatial",
+                        if (art.motion > 0.01f) "actif — vitesse cible %.3f Hz, cible ${(art.motion * 100).roundToInt()} %".format(art.motionSpeedHz)
+                        else if (art.voiceAnchor) "suspendu (Voice Anchor)"
+                        else "aucun",
+                        valueColor = if (art.motion > 0.01f) SonicColors.Blue else SonicColors.TextSecondary,
+                    )
+                    StatRow("Voix protégée (Voice Anchor)", if (art.voiceAnchor) "Oui — proximité et clarté, espace contenu" else "Non")
+                    StatRow("Lissage / transitions", "lissé avec limite de vitesse (transition indicative ${art.transitionMs} ms)")
+                    if (art.layers.isNotEmpty()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text("Combinaison d'effets construite par le directeur", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            art.layers.joinToString(" · ") { l ->
+                                val wet = if (l.type == com.sonicsphere.core.engine.EffectType.REVERB || l.type == com.sonicsphere.core.engine.EffectType.IMMERSIVE ||
+                                    l.type == com.sonicsphere.core.engine.EffectType.SPATIAL_3D || l.type == com.sonicsphere.core.engine.EffectType.ORBIT_4D ||
+                                    l.type == com.sonicsphere.core.engine.EffectType.HAAS_SPACE || l.type == com.sonicsphere.core.engine.EffectType.CROSSFEED)
+                                    " (mix ${"%.0f".format(l.mix * 100)} %)" else ""
+                                l.type.label + wet
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SonicColors.TextPrimary,
+                        )
+                    }
+                    if (state.smartConfig.personality == SmartPersonality.BALANCED) {
+                        Text(
+                            "SMART Balanced poursuit un objectif propre : fidélité, naturel, stabilité stéréo, dynamique préservée. L'espace proposé est un sous-produit discret du calme et de la dynamique ; aucun mouvement, aucun relief, aucune coloration.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SonicColors.TextSecondary,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("Modèle IA local (option)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
+                    ToggleRow(
+                        title = "Autoriser un modèle IA local",
+                        subtitle = "YAMNet (Apache 2.0) est intégré et tourne hors du thread audio. Ce réglage autorise ou désactive son appel ; il ne bloque jamais le thread audio. Les tags YAMNet restent des hypothèses acoustiques, pas une compréhension émotionnelle.",
+                        checked = cfg.aiEnabled,
+                        onCheckedChange = { enabled ->
+                            push(cfg.copy(aiEnabled = enabled))
+                            notify(if (enabled) "Modèle IA local : autorisé (YAMNet)" else "Modèle IA local : désactivé")
+                        },
+                    )
+                    ToggleRow(
+                        title = "Mode économie de ressources",
+                        subtitle = "Espace les inférences YAMNet (7 s en mode économie).",
+                        checked = cfg.aiEconomyMode,
+                        onCheckedChange = { eco ->
+                            push(cfg.copy(aiEconomyMode = eco))
+                            notify(if (eco) "IA locale : mode économie" else "IA locale : mode normal")
+                        },
+                    )
                 }
             }
 

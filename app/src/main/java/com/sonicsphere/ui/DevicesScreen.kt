@@ -49,6 +49,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sonicsphere.audio.CaptureStatus
 import com.sonicsphere.audio.describeAvailability
+import com.sonicsphere.audio.mediaProjectionConsentIntent
 import com.sonicsphere.core.engine.OutputRoute
 import com.sonicsphere.core.spatial.HeadTracking
 import com.sonicsphere.core.spatial.HeadTrackingMethod
@@ -109,7 +110,7 @@ fun DevicesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
     }
     fun startConsentFlow() {
         try {
-            captureLauncher.launch(mpm.createScreenCaptureIntent())
+            captureLauncher.launch(mediaProjectionConsentIntent(mpm))
         } catch (t: Throwable) {
             notify("Capture indisponible sur cet appareil : ${t.message?.take(60) ?: "erreur"}")
         }
@@ -356,6 +357,18 @@ fun DevicesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                 if (state.captureMessage.isNotBlank()) {
                     Text(state.captureMessage, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
                 }
+                val captureDiag = hub.captureDiagnostics()
+                StatRow(
+                    "Verdict réel (9 étapes)",
+                    captureDiag.verdict.label,
+                    valueColor = when (captureDiag.verdict) {
+                        com.sonicsphere.core.audio.CaptureVerdict.DSP_ACTIVE -> SonicColors.Success
+                        com.sonicsphere.core.audio.CaptureVerdict.ERROR, com.sonicsphere.core.audio.CaptureVerdict.UNSUPPORTED -> SonicColors.Danger
+                        com.sonicsphere.core.audio.CaptureVerdict.INACTIVE, com.sonicsphere.core.audio.CaptureVerdict.STARTING -> SonicColors.TextSecondary
+                        else -> SonicColors.Warning
+                    },
+                )
+                Text(captureDiag.advice, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
                 val capturing = state.captureStatus == CaptureStatus.ACTIVE
                 Button(
                     onClick = {

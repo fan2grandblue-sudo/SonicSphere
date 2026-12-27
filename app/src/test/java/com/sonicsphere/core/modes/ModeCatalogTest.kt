@@ -16,7 +16,7 @@ class ModeCatalogTest {
 
     @Test
     fun catalogueCoversAllModesWithCompleteDocumentation() {
-        assertEquals("29 static modes", 29, Modes.all.size)
+        assertEquals("32 static modes", 32, Modes.all.size)
         assertEquals(ModeId.entries.size, Modes.all.size)
         assertEquals(ModeId.entries.toSet(), Modes.all.map { it.id }.toSet())
         assertEquals(22, EffectType.entries.size)

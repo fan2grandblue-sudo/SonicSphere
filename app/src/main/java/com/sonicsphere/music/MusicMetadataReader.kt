@@ -6,7 +6,9 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.sonicsphere.core.music.ReplayGain
 import com.sonicsphere.core.music.Track
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 
@@ -78,6 +80,7 @@ class MusicMetadataReader(private val context: Context) {
         }
 
         val artworkPath = if (picture != null && picture.isNotEmpty()) saveArtwork(id, picture) else null
+        val rg = readReplayGain(uri)
         val display = Track.displayNameFor(uriText, fileName)
         val track = Track(
             id = id,
@@ -92,8 +95,36 @@ class MusicMetadataReader(private val context: Context) {
             artworkPath = artworkPath,
             addedAtMs = nowMs,
             titleFromMetadata = title != null,
+            replayGainGainDb = rg?.gainDb,
+            replayGainPeak = rg?.peak,
+            replayGainReferenceLufs = rg?.referenceLufs ?: ReplayGain.RG_REFERENCE_LUFS,
         )
         return Result(track, null)
+    }
+
+    /** Reads at most 512 KiB from the start of the document to extract ReplayGain / R128 tags. */
+    private fun readReplayGain(uri: Uri): com.sonicsphere.core.music.ReplayGainInfo? {
+        return try {
+            resolver.openInputStream(uri)?.use { input ->
+                val out = ByteArrayOutputStream(8192)
+                val buf = ByteArray(8192)
+                var total = 0
+                while (total < MAX_TAG_BYTES) {
+                    val want = minOf(buf.size, MAX_TAG_BYTES - total)
+                    val r = input.read(buf, 0, want)
+                    if (r <= 0) break
+                    out.write(buf, 0, r)
+                    total += r
+                }
+                if (total <= 0) null else ReplayGain.parseBytes(out.toByteArray())
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private companion object {
+        const val MAX_TAG_BYTES = 512 * 1024
     }
 
     private fun saveArtwork(id: String, bytes: ByteArray): String? {

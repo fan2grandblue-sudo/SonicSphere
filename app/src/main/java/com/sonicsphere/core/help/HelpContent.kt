@@ -30,7 +30,7 @@ object HelpContent {
         ),
         DiscoverStep(
             "3 · Façonner le son",
-            "L'onglet Studio réunit l'égaliseur 10 bandes, le Bass Engine et le traitement de clarté, avec comparaison A/B et sauvegarde en profil. Les Préréglages ajoutent 10 profils audio (Music, Cinema, Gaming…) aux 29 modes et aux profils casque.",
+            "L'onglet Studio réunit l'égaliseur 10 bandes, le Bass Engine et le traitement de clarté, avec comparaison A/B et sauvegarde en profil. Les Préréglages ajoutent 10 profils audio (Music, Cinema, Gaming…) aux 32 modes, aux 2 modes Intelligence (SMART Balanced / SMART Immersive) et aux profils casque.",
         ),
         DiscoverStep(
             "4 · Contrôler et suivre",
@@ -46,7 +46,7 @@ object HelpContent {
         HelpTopic(
             id = "modes",
             name = "Modes spatiaux (3D, 4D, 8D, 16D, Immersive, Binaural, Ambisonics)",
-            description = "29 modes configurables qui assemblent des couches DSP réelles : placement spatial, orbites, champ large, réverbération, largeur stéréo, dynamique.",
+            description = "32 modes configurables (24 modes de la spécification V0.8 + 8 outils complémentaires) qui assemblent des couches DSP réelles : placement spatial, orbites, champ large, réverbération, largeur stéréo, dynamique.",
             howItWorks = "Chaque mode est une liste de couches (effet, intensité, paramètres) compilée en un plan de rendu par EngineCore. Les couches spatiales utilisent un moteur binaural léger local (ITD, ombre de tête, élévation, distance) ; Ambisonics traite un champ du premier ordre (W/X/Y) avec rotation. Le mode est rendu par blocs de 256 échantillons à 48 kHz.",
             purpose = "Transformer une écoute stéréo en scène spatiale réglable, avec des noms créatifs (3D/4D/8D/16D) qui ne désignent pas des formats normalisés.",
             parameters = listOf("Placement gauche/droite (focus)", "Vitesse, rayon, phase, irrégularité (orbites)", "Profondeur, élévation, distance", "Largeur / stéréo conservée", "Effet binaural (0–1)"),
@@ -146,7 +146,7 @@ object HelpContent {
         HelpTopic(
             id = "profiles",
             name = "Profils et préréglages",
-            description = "29 profils de modes, 10 profils audio (Music, Cinema, Gaming, Podcast, Classical, Electronic, Rock, Acoustic, Night, Neutral), 4 démos, 5 profils casque, plus vos profils.",
+            description = "32 profils de modes, 10 profils audio (Music, Cinema, Gaming, Podcast, Classical, Electronic, Rock, Acoustic, Night, Neutral), 4 démos, 5 profils casque, plus vos profils.",
             howItWorks = "Un profil est un instantané validé de couches, d'intensité et, en option, de configurations MIX/SMART. Il est stocké en JSON local (format versionné), exportable et importable par champ texte.",
             purpose = "Retrouver un réglage en un geste, partager ses réglages.",
             parameters = listOf("Appliquer", "Favori (affiché dans l'overlay)", "Dupliquer, renommer, supprimer, remplacer", "Exporter / importer"),

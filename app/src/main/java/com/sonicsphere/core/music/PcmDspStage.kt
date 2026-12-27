@@ -124,7 +124,10 @@ class PcmDspStage(
         java.util.Arrays.fill(alignL, 0f)
         java.util.Arrays.fill(alignR, 0f)
         alignPos = 0
-        alignTarget = if (engine.telemetry.bypassBlend > 0.995f) 1f else 0f
+        // Only delay the bypass output when the engine itself does NOT put it through its limiter.
+        // With normalisation / software volume / loudness match, bypass() is limited inside the
+        // engine (64-sample look-ahead already applied), so adding another 64 frames would double it.
+        alignTarget = if (engine.telemetry.bypassBlend > 0.995f && !engine.telemetry.bypassThroughLimiter) 1f else 0f
         alignBlend = alignTarget
     }
 
@@ -210,7 +213,8 @@ class PcmDspStage(
             // limiter look-ahead (64 frames) so A and B have exactly the same latency. The switch
             // between the direct and delayed output is ramped over 32 samples (no click).
             val eb = engine.telemetry.bypassBlend
-            if (eb >= 0.995f) alignTarget = 1f else if (eb <= 0.02f) alignTarget = 0f
+            if (eb >= 0.995f && !engine.telemetry.bypassThroughLimiter) alignTarget = 1f
+            else if (eb <= 0.02f || (eb >= 0.995f && engine.telemetry.bypassThroughLimiter)) alignTarget = 0f
             if (totalFramesOut == 0L) alignBlend = alignTarget
             for (i in 0 until block) {
                 if (alignBlend < alignTarget) alignBlend = minOf(alignTarget, alignBlend + ALIGN_RAMP)

@@ -58,6 +58,7 @@ fun MusicSheetContent(
     state: HubState,
     onImport: () -> Unit,
     onClose: () -> Unit,
+    onOpenSound: (() -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf("") }
     val sort = TrackSort.fromKey(state.musicSort)
@@ -83,6 +84,7 @@ fun MusicSheetContent(
                     val count = if (state.libraryCount == 0) "Aucun morceau importé" else "${state.libraryCount} morceau${if (state.libraryCount > 1) "x" else ""}"
                     Text("$count · DSP : ${state.musicFormat}", color = SonicColors.TextSecondary, fontSize = 11.sp)
                 }
+                if (onOpenSound != null) TextButton(onClick = onOpenSound) { Text("Modes & son", color = SonicColors.Blue) }
                 TextButton(onClick = onClose) { Text("Fermer", color = SonicColors.Blue) }
             }
         }

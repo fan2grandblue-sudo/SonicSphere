@@ -8,6 +8,7 @@ import com.sonicsphere.core.dsp.linearInterp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -75,13 +76,22 @@ object OrbitTrajectory {
 }
 
 /**
- * Stereo-to-binaural panner with constant-power panning, interaural time
- * difference (ITD), frequency-dependent head shadow, elevation cue, distance
- * attenuation and air absorption. This is a lightweight, fully local binaural
- * model ("HRTF-lite"), not a measured HRTF dataset.
+ * Stereo-preserving binaural-lite panner (v0.7.4).
  *
- * The processor works on sub-blocks (typically 64 frames) so the caller can
- * update the moving position between sub-blocks.
+ * Design rules learned from the v0.7.3.1 regressions:
+ *  - the left and right channels are never muted: the mid signal is panned with a bounded
+ *    equal-power law plus a constant "bed" (25 %) so the far ear always keeps a natural level
+ *    (about -9 dB at the extreme, never digital silence);
+ *  - the original stereo side signal is kept (scaled by [process]'s `stereoKeep`) and is never
+ *    pushed through the distance/air filters, so the stereo image and the high frequencies
+ *    survive the spatial stage;
+ *  - distance is subtle: at most about -4.5 dB of attenuation and a gentle air low-pass down to
+ *    7.5 kHz (v0.7.3 applied -8.6 dB and 3.2 kHz, which made the modes sound distant and dull);
+ *  - ITD (<= 0.45 ms) and head shadow (far-ear low-pass, 6 kHz minimum) are only applied to the
+ *    panned mid, with block-rate parameter smoothing to stay click-free.
+ *
+ * This is a parametric head model ("HRTF-lite"): ITD, level difference and head shadow. It is
+ * not a measured HRTF dataset and makes no front/back claim.
  */
 class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048) {
     private val ringSize = 256
@@ -92,29 +102,26 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
     private val shadowR = OnePole()
     private val airL = OnePole()
     private val airR = OnePole()
-    private val airBandL = OnePole()
-    private val airBandR = OnePole()
+    private val airBand = OnePole()
     private var lastShadowLCut = -1f
     private var lastShadowRCut = -1f
     private var lastAirCut = -1f
 
-    private val maxItdSamples = 0.00068f * sampleRate // ~0.68 ms interaural delay
-    private var smoothedItdL = 0f
-    private var smoothedItdR = 0f
+    private val maxItdSamples = 0.00045f * sampleRate // 0.45 ms interaural delay
     private var smoothedPan = 0f
+    private var smoothedDist = 0f
+    private var smoothedElev = 0f
     private var initialized = false
 
     init {
-        airBandL.setCutoff(sampleRate, 7000f)
-        airBandR.setCutoff(sampleRate, 7000f)
+        airBand.setCutoff(sampleRate, 6000f)
     }
 
     fun reset() {
         java.util.Arrays.fill(ring, 0f)
         writePos = 0
-        shadowL.reset(); shadowR.reset(); airL.reset(); airR.reset()
-        airBandL.reset(); airBandR.reset()
-        smoothedItdL = 0f; smoothedItdR = 0f; smoothedPan = 0f
+        shadowL.reset(); shadowR.reset(); airL.reset(); airR.reset(); airBand.reset()
+        smoothedPan = 0f; smoothedDist = 0f; smoothedElev = 0f
         initialized = false
         lastShadowLCut = -1f; lastShadowRCut = -1f; lastAirCut = -1f
     }
@@ -124,9 +131,9 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
      * [outL]/[outR] at the same offset.
      *
      * @param azimuthRad -PI/2..PI/2 pan angle (0 = centre, + = right)
-     * @param elevation -1..1
-     * @param distance 0..1
-     * @param stereoKeep 0..1 how much of the original side signal is kept (0 = point source)
+     * @param elevation -1..1 (gentle high-frequency tilt, 0 = neutral)
+     * @param distance 0..1 (subtle attenuation + air absorption)
+     * @param stereoKeep 0..1 how much of the original side signal is kept (1 = full width)
      * @param hrtf 0..1 amount of ITD/head shadow (0 = plain pan)
      */
     fun process(
@@ -142,50 +149,58 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
         stereoKeep: Float,
         hrtf: Float,
     ) {
+        if (frames <= 0) return
         val pTarget = DspMath.clamp(sin(azimuthRad), -1f, 1f)
         val hrtfAmt = DspMath.clamp(hrtf, 0f, 1f)
-        val dist = DspMath.clamp(distance, 0f, 1f)
+        val distTarget = DspMath.clamp(distance, 0f, 1f)
         val keep = DspMath.clamp(stereoKeep, 0f, 1f)
-        val elev = DspMath.clamp(elevation, -1f, 1f)
+        val elevTarget = DspMath.clamp(elevation, -1f, 1f)
 
-        // Constant-power pan gains normalised so centre = 1.0.
-        val angle = (pTarget + 1f) * (PI.toFloat() / 4f)
-        val gL = cos(angle) * 1.41421356f
-        val gR = sin(angle) * 1.41421356f
-
-        // Interaural delay for the far ear.
-        val itdTargetL = if (pTarget > 0f) maxItdSamples * pTarget * hrtfAmt else 0f
-        val itdTargetR = if (pTarget < 0f) maxItdSamples * -pTarget * hrtfAmt else 0f
         if (!initialized) {
-            smoothedItdL = itdTargetL; smoothedItdR = itdTargetR; smoothedPan = pTarget
+            smoothedPan = pTarget; smoothedDist = distTarget; smoothedElev = elevTarget
             initialized = true
         } else {
-            smoothedItdL += (itdTargetL - smoothedItdL) * 0.25f
-            smoothedItdR += (itdTargetR - smoothedItdR) * 0.25f
-            smoothedPan += (pTarget - smoothedPan) * 0.25f
+            // Block-rate smoothing (about 35 ms time constant): no zipper, no click.
+            val k = (1f - exp(-frames.toDouble() / (sampleRate * 0.035))).toFloat()
+            smoothedPan += (pTarget - smoothedPan) * k
+            smoothedDist += (distTarget - smoothedDist) * k
+            smoothedElev += (elevTarget - smoothedElev) * k
         }
-        val itdL = smoothedItdL
-        val itdR = smoothedItdR
+        val pan = smoothedPan
+        val dist = smoothedDist
+        val elev = smoothedElev
 
-        // Head shadow: the far ear is low-passed, more so at strong pans.
-        val shadowAmt = abs(smoothedPan) * hrtfAmt
-        val farCut = 18000f * (1f - shadowAmt) + 1300f * shadowAmt
+        // Bounded equal-power pan with a constant bed: centre = 1.0 on both ears, extreme pan
+        // keeps the far ear at ~28 % of the near ear instead of zero.
+        val effectivePan = pan * PAN_LIMIT
+        val angle = (effectivePan + 1f) * (PI.toFloat() / 4f)
+        val gL = cos(angle) * SQRT2
+        val gR = sin(angle) * SQRT2
+        val midGainL = PAN_BED + (1f - PAN_BED) * gL
+        val midGainR = PAN_BED + (1f - PAN_BED) * gR
+
+        // Interaural delay for the far ear only (smoothed with the pan).
+        val itdL = if (pan > 0f) maxItdSamples * pan * hrtfAmt else 0f
+        val itdR = if (pan < 0f) maxItdSamples * -pan * hrtfAmt else 0f
+
+        // Head shadow: only the far ear is gently low-passed (18 kHz down to 6 kHz at full pan).
+        val shadowAmt = abs(pan) * hrtfAmt
+        val farCut = 18000f - 12000f * shadowAmt
         val nearCut = 20000f
-        val cutL = if (smoothedPan > 0f) farCut else nearCut
-        val cutR = if (smoothedPan < 0f) farCut else nearCut
+        val cutL = if (pan > 0f) farCut else nearCut
+        val cutR = if (pan < 0f) farCut else nearCut
         if (cutL != lastShadowLCut) { shadowL.setCutoff(sampleRate, cutL); lastShadowLCut = cutL }
         if (cutR != lastShadowRCut) { shadowR.setCutoff(sampleRate, cutR); lastShadowRCut = cutR }
         if (dist != lastAirCut) {
-            // Air absorption: more distance = darker tone.
-            val airCut = 19000f * (1f - dist) + 3200f * dist
+            val airCut = 18000f * (1f - dist) + 7500f * dist
             airL.setCutoff(sampleRate, airCut)
             airR.setCutoff(sampleRate, airCut)
             lastAirCut = dist
         }
 
-        // Distance attenuation (about -8 dB at max distance) and elevation gain.
-        val distGain = 1f / (1f + 1.7f * dist)
-        val elevAir = 0.45f * elev
+        // Mild distance attenuation (about -4.5 dB at distance = 1) and elevation tilt.
+        val distGain = 1f / (1f + 0.5f * dist)
+        val elevGain = 0.30f * elev
 
         for (n in 0 until frames) {
             val i = offset + n
@@ -193,34 +208,25 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
             val m = (left + right) * 0.5f
             val s = (left - right) * 0.5f
 
-            // Elevation cue on the mid signal: add/subtract high-band "air".
-            val airLp = airBandL.process(m)
-            val airR2 = airBandR.process(m)
-            val airAvg = 0.5f * ((m - airLp) + (m - airR2))
-            val elevated = m + airAvg * elevAir
+            // Air absorption is applied to the panned mid only; the side stays crisp.
+            val mAir = airL.process(m)
+            // Elevation: gentle tilt of the high band (no synthetic noise, no invented content).
+            val high = mAir - airBand.process(mAir)
+            val mid = mAir + high * elevGain
 
-            // Write the mid source sample to the shared ring buffer.
-            ring[writePos] = elevated
-
-            // Fractional delayed reads for ITD.
+            ring[writePos] = mid
             val rl = readFrac(writePos, itdL)
             val rr = readFrac(writePos, itdR)
             writePos++
             if (writePos >= ringSize) writePos = 0
 
-            // Head shadow on the far ear, then pan gains for the mid source.
             val sl = shadowL.process(rl)
             val sr = shadowR.process(rr)
-            // The original side signal is kept in opposite phase on both ears so
-            // a centred stereo source keeps its stereo width (stereoKeep = 1 -> full width).
             val side = s * keep
-            var ol = sl * gL + side
-            var or = sr * gR - side
-            // Air absorption filter (distance).
-            ol = airL.process(ol)
-            or = airR.process(or)
-            outL[i] = ol * distGain
-            outR[i] = or * distGain
+            val ol = (sl * midGainL + side) * distGain
+            val or = (sr * midGainR - side) * distGain
+            outL[i] = if (ol.isFinite()) ol else 0f
+            outR[i] = if (or.isFinite()) or else 0f
         }
     }
 
@@ -233,6 +239,14 @@ class SpatialUnit(private val sampleRate: Int, private val maxFrames: Int = 2048
         var i1 = i0 - 1
         if (i1 < 0) i1 += ringSize
         return linearInterp(ring[i0], ring[i1], frac)
+    }
+
+    companion object {
+        /** Maximum pan excursion as a fraction of full left/right (0.9 keeps a natural image). */
+        const val PAN_LIMIT = 0.9f
+        /** Constant mid bed that guarantees the far ear never drops to silence. */
+        const val PAN_BED = 0.25f
+        private const val SQRT2 = 1.41421356f
     }
 }
 
@@ -338,7 +352,8 @@ class AmbisonicsUnit(private val sampleRate: Int) {
  * stereo field from a stereo signal with three real stages:
  *  1. bass stays centred (side channel high-passed at 220 Hz);
  *  2. mids are widened moderately, highs are widened more;
- *  3. a damped cross-feed early-reflection pair (12 ms / 21 ms) adds depth.
+ *  3. damped early reflections (12.5 ms left / 21.3 ms right) add depth without
+ *     any anti-phase copy of the mid signal (v0.7.4: no more comb-filter "phaser").
  */
 class ImmersiveUnit(private val sampleRate: Int) {
     @Volatile var width: Float = 0.75f      // 0..1
@@ -357,7 +372,8 @@ class ImmersiveUnit(private val sampleRate: Int) {
     private val refSize = 2048
     private val refBuf = FloatArray(refSize)
     private var refPos = 0
-    private val refDamp = OnePole()
+    private val refDampL = OnePole()
+    private val refDampR = OnePole()
     private val airLpL = OnePole()
     private val airLpR = OnePole()
     private var configured = false
@@ -367,7 +383,7 @@ class ImmersiveUnit(private val sampleRate: Int) {
         mLp240.reset(); mHp240.reset(); mLp3500.reset(); mHp3500.reset()
         sHp240.reset(); sLp3500.reset(); sHp3500.reset()
         java.util.Arrays.fill(refBuf, 0f); refPos = 0
-        refDamp.reset(); airLpL.reset(); airLpR.reset()
+        refDampL.reset(); refDampR.reset(); airLpL.reset(); airLpR.reset()
     }
 
     private fun configure() {
@@ -378,7 +394,8 @@ class ImmersiveUnit(private val sampleRate: Int) {
         sHp240.set(FilterType.HIGHPASS, sampleRate, bassMonoHz, 0.7071f, 0f)
         sLp3500.set(FilterType.LOWPASS, sampleRate, 3500f, 0.7071f, 0f)
         sHp3500.set(FilterType.HIGHPASS, sampleRate, 3500f, 0.7071f, 0f)
-        refDamp.setCutoff(sampleRate, 5200f)
+        refDampL.setCutoff(sampleRate, 5200f)
+        refDampR.setCutoff(sampleRate, 5200f)
         airLpL.setCutoff(sampleRate, 7000f)
         airLpR.setCutoff(sampleRate, 7000f)
         configured = true
@@ -387,11 +404,14 @@ class ImmersiveUnit(private val sampleRate: Int) {
     fun process(l: FloatArray, r: FloatArray, frames: Int) {
         if (!configured) configure()
         val w = DspMath.clamp(width, 0f, 1f)
-        val midWidth = 1f + 0.35f * w
-        val highWidth = 1f + 1.1f * w
-        val refAmt = 0.42f * DspMath.clamp(reflections, 0f, 1f)
-        val liftDb = 3.5f * DspMath.clamp(air, 0f, 1f)
+        val midWidth = 1f + 0.28f * w
+        val highWidth = 1f + 0.55f * w
+        val refAmt = 0.24f * DspMath.clamp(reflections, 0f, 1f)
+        val liftDb = 2.4f * DspMath.clamp(air, 0f, 1f)
         val lift = DspMath.dbToGain(liftDb)
+        // Gain compensation: widening raises side energy; compensate so the wet image does not
+        // push the limiter harder than the dry signal (root cause of the v0.7.2 360° saturation).
+        val comp = 1f / (1f + 0.22f * w)
         val d1 = (0.0125f * sampleRate).toInt().coerceIn(1, refSize - 2)
         val d2 = (0.0213f * sampleRate).toInt().coerceIn(1, refSize - 2)
 
@@ -410,9 +430,10 @@ class ImmersiveUnit(private val sampleRate: Int) {
 
             // Air / height cue: boost the top of the mid signal.
             val airSide = highM - airLpL.process(highM)
-            val highLifted = highM * lift + airSide * 0.25f * (lift - 1f)
+            val highLifted = (highM * lift + airSide * 0.15f * (lift - 1f)) * comp
 
-            // Early reflections from the mid/high content (damped, no feedback).
+            // Early reflections from the mid/high content (damped, no feedback, different delay
+            // per ear so they add space instead of an anti-phase comb on the mid signal).
             val send = (midM + highM) * 0.5f
             refBuf[refPos] = send
             var i1 = refPos - d1; if (i1 < 0) i1 += refSize
@@ -420,13 +441,16 @@ class ImmersiveUnit(private val sampleRate: Int) {
             val r1 = refBuf[i1]
             val r2 = refBuf[i2]
             refPos++; if (refPos >= refSize) refPos = 0
-            val refMono = refDamp.process((r1 * 0.6f + r2 * 0.4f) * refAmt)
+            val refL = refDampL.process(r1) * refAmt * comp
+            val refR = refDampR.process(r2) * refAmt * comp
 
-            val outL = lowM + midM + midS * midWidth + highLifted + highS * highWidth + refMono
-            val outR = lowM + midM - midS * midWidth + highLifted - highS * highWidth - refMono * 0.9f
-            // Cross-mix a small part of the reflection for envelopment.
-            l[n] = outL + refMono * 0.5f
-            r[n] = outR - refMono * 0.15f
+            // Keep the dry mid intact so mono/low-frequency content is never attenuated; only the
+            // added side/air/reflection energy is compensated.
+            val dryMid = lowM + midM
+            val outL = dryMid + midS * midWidth * comp + highLifted + highS * highWidth * comp + refL
+            val outR = dryMid - midS * midWidth * comp + highLifted - highS * highWidth * comp + refR
+            l[n] = outL
+            r[n] = outR
         }
     }
 }

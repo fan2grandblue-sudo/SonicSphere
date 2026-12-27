@@ -44,6 +44,8 @@ import com.sonicsphere.service.HubState
 fun VisualizerScreen(hub: EngineHub, state: HubState) {
     val defaultKind = VisualizerKind.fromKey(state.defaultVisualizer)
     var selectedKey by remember { mutableStateOf(defaultKind.key) }
+    // Follow an external change of the default visualizer (Settings, HTML bridge).
+    androidx.compose.runtime.LaunchedEffect(defaultKind.key) { selectedKey = defaultKind.key }
     val selected = VisualizerKind.fromKey(selectedKey)
     val mode = VisualMode.fromKey(state.visualMode)
     val activeLayers = state.layers.filter { it.enabled && it.mix > 0.001f }

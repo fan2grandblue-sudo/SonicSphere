@@ -173,9 +173,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
       </div>
 
-      <button type="button" aria-label="Settings" class="w-10 h-10 rounded-md sober-panel border flex items-center justify-center text-dark-on-surface-variant shrink-0">
+      <a href="settings.html" aria-label="Settings" class="w-10 h-10 rounded-md sober-panel border flex items-center justify-center text-dark-on-surface-variant shrink-0">
         <span class="material-symbols-outlined text-[20px]">tune</span>
-      </button>
+      </a>
     </header>
 
     <main class="relative z-10 flex-1 flex flex-col px-page-margin pt-gutter-md gap-gutter-md">
@@ -280,57 +280,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     </nav>
   </div>
 
-  <script>
-    (function () {
-      const canvas = document.getElementById('miniWave');
-      const ctx = canvas.getContext('2d');
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let t = 0.5;
-
-      function drawMini() {
-        ctx.clearRect(0, 0, 84, 84);
-        const cx = 42, cy = 42;
-        [32, 22].forEach((baseR, idx) => {
-          ctx.beginPath();
-          for (let i = 0; i <= 64; i++) {
-            const a = (i / 64) * Math.PI * 2;
-            const r = baseR + Math.sin(a * (idx === 0 ? 5 : 4) + t * (idx === 0 ? 2 : -2.4)) * 4;
-            const x = cx + Math.cos(a) * r;
-            const y = cy + Math.sin(a) * r;
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.closePath();
-          ctx.strokeStyle = idx === 0 ? '#C084FC' : '#F472B6';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-        });
-        if (!reduceMotion) {
-          t += 0.03;
-          requestAnimationFrame(drawMini);
-        }
-      }
-      drawMini();
-
-      const badge = document.getElementById('modes-active-badge');
-      const pTitle = document.getElementById('preview-title');
-      const pDesc = document.getElementById('preview-desc');
-      document.querySelectorAll('.mode-card').forEach(card => {
-        card.addEventListener('click', () => {
-          document.querySelectorAll('.mode-card').forEach(c => {
-            c.className = 'mode-card sober-panel rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm text-left cursor-pointer';
-            c.querySelector('.mode-status').textContent = 'SELECT';
-            c.querySelector('.mode-status').className = 'mode-status font-mono text-label-sm text-dark-on-surface-variant uppercase shrink-0';
-          });
-          card.className = 'mode-card sober-panel-active rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm text-left cursor-pointer';
-          card.querySelector('.mode-status').textContent = 'ACTIVE';
-          card.querySelector('.mode-status').className = 'mode-status font-mono text-label-sm accent-rose uppercase shrink-0';
-          badge.textContent = `${card.dataset.code} ACTIVE`;
-          pTitle.textContent = card.dataset.title;
-          pDesc.textContent = card.dataset.desc;
-        });
-      });
-    })();
-  </script>
 
 
 <script src="bridge.js"></script>

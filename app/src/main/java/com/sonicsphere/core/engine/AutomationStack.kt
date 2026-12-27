@@ -102,14 +102,69 @@ object AutomationStack {
         space: Float,
         decisionIntensity: Float,
         masterIntensity: Float,
+        envDepth: Float = 0f,
+        envWidth: Float = 0f,
+        envDiffusion: Float = 0f,
+        envAmbience: Float = 0f,
     ): Plan {
         val base = withQuickLayers(profileLayers, bassDb, clarity, space)
-        val layers = if (freezeMotion) freezeMotion(base) else base
+        val frozen = if (freezeMotion) freezeMotion(base) else base
+        // Dynamic Environment: a subtle, real SPATIAL_3D layer driven by SMART measurements.
+        val d = if (envDiffusion.isNaN()) 0f else envDiffusion.coerceIn(0f, 1f)
+        val w = if (envWidth.isNaN()) 0f else envWidth.coerceIn(0f, 1f)
+        val dp = if (envDepth.isNaN()) 0f else envDepth.coerceIn(0f, 1f)
+        val dynamic = if (d >= 0.03f && (w >= 0.02f || dp >= 0.02f)) frozen + LayerConfig(
+            id = "smart_dynamic_env", type = EffectType.SPATIAL_3D, enabled = true,
+            mix = (0.35f * d).coerceIn(0f, 0.30f), gainDb = 0f,
+            params = mapOf(
+                "focus" to 0f,
+                "width" to w,
+                "depth" to dp,
+                "elevation" to 0f,
+                "hrtf" to (0.25f * d).coerceIn(0f, 0.35f),
+                "stereoKeep" to (1f - 0.35f * w).coerceIn(0f, 1f),
+            ),
+            order = frozen.size,
+        ) else frozen
+        // v0.8 SMART Immersive ambience: short reverb layer, at most 8 % wet, driven by diffusion.
+        val amb = if (envAmbience.isNaN()) 0f else envAmbience.coerceIn(0f, 1f)
+        val layers = if (amb >= 0.08f) dynamic + LayerConfig(
+            id = "smart_ambience", type = EffectType.REVERB, enabled = true,
+            mix = (0.08f * amb).coerceIn(0f, 0.08f), gainDb = 0f,
+            params = mapOf("room" to 0.62f, "damping" to 0.55f, "width" to 0.9f, "preDelay" to 30f),
+            order = dynamic.size,
+        ) else dynamic
         return Plan(
             layers = layers,
             bypass = bypass,
             label = "SMART · $profileName",
             engineLayers = scaleForIntensity(layers, decisionIntensity, masterIntensity),
+        )
+    }
+
+    /**
+     * v0.9 SMART Immersive: the plan is built ONLY from the ArtisticDirector layers (never from a
+     * preset profile stack). Quick-tone layers and the A/B bypass stay effective, motion is frozen
+     * on silence, and every layer mix is scaled by the decision intensity and the master intensity.
+     */
+    fun artisticPlan(
+        artisticLayers: List<LayerConfig>,
+        label: String,
+        freezeMotion: Boolean,
+        bypass: Boolean,
+        bassDb: Float,
+        clarity: Float,
+        space: Float,
+        decisionIntensity: Float,
+        masterIntensity: Float,
+    ): Plan {
+        val base = withQuickLayers(artisticLayers, bassDb, clarity, space)
+        val frozen = if (freezeMotion) freezeMotion(base) else base
+        return Plan(
+            layers = frozen,
+            bypass = bypass,
+            label = label,
+            engineLayers = scaleForIntensity(frozen, decisionIntensity, masterIntensity),
         )
     }
 }
