@@ -822,6 +822,11 @@ fun SonicAppRoot() {
                         }
                     },
                     onClose = { musicSheetOpen = false },
+                    onOpenSound = {
+                        musicSheetOpen = false
+                        sheetOpen = false
+                        legacyScreen = AppScreen.MODES.name
+                    },
                 )
             }
         }

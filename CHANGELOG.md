@@ -3,6 +3,31 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.10.0-alpha01] - 2026-12-27
+
+Version sur branche `v0.10.0-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 756 565 octets, SHA-256 `43ddb3caf3e204a66055cd69052fdec1b6071ef038666215e8e93c112e13d7d4`, versionCode 17. **429 tests JVM, 0 échec** (51 suites, +14) ; lint 0 erreur / 15 avertissements. Validation appareil, écoute réelle et mesures de performance : **non réalisées**. Docs : `docs/AUDIT_INITIAL_V010.md`, `docs/AI_ARCHITECTURE_V010.md`, `docs/AI_LICENSES_V010.md`, `docs/AUDIO_ARCHITECTURE_V010.md`, `docs/AUDIO_REPLACEMENT_V010.md`, `docs/ARTISTIC_DIRECTOR_V010.md`, `docs/PERFORMANCE_V010.md`, `docs/TEST_REPORT_V010.md`, `docs/LISTENING_PROTOCOL_V010.md`, `docs/RELEASE_NOTES_V010.md`, `docs/releases/v0.10.0-alpha01.md`.
+
+### Ajouté — hôte IA local (architecture, aucun modèle embarqué)
+- `core/smart/AiAnalysis.kt` : `AiAvailability` (états explicites), `AiHypotheses`, `AiAnalysisHost` (worker daemon unique priorité basse, `submit()` non bloquant avec copie de snapshot, une inférence à la fois, cadence ≤ 1 / 2,5 s ou ≤ 1 / 7 s en économie, cache TTL 4,5 s, `attach` / `reset` / `close`, erreurs contenues).
+- `MusicalUnderstandingEngine.estimate` accepte des hypothèses asynchrones filtrées et un libellé de modèle ; fusion additive bornée, softmax tempéré et plafond 0,78 inchangés ; `aiModel` / `estimator` honnêtes ; `SmartEngine` branche l'hôte (aucun appel sans modèle).
+- `SmartConfig.aiEnabled` (défaut vrai) et `aiEconomyMode` (défaut faux), persistés par `ProfileCodec` avec valeurs par défaut rétrocompatibles ; interrupteurs dans SMART.
+- `AnalysisMetrics.copy()` pour détacher la snapshot du thread audio.
+
+### Modifié — directeur artistique
+- **Balanced** : objectif propre (fidélité, naturel, stéréo stable, dynamique préservée) avec formules distinctes d'Immersive ; relief, air, chaleur et mouvement nuls ; espace réduit ; `buildLayers(BALANCED)` inchangé (SPATIAL_3D ≤ 0,12, REVERB ≤ 0,03).
+- **Anticipation** : `ArtisticIntent.anticipation` (tendance d'énergie, tension, nouveauté ; BUILD/CLIMAX ×1 ; Voice Anchor ×0,5 ; nul en silence/clipping), ajout borné à profondeur/largeur/diffusion/enveloppement et au paramètre `depth` de `art_space` ; lissée dans `ArtisticState.step`, conservée par `hold()`, remise à 0 par `reset()`.
+- UI SMART : ligne « Anticipation de la montée », texte Balanced corrigé, statut IA explicite et réglages IA.
+
+### Modifié — lecteur et interface
+- `MusicSheet.kt` / `PlasmaScreen.kt` : bouton « Modes & son » dans le panneau Musique locale → ouvre l'écran Modes (catalogue, couches, réglages audio).
+- Version : `versionCode` 16 → **17**, `versionName` `0.10.0-alpha01`. Aucune nouvelle dépendance, aucune nouvelle permission.
+
+### Documentation
+- `docs/AUDIT_INITIAL_V010.md`, `docs/AI_ARCHITECTURE_V010.md`, `docs/AI_LICENSES_V010.md`, `docs/AUDIO_ARCHITECTURE_V010.md`, `docs/AUDIO_REPLACEMENT_V010.md` (tableau des solutions, conclusion : pas de remplacement par API publique), `docs/ARTISTIC_DIRECTOR_V010.md`, `docs/PERFORMANCE_V010.md` (aucune mesure appareil), `docs/TEST_REPORT_V010.md`, `docs/LISTENING_PROTOCOL_V010.md`, `docs/RELEASE_NOTES_V010.md`, `docs/releases/v0.10.0-alpha01.md`.
+
+### Limites
+- Aucun test sur appareil (Pixel 6a / Android 16), aucun test instrumenté, aucune écoute réelle, aucune mesure CPU/RAM/latence/température/énergie. Aucun modèle IA embarqué : l'analyse reste DSP probabiliste ; l'hôte IA n'est validé qu'avec des modèles factices JVM. Capture externe = copie additive bêta, jamais présentée comme un remplacement.
+
 ## [0.9.0-alpha01] - 2026-12-27
 
 Version sur branche `v0.9.0-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 740 185 octets, SHA-256 `31fd2696d03a2da98ec4d7cb4ad3557c296c303999b558b1887e9ebe40e8ea25`, versionCode 16. **415 tests JVM, 0 échec** (49 suites, +29) ; lint 0 erreur / 15 avertissements. Validation appareil, capture réelle et écoute : **non réalisées**. Docs : `docs/AUDIT_CAPTURE_V090.md`, `docs/CAPTURE_PIPELINE_V090.md`, `docs/AI_RESEARCH_V090.md`, `docs/ARTISTIC_DIRECTOR_V090.md`, `docs/SMART_IMMERSIVE_V090.md`, `docs/DSP_AUDIT_V090.md`, `docs/TEST_REPORT_V090.md`, `docs/LISTENING_PROTOCOL_V090.md`, `docs/RELEASE_NOTES_V090.md`, `docs/releases/v0.9.0-alpha01.md`.

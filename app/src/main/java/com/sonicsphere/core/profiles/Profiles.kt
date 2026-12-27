@@ -166,6 +166,9 @@ object ProfileCodec {
         o.put("adaptiveIntensity", s.adaptiveIntensity)
         o.put("historyLimit", s.historyLimit)
         o.put("personality", s.personality.name)
+        // v0.10 optional local AI preferences (backward compatible: defaults when absent).
+        o.put("aiEnabled", s.aiEnabled)
+        o.put("aiEconomyMode", s.aiEconomyMode)
         return o
     }
 
@@ -351,6 +354,8 @@ object ProfileCodec {
             adaptiveIntensity = o.optBoolean("adaptiveIntensity", true),
             historyLimit = o.optInt("historyLimit", defaults.historyLimit).coerceIn(0, 200),
             personality = SmartPersonality.parse(o.optString("personality", defaults.personality.name)),
+            aiEnabled = o.optBoolean("aiEnabled", defaults.aiEnabled),
+            aiEconomyMode = o.optBoolean("aiEconomyMode", defaults.aiEconomyMode),
         )
     }
 

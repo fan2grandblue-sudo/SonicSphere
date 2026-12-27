@@ -88,7 +88,14 @@ object MusicalUnderstandingEngine {
         Atmosphere.EXPANSIVE, Atmosphere.INTENSE, Atmosphere.WARM, Atmosphere.PLAYFUL,
     )
 
-    fun estimate(m: AnalysisMetrics, mem: MemorySnapshot, section: SectionType, model: AiMusicModel? = null): MusicalUnderstanding {
+    fun estimate(
+        m: AnalysisMetrics,
+        mem: MemorySnapshot,
+        section: SectionType,
+        model: AiMusicModel? = null,
+        aiHypotheses: List<AtmosphereHypothesis> = emptyList(),
+        aiLabel: String? = null,
+    ): MusicalUnderstanding {
         if (!m.valid) return MusicalUnderstanding.INVALID
         if (m.silenceMs >= 1500L || m.rmsDb < -55f) {
             return MusicalUnderstanding(
@@ -145,10 +152,16 @@ object MusicalUnderstandingEngine {
                 (if (chorus) 0.30f else 0f) - 0.45f
 
         // Optional ML model: kept strictly additive and bounded so a model can never dominate silently.
+        var modelName: String? = null
         if (model != null && model.isAvailable()) {
             val extra = runCatching { model.infer(m, mem, section) }.getOrDefault(emptyList())
             for (h in extra) if (h.atmosphere in logits) logits[h.atmosphere] = logits.getValue(h.atmosphere) + 1.0f * clamp01(h.probability)
+            modelName = "${model.name} ${model.version}"
         }
+        // v0.10: or hypotheses already produced asynchronously by AiAnalysisHost (same bound).
+        val asyncExtra = aiHypotheses.filter { it.atmosphere in logits && it.probability.isFinite() }
+        for (h in asyncExtra) logits[h.atmosphere] = logits.getValue(h.atmosphere) + 1.0f * clamp01(h.probability)
+        if (modelName == null && asyncExtra.isNotEmpty() && !aiLabel.isNullOrBlank()) modelName = aiLabel
 
         val probs = softmax(ORDER, logits)
         // Tempering guarantees every hypothesis keeps a floor and the max stays well below certainty.
@@ -168,7 +181,8 @@ object MusicalUnderstandingEngine {
             uncertainty = uncertainty,
             valid = true,
             summary = "Hypothèses : $top3",
-            aiModel = if (model != null && model.isAvailable()) "${model.name} ${model.version}" else null,
+            aiModel = modelName,
+            estimator = if (modelName != null) "Analyse hybride locale ($modelName + DSP probabiliste)" else MusicalUnderstanding.ESTIMATOR_LABEL,
         )
     }
 
@@ -214,6 +228,8 @@ data class ArtisticIntent(
     val textureAir: Float = 0f,
     val textureWarmth: Float = 0f,
     val dynamics: Float = 0f,
+    /** v0.10: look-ahead intensity for rising passages (bounded 0..1, smoothed like other targets). */
+    val anticipation: Float = 0f,
     val motion: Float = 0f,
     val motionSpeedHz: Float = 0f,
     val transitionMs: Int = 8000,
@@ -340,6 +356,16 @@ object ArtisticDirector {
         val rawMotion = if (voiceAnchor || silent || clipping) 0f else clamp01(motionBase + 0.20f * maxOf(rising, 0f) - 0.10f)
         val rawSpeed = if (rawMotion <= 0.02f) 0f else (0.035f + 0.060f * rawMotion).coerceAtMost(MAX_MOTION_SPEED_HZ)
 
+        // v0.10 anticipation: a rising passage before/during a build opens space progressively.
+        // It is bounded, never honoured under Voice Anchor (reduced), clipping or silence.
+        val anticipation = if (silent || clipping) 0f else clamp01(
+            0.55f * maxOf(rising, 0f) + 0.35f * novelty + 0.10f * tension,
+        ) * when {
+            build -> 1f
+            section == SectionType.VERSE || section == SectionType.CHORUS -> 0.6f
+            else -> 0.35f
+        } * (if (voiceAnchor) 0.5f else 1f)
+
         // Voice Anchor: protect the voice (closer, narrower, drier, less motion, presence kept).
         val vaDepth = if (voiceAnchor) 0.72f else 1f
         val vaWidth = if (voiceAnchor) 0.42f else 1f
@@ -348,10 +374,6 @@ object ArtisticDirector {
         val vaEnv = if (voiceAnchor) 0.45f else 1f
         val vaAir = if (voiceAnchor) 0.40f else 1f
 
-        val personalityScale = when (personality) {
-            SmartPersonality.IMMERSIVE -> 1f
-            SmartPersonality.BALANCED -> 0.42f
-        }
         val bal = personality == SmartPersonality.BALANCED
 
         // Deliberate non-intervention: stable, low-novelty passage where nothing justifies a change,
@@ -362,17 +384,45 @@ object ArtisticDirector {
         val active = !silent && !clipping && intervene && confidentEnough && worthIt
 
         val dClip = if (clipping) 0.30f else 1f
-        val depth = clamp01(rawDepth * vaDepth * dClip * personalityScale)
-        val width = clamp01(rawWidth * vaWidth * dClip * personalityScale)
-        val diffusion = clamp01(rawDiffusion * vaDiff * dClip * personalityScale)
-        val ambience = clamp01(rawAmbience * vaAmb * dClip * personalityScale)
-        val envelopment = clamp01(rawEnvelopment * vaEnv * dClip * personalityScale)
-        val relief = clamp01(rawRelief * (if (voiceAnchor) 0.6f else 1f) * dClip * personalityScale)
-        val air = clamp01(rawAir * vaAir * (if (clipping) 0.2f else 1f) * personalityScale)
-        val warmth = clamp01(rawWarmth * (if (clipping) 0.25f else 1f) * personalityScale)
-        val pros = clamp01(rawProximity * (if (voiceAnchor) 1.15f else 1f) * (if (clipping) 0.6f else 1f) * (if (bal) 0.55f else 1f))
-        val motion = if (bal) 0f else clamp01(rawMotion * (if (clipping) 0.2f else 1f))
-        val speed = if (bal || motion <= 0f) 0f else rawSpeed * (0.5f + 0.5f * motion)
+        val depth: Float
+        val width: Float
+        val diffusion: Float
+        val ambience: Float
+        val envelopment: Float
+        val relief: Float
+        val air: Float
+        val warmth: Float
+        val pros: Float
+        val motion: Float
+        val speed: Float
+        if (bal) {
+            // v0.10 Balanced pursues its OWN objective: fidelity, natural timbre, stable stereo and
+            // preserved dynamics. It is NOT a scaled-down Immersive: space is only a small by-product
+            // of calm/dynamics, never a theatrical expansion, never movement, relief or tone shaping.
+            depth = clamp01((0.06f + 0.14f * dynamics + 0.10f * calm + 0.05f * maxOf(rising, 0f) - 0.06f * energy) * vaDepth * dClip)
+            width = clamp01((0.05f + 0.08f * side + 0.05f * dynamics - 0.06f * bass) * vaWidth * dClip)
+            diffusion = clamp01((0.05f + 0.10f * dynamics + 0.06f * calm) * vaDiff * dClip)
+            ambience = clamp01((0.06f + 0.12f * calm + 0.10f * dynamics + 0.05f * wCalm - 0.04f * energy) * vaAmb * dClip)
+            envelopment = clamp01((0.04f + 0.09f * dynamics + 0.05f * calm + 0.04f * tension) * vaEnv * dClip)
+            relief = 0f
+            air = 0f
+            warmth = 0f
+            pros = clamp01((0.10f + 0.28f * voice + 0.10f * calm - 0.08f * energy) * (if (voiceAnchor) 1.15f else 1f) * (if (clipping) 0.6f else 1f))
+            motion = 0f
+            speed = 0f
+        } else {
+            depth = clamp01(clamp01(rawDepth + 0.10f * anticipation) * vaDepth * dClip)
+            width = clamp01((rawWidth + 0.05f * anticipation) * vaWidth * dClip)
+            diffusion = clamp01((rawDiffusion + 0.08f * anticipation) * vaDiff * dClip)
+            ambience = clamp01(rawAmbience * vaAmb * dClip)
+            envelopment = clamp01((rawEnvelopment + 0.08f * anticipation) * vaEnv * dClip)
+            relief = clamp01(rawRelief * (if (voiceAnchor) 0.6f else 1f) * dClip)
+            air = clamp01(rawAir * vaAir * (if (clipping) 0.2f else 1f))
+            warmth = clamp01(rawWarmth * (if (clipping) 0.25f else 1f))
+            pros = clamp01(rawProximity * (if (voiceAnchor) 1.15f else 1f) * (if (clipping) 0.6f else 1f))
+            motion = clamp01(rawMotion * (if (clipping) 0.2f else 1f))
+            speed = if (motion <= 0f) 0f else rawSpeed * (0.5f + 0.5f * motion)
+        }
 
         val transitionMs = when {
             bal -> 14000
@@ -389,7 +439,10 @@ object ArtisticDirector {
                 !active && !confidentEnough -> append("compréhension trop incertaine : le directeur ne modifie rien")
                 !active -> append("passage stable : le directeur choisit de ne rien modifier")
                 voiceAnchor -> append("voix ancrée : proximité et clarté, espace contenu, mouvement suspendu")
-                else -> append("intervention ${personality.label} : profondeur, largeur, diffusion et relief ajustés")
+                else -> {
+                    append("intervention ${personality.label} : profondeur, largeur, diffusion et relief ajustés")
+                    if (anticipation >= 0.35f) append(" · anticipation de la montée : espace ouvert progressivement")
+                }
             }
         }
         return ArtisticIntent(
@@ -407,7 +460,8 @@ object ArtisticDirector {
             relief = relief,
             textureAir = air,
             textureWarmth = warmth,
-            dynamics = clamp01(rawDyn * personalityScale),
+            dynamics = clamp01(rawDyn),
+            anticipation = anticipation,
             motion = motion,
             motionSpeedHz = speed,
             transitionMs = transitionMs,
@@ -447,7 +501,7 @@ object ArtisticDirector {
             proximity = safe01(v.proximity), depth = safe01(v.depth), width = safe01(v.width),
             diffusion = safe01(v.diffusion), ambience = safe01(v.ambience), envelopment = safe01(v.envelopment),
             relief = safe01(v.relief), textureAir = safe01(v.textureAir), textureWarmth = safe01(v.textureWarmth),
-            dynamics = safe01(v.dynamics), motion = safe01(v.motion), motionSpeedHz = safeSpeed(v.motionSpeedHz),
+            dynamics = safe01(v.dynamics), anticipation = safe01(v.anticipation), motion = safe01(v.motion), motionSpeedHz = safeSpeed(v.motionSpeedHz),
         )
         val low = if (lowRatio.isFinite()) lowRatio.coerceIn(0f, 1f) else 0f
         val out = ArrayList<LayerConfig>(10)
@@ -492,7 +546,7 @@ object ArtisticDirector {
                     params = mapOf(
                         "focus" to 0f,
                         "width" to (0.32f + 0.48f * vi.width).coerceIn(0f, 0.82f),
-                        "depth" to (0.22f + 0.60f * vi.depth).coerceIn(0f, 0.85f),
+                        "depth" to (0.22f + 0.60f * vi.depth + 0.08f * vi.anticipation).coerceIn(0f, 0.85f),
                         "elevation" to (0.08f + 0.22f * vi.envelopment).coerceIn(0f, 0.32f),
                         "hrtf" to (0.28f + 0.25f * vi.envelopment).coerceIn(0f, 0.55f),
                         "stereoKeep" to (0.86f - 0.30f * vi.width).coerceIn(0.56f, 0.92f),
@@ -698,6 +752,7 @@ class ArtisticState {
         val tAir = target(raw.textureAir, prev.textureAir)
         val tWarm = target(raw.textureWarmth, prev.textureWarmth)
         val tDyn = target(raw.dynamics, prev.dynamics)
+        val tAnt = target(raw.anticipation, prev.anticipation)
         val tMotion = if (personality == SmartPersonality.BALANCED) 0f else targetMotion(raw.motion, prev.motion)
         val tSpeed = when {
             personality == SmartPersonality.BALANCED || silent || clipping -> 0f
@@ -722,6 +777,7 @@ class ArtisticState {
             textureAir = move(prev.textureAir, tAir, slow),
             textureWarmth = move(prev.textureWarmth, tWarm, slow),
             dynamics = move(prev.dynamics, tDyn, slow),
+            anticipation = move(prev.anticipation, tAnt, slow),
             motion = move(prev.motion, tMotion, slow),
             motionSpeedHz = move(prev.motionSpeedHz, tSpeed, (rate * 0.10f).coerceAtMost(0.02f)),
             transitionMs = raw.transitionMs,
