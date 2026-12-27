@@ -1,5 +1,6 @@
 package com.sonicsphere.core.atmosphere
 
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -134,8 +135,9 @@ class AtmosphereDirector(
  * It synthesises the library textures locally and renders them into its own buffers. The
  * original DSP chain is never restarted or rebuilt: the caller simply mixes this bus on top of
  * the music (or feeds it into the existing master stage). Textures are phase-coherent between
- * channels (mono compatible), band-limited and peak-bounded. A sidechain [musicPeak] keeps the
- * sum below [ceiling].
+ * channels (mono compatible), band-limited and peak-bounded. v0.18: the bed renders at its own
+ * level (style ceiling via [setBedCap], hard cap 0.35 FS); EngineCore ducks the music by the bed
+ * peak so the sum stays below 0.97 FS.
  */
 class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     private val n = AtmosphereLibrary.SIZE
@@ -152,8 +154,25 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
 
     private var enabled = false
     private var bedPeak = 0f
+    @Volatile private var bedCap = 0.35f
     var processedBlocks: Long = 0L
         private set
+
+    /** v0.18: hard peak ceiling of the whole bed for the current style (Director 0.10, Cinematic
+     *  0.18, Dreamscape 0.26), clamped to 0.05..0.35 FS. 0 restores the default 0.35 FS cap. */
+    fun setBedCap(cap: Float) {
+        bedCap = if (cap.isFinite() && cap > 0f) cap.coerceIn(0.05f, 0.35f) else 0.35f
+    }
+
+    // v0.18: transitional "bruitage" events (Cinematic / Dreamscape). One-shot, bounded, centred.
+    private val eventPending = AtomicBoolean(false)
+    private var eventActive = false
+    private var eventPos = 0
+    private var eventKind = 0
+    private var eventCount = 0L
+    var eventsPlayed: Long = 0L
+        private set
+    private val eventLen = (EVENT_SECONDS * sampleRate).toInt()
 
     /** Enables or disables the whole bed. Disabling is immediate (next block is silent). */
     fun setEnabled(on: Boolean) {
@@ -162,6 +181,15 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     }
 
     val isEnabled: Boolean get() = enabled
+
+    /**
+     * v0.18: requests one short atmospheric event (soft chime / air swell / sparkle). The next
+     * rendered block starts it if the bus is enabled and no event is playing yet. Lock-free and
+     * allocation-free: safe to call from the control thread.
+     */
+    fun triggerEvent() {
+        if (enabled) eventPending.set(true)
+    }
 
     /** Copies a director target (copy, no shared mutable state across threads). */
     fun setTarget(mixes: FloatArray) {
@@ -174,6 +202,7 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     fun disableImmediate() {
         mix.fill(0f); targetMix.fill(0f)
         lpL.fill(0f); lpR.fill(0f)
+        eventPending.set(false); eventActive = false; eventPos = 0
         for (i in 0 until n) {
             phase[i] = 0.0; modPhase[i] = 0.0
             noiseState[i] = 0x9E3779B97F4A7C15uL.toLong() + i * 0x100000001B3L
@@ -185,19 +214,27 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
 
     /**
      * Renders the atmosphere bed into [outL]/[outR] (overwrites them, does not read music).
-     * [musicPeak] is the current sample peak of the music signal (0..1); the bed is ducked so
-     * `musicPeak + bed <= ceiling`. Returns the bed sample peak actually written.
+     * v0.18: the bed is rendered at its own bounded level (targets are already capped by the
+     * style, hard cap 0.35 FS). The old design computed `room = ceiling - musicPeak`; because the
+     * music comes out of the limiter at ~0.97 FS, room was ~0 and the whole atmosphere was muted
+     * on any loud music. The caller (EngineCore) now ducks the music by the bed peak so that
+     * `music + bed <= 0.97`. [musicPeak] is kept for API compatibility. Returns the bed peak.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun render(outL: FloatArray, outR: FloatArray, frames: Int, musicPeak: Float): Float {
-        val mp = if (musicPeak.isFinite()) musicPeak.coerceIn(0f, 1f) else 0f
         if (!enabled) {
             for (i in 0 until frames) { outL[i] = 0f; outR[i] = 0f }
             bedPeak = 0f
             processedBlocks++
             return 0f
         }
-        val headroom = max(0f, ceiling - mp)
-        val room = min(headroom, 0.35f)
+        val room = min(min(0.35f, ceiling), bedCap)
+        if (eventPending.getAndSet(false) && !eventActive) {
+            eventActive = true
+            eventPos = 0
+            eventKind = (eventsPlayed % EVENT_TYPES).toInt()
+            eventsPlayed++
+        }
         var peak = 0f
         for (s in 0 until frames) {
             var l = 0f
@@ -255,7 +292,20 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                 l += sl * m
                 r += sr * m
             }
-            // Keep the bed strictly inside the available headroom (never masks or clips the music).
+            // v0.18: the procedural textures have a high crest factor (measured peak ~0.45 x the
+            // requested bed level). BED_GAIN makes the requested level match the real FS peak so
+            // the style ceilings (10/18/26 %) are truthful and the bed is audible over music.
+            l *= BED_GAIN
+            r *= BED_GAIN
+            // v0.18: one-shot event, identical in both channels (centred, no L/R bias).
+            if (eventActive) {
+                val ev = eventSample(eventKind, eventPos)
+                l += ev
+                r += ev
+                eventPos++
+                if (eventPos >= eventLen) { eventActive = false; eventPos = 0 }
+            }
+            // Keep the bed strictly inside its own hard cap (never masks or clips the music).
             if (l > room) l = room
             if (l < -room) l = -room
             if (r > room) r = room
@@ -266,11 +316,50 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         }
         bedPeak = peak
         processedBlocks++
+        // Auto-disable once a clean fade-out (or end of event) leaves nothing to render.
+        if (!eventActive && mix.all { it < 1e-4f } && targetMix.all { it <= 0f }) {
+            enabled = false
+            bedPeak = 0f
+        }
         return peak
     }
 
     /** Sample peak of the last rendered block. */
     fun lastBlockPeak(): Float = bedPeak
+
+    /**
+     * One bounded event sample. Attack/release envelope avoids any click; the peak stays around
+     * [EVENT_PEAK] (-16 dBFS) so the sound effect is clearly audible over music without masking it.
+     */
+    private fun eventSample(kind: Int, pos: Int): Float {
+        val t = pos.toDouble() / sampleRate
+        val dur = EVENT_SECONDS
+        val attack = 0.12
+        val release = 0.9
+        val env = when {
+            t < attack -> (t / attack).toFloat()
+            t > dur - release -> ((dur - t) / release).coerceAtLeast(0.0).toFloat()
+            else -> 1f
+        }
+        val decay = exp(-t / (dur * 0.42)).toFloat()
+        val v = when (kind) {
+            0 -> { // soft chime (D5 / A5 / D6)
+                0.55 * sin(2.0 * PI * 587.33 * t) + 0.30 * sin(2.0 * PI * 880.0 * t) +
+                    0.15 * sin(2.0 * PI * 1174.66 * t)
+            }
+            1 -> { // slow air swell (A3 / E4 / A4) with gentle vibrato
+                val vib = 1.0 + 0.003 * sin(2.0 * PI * 0.7 * t)
+                0.50 * sin(2.0 * PI * 220.0 * t * vib) + 0.32 * sin(2.0 * PI * 329.63 * t) +
+                    0.18 * sin(2.0 * PI * 440.0 * t)
+            }
+            else -> { // high sparkle (E6 / A6 / E7) with fast shimmer
+                val sh = 0.75 + 0.25 * sin(2.0 * PI * 5.5 * t)
+                0.45 * sin(2.0 * PI * 1318.5 * t) + 0.35 * sin(2.0 * PI * 1760.0 * t) +
+                    0.20 * sin(2.0 * PI * 2637.0 * t) * sh
+            }
+        }
+        return (v * env * decay * EVENT_PEAK).toFloat().coerceIn(-EVENT_PEAK, EVENT_PEAK)
+    }
 
     private fun whiteNoise(t: Int): Float {
         val slot = t % n
@@ -285,5 +374,13 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         val common = whiteNoise(t + 1)
         val own = whiteNoise(t + 11)
         return common * coherence + own * sqrt(max(0f, 1f - coherence * coherence))
+    }
+
+    companion object {
+        const val EVENT_SECONDS = 2.6
+        const val EVENT_TYPES = 3
+        const val EVENT_PEAK = 0.16f
+        /** v0.18: texture level calibration (actual peak ~ 0.45 x target before gain). */
+        const val BED_GAIN = 2.2f
     }
 }

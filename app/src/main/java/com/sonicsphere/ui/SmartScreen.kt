@@ -394,9 +394,9 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
             }
 
             // ------------------------------------------------------------ Artistic Atmosphere (v0.17)
-            SectionCard(title = "Artistic Atmosphere — bus d'ambiance indépendant", subtitle = "Textures synthétisées mixées sur la musique (opt-in, désactivé par défaut)", accent = SonicColors.Violet) {
+            SectionCard(title = "SMART Immersive — Artistic Atmosphere (3 modes)", subtitle = "Textures et bruitages synthétisés, mixés sur la musique (opt-in, désactivé par défaut)", accent = SonicColors.Violet) {
                 InfoBanner(
-                    "Bus audio indépendant ajouté par-dessus la musique. Le signal original reste intact quand il est désactivé ou en bypass A/B. Trois styles : Director (subtil), Cinematic (profondeur), Dreamscape (liberté).",
+                    "Bus audio indépendant ajouté par-dessus la musique. Le signal original reste intact quand il est désactivé ou en bypass A/B. Trois modes : Director (une texture discrète, sans bruitage), Cinematic (jusqu'à deux textures + bruitages doux sur transitions), Dreamscape (jusqu'à trois textures + bruitages).",
                     color = SonicColors.TextSecondary,
                 )
                 ToggleRow(
@@ -422,6 +422,15 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                         ) { Text(s.label) }
                     }
                 }
+                Text(
+                    when (cfg.atmosphereStyle) {
+                        AtmosphereStyle.DIRECTOR -> "Mode Director : une seule texture, plafond 10 %, aucun bruitage — respect maximal du morceau."
+                        AtmosphereStyle.CINEMATIC -> "Mode Cinematic : jusqu'à deux textures, plafond 18 %, bruitages doux (carillon, nappe, étincelle) sur les transitions détectées."
+                        AtmosphereStyle.DREAMSCAPE -> "Mode Dreamscape : jusqu'à trois textures, plafond 26 %, bruitages sur les transitions détectées."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SonicColors.TextSecondary,
+                )
             }
 
             // ------------------------------------------------------------ Lock

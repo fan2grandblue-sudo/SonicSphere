@@ -806,9 +806,15 @@ class EngineHub private constructor(private val appContext: Context) {
         }
 
         // v0.17: Artistic Atmosphere bus — only when SMART runs AND the user enabled it.
+        // v0.18: the three styles (Director/Cinematic/Dreamscape) drive the bed and, for the two
+        // styles that allow it, real one-shot events ("bruitages") on detected transitions.
         val atmoOn = automation == "SMART" && smartConfig.atmosphereEnabled
         if (atmoOn) {
-            engine.setAtmosphere(true, smart.atmosphereLevels())
+            val plan = smartDecision?.atmospherePlan
+            engine.setAtmosphere(true, smart.atmosphereLevels(), plan?.maxBedLevel ?: 0f)
+            if (plan != null && plan.appliedToAudio && plan.eventPending) {
+                engine.triggerAtmosphereEvent()
+            }
         } else if (lastAtmoPushed) {
             engine.setAtmosphere(false, null)
         }
