@@ -66,17 +66,25 @@ class YamnetMusicModel(private val context: Context) : AiMusicModel {
             if (s > cur) acc[atmo] = s
         }
         // Musical-mood tags (AudioSet mood classes, indices from yamnet_class_map.csv).
+        // Aggregated by max per atmosphere: a single strong tag is enough to suggest an
+        // atmosphere, but the resulting probability is never raised above the raw tag score.
         add(Atmosphere.PLAYFUL, scores[IDX_HAPPY])
+        add(Atmosphere.PLAYFUL, scores[IDX_DANCE] * 0.6f)
         add(Atmosphere.CONTEMPLATIVE, scores[IDX_SAD])
+        add(Atmosphere.CONTEMPLATIVE, scores[IDX_SCARY])
+        add(Atmosphere.CONTEMPLATIVE, scores[IDX_LULLABY] * 0.7f)
         add(Atmosphere.INTIMATE, scores[IDX_TENDER])
+        add(Atmosphere.INTIMATE, scores[IDX_VOCAL])
+        add(Atmosphere.INTIMATE, scores[IDX_LULLABY] * 0.8f)
         add(Atmosphere.INTENSE, scores[IDX_EXCITING])
         add(Atmosphere.INTENSE, scores[IDX_ANGRY])
-        add(Atmosphere.CONTEMPLATIVE, scores[IDX_SCARY])
-        // Genre/texture tags.
-        add(Atmosphere.AERIAL, scores[IDX_AMBIENT])
-        add(Atmosphere.EXPANSIVE, scores[IDX_ELECTRONIC])
-        add(Atmosphere.EXPANSIVE, scores[IDX_CLASSICAL])
-        add(Atmosphere.INTIMATE, scores[IDX_VOCAL])
+        add(Atmosphere.INTENSE, scores[IDX_DANCE] * 0.7f)
+        // Genre/texture tags (weaker priors, scaled down so they never dominate a mood tag).
+        add(Atmosphere.AERIAL, scores[IDX_AMBIENT] * 0.8f)
+        add(Atmosphere.AERIAL, scores[IDX_NEW_AGE] * 0.6f)
+        add(Atmosphere.EXPANSIVE, scores[IDX_ELECTRONIC] * 0.7f)
+        add(Atmosphere.EXPANSIVE, scores[IDX_CLASSICAL] * 0.6f)
+        add(Atmosphere.EXPANSIVE, scores[IDX_SOUNDTRACK] * 0.6f)
 
         val out = ArrayList<AtmosphereHypothesis>(acc.size)
         for ((atmo, sc) in acc) {
@@ -109,5 +117,10 @@ class YamnetMusicModel(private val context: Context) : AiMusicModel {
         private const val IDX_ELECTRONIC = 234
         private const val IDX_CLASSICAL = 232
         private const val IDX_VOCAL = 249
+        // Additional AudioSet indices used as weak priors (see yamnet_class_map.csv).
+        private const val IDX_LULLABY = 266
+        private const val IDX_DANCE = 269
+        private const val IDX_SOUNDTRACK = 265
+        private const val IDX_NEW_AGE = 248
     }
 }
