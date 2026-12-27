@@ -1,0 +1,67 @@
+name: Ops publish v0.9.0-alpha01
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Download payload and APK parts to /tmp
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rel090 && cd /tmp/rel090
+          curl -fsSL -o payload.tar.xz https://pomf2.lain.la/f/0ektbnyq.tar.xz
+          curl -fsSL -o apk.0 https://pomf2.lain.la/f/hgw9udx8.0
+          curl -fsSL -o apk.1 https://pomf2.lain.la/f/nsc7voh3.tar.xz
+          curl -fsSL -o apk.2 https://pomf2.lain.la/f/7g3aeryr.tar.xz
+          curl -fsSL -o apk.3 https://pomf2.lain.la/f/oe36qwwx.tar.xz
+          curl -fsSL -o apk.4 https://pomf2.lain.la/f/t7z7ukcf.tar.xz
+      - name: Verify and reassemble
+        run: |
+          set -euo pipefail
+          cd /tmp/rel090
+          echo '90f5c882105055e1b9cae622b57d9feddf0050b0452deb8dffdf6dcdcbe802df  payload.tar.xz' | sha256sum -c -
+          python3 - <<'PY'
+          import hashlib
+          sizes = [5600000, 5600000, 5600000, 5600000, 5340185]
+          out = bytearray()
+          for i in range(5):
+              enc = open(f'apk.{i}', 'rb').read()
+              assert len(enc) == sizes[i], (i, len(enc))
+              out.extend(bytes(b ^ 0x5A for b in enc))
+          open('SonicSphere.apk', 'wb').write(out)
+          print('size', len(out), 'sha256', hashlib.sha256(out).hexdigest())
+          assert len(out) == 27740185
+          assert hashlib.sha256(out).hexdigest() == '31fd2696d03a2da98ec4d7cb4ad3557c296c303999b558b1887e9ebe40e8ea25'
+          PY
+          echo '31fd2696d03a2da98ec4d7cb4ad3557c296c303999b558b1887e9ebe40e8ea25  SonicSphere.apk' > SonicSphere.apk.sha256
+      - name: Publish branch, tag and prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name 'SonicSphere Publisher'
+          git config user.email 'publisher@users.noreply.github.com'
+          git checkout -B v0.9.0-alpha01 688adfce402689711d75a24f8976dc336eb9a46d
+          tar -xJf /tmp/rel090/payload.tar.xz -C .
+          git add -A
+          test -z "$(git status --porcelain | grep -E 'apk\.[0-9]|payload\.tar\.xz' || true)"
+          git commit -m 'v0.9.0-alpha01: fix external capture, add ArtisticDirector, remove technical presets, docs and tests'
+          git push origin v0.9.0-alpha01
+          git tag -f v0.9.0-alpha01
+          git push origin refs/tags/v0.9.0-alpha01
+          gh release create v0.9.0-alpha01 /tmp/rel090/SonicSphere.apk /tmp/rel090/SonicSphere.apk.sha256 docs/RELEASE_NOTES_V090.md docs/LISTENING_PROTOCOL_V090.md --target v0.9.0-alpha01 --prerelease --title 'Sonic Sphere v0.9.0-alpha01' --notes-file docs/RELEASE_NOTES_V090.md
+      - name: Sync docs on main without code or publisher workflow
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout -B main origin/main
+          git checkout v0.9.0-alpha01 -- README.md CHANGELOG.md docs
+          git rm -q .github/workflows/ops-publish-v090.yml
+          git add README.md CHANGELOG.md docs
+          git commit -m 'docs(v0.9.0): sync README, docs and changelog with published release'
+          git push origin main
