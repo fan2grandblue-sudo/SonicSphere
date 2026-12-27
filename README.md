@@ -2,21 +2,31 @@
 
 ## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.4-alpha01/SonicSphere.apk)
 
-[![Version](https://img.shields.io/badge/version-0.7.4--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.4-alpha01)
+[![Version publiée](https://img.shields.io/badge/version-0.7.4--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.4-alpha01)
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
+[![README Release Check](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/readme-release-check.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/readme-release-check.yml)
+
+<!-- RELEASE-CURRENT-START -->
+## Dernière version publiée
+
+**Version publiée : `0.7.4-alpha01`** · **Date de publication : 2026-12-27** (27 décembre 2026, 01:40 UTC) · **versionCode : 14**
+
+**Release GitHub :** [v0.7.4-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.4-alpha01) · **Notes de version :** [notes détaillées](docs/RELEASE_NOTES_V074.md) · [fiche de release](docs/releases/v0.7.4-alpha01.md)
 
 **Téléchargement direct (APK Release signé) :**  
-👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.4-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.4-alpha01/SonicSphere.apk)** 👈
+👉 **[SonicSphere.apk — v0.7.4-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.4-alpha01/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.4-alpha01`** (versionCode 14)  
-SHA-256 : `137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd` (27 524 705 octets ; fichier `SonicSphere.apk.sha256` joint à la release)  
-L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.7.4-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : `docs/releases/v0.7.4-alpha01.md` et `docs/TEST_REPORT_V074.md`).
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.4-alpha01`** (versionCode 14) · **27 524 705 octets**  
+SHA-256 : `137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd` (fichier `SonicSphere.apk.sha256` joint à la release)
+<!-- RELEASE-CURRENT-END -->
 
-> Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.7.4-alpha01`.
+L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.7.4-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : [docs/releases/v0.7.4-alpha01.md](docs/releases/v0.7.4-alpha01.md) et [docs/TEST_REPORT_V074.md](docs/TEST_REPORT_V074.md)).
+
+> **Pré-release alpha.** Les releases v0.5.1+ sont marquées **pré-release** sur GitHub : l'API « latest release » ne retient que les versions stables et pointe encore sur v0.5.0-alpha01. Le lien ci-dessus pointe directement sur le tag `v0.7.4-alpha01`, **dernière version effectivement publiée** (assets vérifiés). Règle et contrôle automatique : [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md).
 
 **Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, 30 modes, MIX, SMART, Auto EQ), un **lecteur de musique local** (import sans copie, file d'attente, lecture en arrière-plan avec MediaSession et notification, A/B fiable dans tous les modes, SMART sur PCM réel), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant en service de premier plan (`specialUse`) et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
 
-**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.7.4-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.4-alpha01) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Rapport d'audit v0.7.4 :** [docs/TEST_REPORT_V074.md](docs/TEST_REPORT_V074.md).
+**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.7.4-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.4-alpha01) · **Notes de version :** [docs/RELEASE_NOTES_V074.md](docs/RELEASE_NOTES_V074.md) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Rapport de test v0.7.4 :** [docs/TEST_REPORT_V074.md](docs/TEST_REPORT_V074.md) · **Maintenance README :** [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md).
 
 ## Installer sur Android
 
@@ -25,18 +35,28 @@ L'APK publié est le build Release signé local des mêmes sources applicatives 
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
 4. Au premier lancement, l'accueil affiche la barre **« Importer de la musique — Appuyer pour importer »** : touchez-la → **+ Importer** → choisissez vos fichiers audio (MP3, M4A/AAC, OGG/Vorbis, FLAC, WAV ; aucune copie). Touchez un morceau pour l'écouter ; autorisez les notifications au premier lancement de la lecture pour voir les commandes média. Sans fichier importé, l'orbe **ON** lance le générateur interne (démo, aucune permission nécessaire). Appui long sur le logo → tiroir **Outils Sonic Sphere** (MIX, SMART détaillé, Appareils, Diagnostic, Guide, overlay, démo).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 14 > 13). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit correspondre au fichier `SonicSphere.apk.sha256` joint à la release.
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 14 > 13). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit afficher `137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd  SonicSphere.apk`, identique au fichier `SonicSphere.apk.sha256` joint à la release.
 
 ## Nouveautés v0.7.4-alpha01 (restauration audio, régressions, refonte UX)
 
-- **Spatialisation réécrite** : pan à puissance constante **borné** + lit constant (plus aucun canal muet à ±90°), composante latérale d'origine conservée à 70–75 % et non filtrée, distance douce ≤ −4,5 dB (au lieu de −8,6 dB), filtre d'air 18 → 7,5 kHz (au lieu de 3,2 kHz), ITD ≤ 0,45 ms (au lieu de 0,68 ms), lissage par blocs. BINAURAL ne réduit plus la stéréo ×0,35. Immersive 360 : réflexions précoces découplées L/R (12,5 / 21,3 ms) sans copie anti-phase du centre. 3D = placement statique (`focus 0,25`, aucun mouvement) ; 4D/8D/16D retunés avec leurs vraies trajectoires/layers.
+### Corrigé — moteur audio et DSP
+- **Spatialisation réécrite (`SpatialUnit`)** : pan à puissance constante **borné** + lit constant (plus aucun canal muet à ±90°), composante latérale d'origine conservée à 70–75 % et non filtrée, distance douce ≤ −4,5 dB (au lieu de −8,6 dB), filtre d'air 18 → 7,5 kHz (au lieu de 3,2 kHz), ITD ≤ 0,45 ms (au lieu de 0,68 ms), lissage par blocs. BINAURAL ne réduit plus la stéréo ×0,35. Immersive 360 : réflexions précoces découplées L/R (12,5 / 21,3 ms) sans copie anti-phase du centre. 3D = placement statique (`focus 0,25`, aucun mouvement) ; 4D/8D/16D retunés avec leurs vraies trajectoires/layers.
 - **SMART stabilisé** : maintien candidat 1,5 s, intervalle minimal 6 s (+ garde si ≥ 3 switches/60 s) ; le silence **maintient le profil**, gèle le mouvement et abaisse doucement l'intensité (plus de retour au neutre) ; intensité lissée ≤ 0,08/tick ; `stableForMs` et `recentSwitches` exposés. Voice Anchor reste une heuristique, MIX et SMART restent distincts.
 - **Visualiseurs réparés** : `PlasmaControl.visualKey` accepte les clés moteur envoyées par `bridge.js` (`sonic_core`, `spectrum`, `orbital`) — Harmonic Plasma, Radial Spectrum et Sonar Rings répondent enfin au clic.
+
+### Ajouté et amélioré — fonctionnalités
 - **Presets gérables** : création nommée, renommage inline, duplication, suppression avec confirmation ; presets système `ap_*` distingués et protégés ; profil actif mis à jour après renommage/suppression ; persistance conservée.
-- **UX** : accueil épuré (SPATIAL MATRIX et jauges factices supprimés, carte Contrôle du son, volume compact) ; page Modes = catalogue complet des **30 modes réels** groupé par catégorie avec description/fonctionnement/limites, activation réelle, intensité globale et panneau Automatisation SMART/MIX ; panneau « Contrôle du son » dans Studio ; normalisation/limiteur dans Paramètres.
 - **Overlay** : `OverlayService` en service de premier plan `specialUse` (notification basse priorité, `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`), vérification `Settings.canDrawOverlays` et ouverture des réglages si besoin, carte Overlay dans Paramètres.
-- **Open source** : 13 projets étudiés (`docs/OPEN_SOURCE_RESEARCH_V074.md`) ; aucune nouvelle dépendance intégrée dans cette alpha ; libmysofa/Steam Audio/Oboe/Media3/SpeexDSP retenus pour une étude future.
-- **Tests et build** : **366 tests JVM, 0 échec** (dont `V074RegressionTest`) ; lint 0 erreur / 15 avertissements ; Debug 35 552 343 o, Release 27 524 705 o signé v2 ; **aucune validation audio réelle ni appareil** — voir `docs/TEST_REPORT_V074.md` et `docs/AUDIT_V074.md`.
+- **Open source** : 13 projets étudiés ([docs/OPEN_SOURCE_RESEARCH_V074.md](docs/OPEN_SOURCE_RESEARCH_V074.md)) ; aucune nouvelle dépendance intégrée dans cette alpha ; libmysofa/Steam Audio/Oboe/Media3/SpeexDSP retenus pour une étude future.
+
+### Interface et expérience utilisateur
+- **Accueil épuré** : SPATIAL MATRIX, jauges factices et libellés statiques supprimés ; carte « Contrôle du son » vers Studio ; volume compact seulement sur Home.
+- **Page Modes** : catalogue complet des **30 modes réels** groupé par catégorie avec description, fonctionnement et limites ; activation réelle (`modeId`), intensité globale 0–150 % et panneau Automatisation SMART/MIX distinct.
+- **Studio / Paramètres** : panneau « Contrôle du son » cohérent dans Studio ; normalisation, limiteur et protection des crêtes dans Paramètres.
+
+### Tests, build et limites de cette version
+- **366 tests JVM, 0 échec** (dont `V074RegressionTest`) ; lint 0 erreur / 15 avertissements ; Debug 35 552 343 o, Release **27 524 705 o** signé v2 ; SHA-256 vérifié après téléchargement anonyme de l'asset de release.
+- **Limites et non-vérifié** : aucune validation sur appareil réel ni écoute réelle (DSP validé par tests JVM et mesures numériques uniquement) ; overlay, capture externe réelle, rendu WebView réel, latence/CPU non vérifiés ; HRTF-lite paramétrique, pas de HRTF mesurée ni de certification Dolby Atmos. Voir [docs/TEST_REPORT_V074.md](docs/TEST_REPORT_V074.md), [docs/AUDIT_V074.md](docs/AUDIT_V074.md) et [Limites connues](#limites-connues).
 
 ## Nouveautés v0.7.3.1-alpha01 (mission « Audio Enhancement »)
 
@@ -131,6 +151,7 @@ Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signat
 
 ## Validation de cette version
 
+- **Validation v0.7.4-alpha01 (27/12/2026)** : `./gradlew testDebugUnitTest lintDebug --offline` → **366 tests JVM, 0 échec** (5 nouveaux `V074RegressionTest`), lint 0 erreur / 15 avertissements ; Debug 35 552 343 o, Release **27 524 705 o** signé v2, zipalign OK, versionCode 14 ; SHA-256 vérifié après téléchargement anonyme de l'asset de release. **Aucune validation sur appareil ni écoute réelle** : statuts `JVM ONLY` / `NON VÉRIFIÉ` dans [docs/TEST_REPORT_V074.md](docs/TEST_REPORT_V074.md). Documentation/README : règle [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md) et contrôle automatique `README Release Check`.
 - **Validation v0.6.0 (26/12/2026, mission product completion)** : `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` → **259 tests JVM, 0 échec, 0 ignoré** (29 suites), lint 0 erreur (14 avertissements, 5 informations), APK Release signé 27 339 117 octets (SHA-256 `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3`, v2, zipalign OK, non debuggable, versionCode 8). **Émulateur Android 15** (sans audio, APK Release) : installation neuve et mise à jour depuis v0.5.1.1, barre « Importer de la musique » visible, import SAF (9 morceaux, 2 rejetés avec message), lecture réelle (`44100 Hz · 2 canaux · PCM 16 bits`), répétition/aléa, 8D/360, SMART, **A/B sous SMART**, Paramètres depuis Modes/Studio, arrière-plan + MediaSession, redémarrage (état + musique locale), fichier supprimé, widget 4×2 (`En lecture · <titre>`, Pause/Play, relance après fin de file), file terminée → Lecture relance, 0 crash / 0 ANR (Release). **Non vérifié** : écoute réelle, Pixel 6a, casque/Bluetooth, appels réels, écran verrouillé réel. Détails : [docs/PRODUCT_AUDIT_V06.md](docs/PRODUCT_AUDIT_V06.md) · [docs/releases/v0.6.0-alpha01.md](docs/releases/v0.6.0-alpha01.md).
 - **Validation v0.5.1.1 (26/12/2026, build final)** : `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` → **245 tests JVM, 0 échec, 0 ignoré** (27 suites), lint 0 erreur (14 avertissements), APK Release signé 27 337 949 octets (SHA-256 `38894bfa236d4e7bc64611dd66a31f7d1076ab1b6946efd8cac0cd393bfefcb9`, v2, zipalign OK, non debuggable). **Émulateur Android 15** (sans audio, APK Release installé en mise à jour de la v0.5.1 sur versionCode 7) : import SAF M4A/OGG/FLAC/MP3, décodeurs `c2.android.aac.decoder`, `c2.android.flac.decoder`, `c2.android.mp3.decoder`, `c2.android.vorbis.decoder`, MP3 CC0 3:30 (44 100 Hz · 2 canaux), seek 0:38 → 2:44, pause/reprise (MediaSession + notification), avance de file 1/5 → 5/5, répétition non/fichier/morceau, aléa (3/5 → 2/5), écran éteint + arrière-plan (PLAYING), boutons notification pause/play/suivant, appel entrant simulé (PAUSED puis reprise), fichier supprimé → piste suivante (0 crash), A/B « B · TRAITÉ » (`48 KHZ · LIVE`) ↔ « A · ORIGINAL » (`48 KHZ · BYPASS`), « A/B égalisé » (badge ⚖), 360 → 8D et Spatial Widener en lecture, SMART sur PCM réel (« Dialogue / Podcast », voix, confiance 95 %, intensité 74 %, « SMART · 3D Spatial »), 0 crash / 0 ANR. **Non vérifié** : écoute réelle, mesures Pixel 6a, casque/Bluetooth, appels réels, écran verrouillé réel. Détails : [docs/releases/v0.5.1.1-alpha01.md](docs/releases/v0.5.1.1-alpha01.md).
 - **Validation v0.5.1 (26/12/2026, build final)** : `./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` → **245 tests JVM, 0 échec, 0 ignoré** (27 suites), lint 0 erreur (14 avertissements), APK Release signé 27 337 949 octets (SHA-256 ci-dessus, v2, zipalign OK, non debuggable). **Émulateur Android 15** (sans audio, APK Release installé en mise à jour de la v0.5.0) : MP3 CC0 de 3:30 importé par SAF (métadonnées + pochette), décodé par `c2.android.mp3.decoder`, format « 44100 Hz · 2 canaux · PCM 16 bits », lecture, seek, pause/reprise, avance et fin de file, A/B « B · TRAITÉ » ↔ « A · ORIGINAL » et « A/B égalisé » (badge ⚖), 8D → 360 en lecture, SMART sur PCM réel (décision « 3D Spatial · Musique calme · 80 % »), lecture en arrière-plan 15 s et écran éteint 12 s (session PLAYING, service au premier plan, notification), touches média pause/play/next, appel entrant simulé (PAUSED sur perte de focus, reprise après annulation), fichier supprimé → erreur rattrapée et morceau suivant lu, 0 crash / 0 ANR. **Non vérifié** : 15 tests d'écoute, mesures Pixel 6a, casque/Bluetooth, appels réels, écran verrouillé réel. Détails : [docs/releases/v0.5.1-alpha01.md](docs/releases/v0.5.1-alpha01.md).
@@ -145,33 +166,36 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 
 | Fonctionnalité | Statut | Remarque |
 |---|---|---|
-| Lecteur de musique local (import SAF sans copie, bibliothèque, file, seek, aléa, répétition, persistance, relance après fin de file) | TESTÉE JVM + ÉMULATEUR | 9 morceaux importés et lus sur émulateur Android 15 ; erreurs de fichier gérées ; depuis v0.6.0, Lecture après la fin de la file repart du premier morceau (`MusicSnapshot.isActive`) ; pas d'écoute réelle (émulateur sans audio) |
-| Chaîne DSP sur musique réelle (décodeur → PCM → EngineCore → 48 kHz stéréo PCM16) | TESTÉE JVM + ÉMULATEUR | 245 tests JVM (inchangés en v0.5.1.1, Media3 1.9.5) mesurés sur 7 pistes réelles et un MP3 CC0 de 3:30 ; format négocié et décodeur `c2.android.mp3.decoder` vérifiés sur émulateur ; écoute réelle non faite |
+| Lecteur de musique local (import SAF sans copie, bibliothèque, file, seek, aléa, répétition, persistance, relance après fin de file) | TESTÉE JVM + ÉMULATEUR (v0.6.0) | Validé sur émulateur Android 15 en v0.6.0 (9 morceaux, erreurs de fichier gérées, relance après fin de file) ; non re-testé sur appareil en v0.7.4 ; 366 tests JVM v0.7.4 ; pas d'écoute réelle |
+| Chaîne DSP sur musique réelle (décodeur → PCM → EngineCore → 48 kHz stéréo PCM16) | TESTÉE JVM (v0.7.4) ; émulateur v0.6.0 | 366 tests JVM v0.7.4 dont `RealMusicDspTest` (7 pistes réelles × 5 modes spatiaux) et `V074RegressionTest` (mesures oreille/plafond/SMART) ; écoute réelle **non vérifiée** |
 | Lecture en arrière-plan, MediaSession, notification | TESTÉE SUR ÉMULATEUR | Session PLAYING 25 s après touche Accueil, service au premier plan, notification visible ; écran verrouillé, casque et interruptions non testés (pas de matériel) |
-| A/B fiable (A bit-exact aligné 64 trames, mode égalisé séparé, actif aussi en SMART/MIX) | TESTÉE JVM + ÉMULATEUR | Fondu de changement de plan 4 ms, écart égalisé ≤ 0,27 dB ; bascule A/B vérifiée en mode statique et **sous SMART** (v0.6.0 : le bypass était ignoré en SMART/MIX avant correction) ; écoute réelle non faite |
-| SMART sur PCM réel (tempo, confiance, décision, libellé réel, reset sûr) | TESTÉE JVM + ÉMULATEUR | BPM affiché seulement si confiance ≥ 0,60 ; titre `SMART · <profil appliqué>` ; reset d'analyse sans effet sur la décision ; limites d'octave documentées |
-| Interface Plasma (7 pages HTML, 1 WebView, hors-ligne) | TESTÉE SUR ÉMULATEUR + JVM | 7 pages chargées et contrôles principaux vérifiés (Accueil, Modes, Studio, Presets, Visualiseur, Paramètres, Widget) ; fluidité sur téléphone non mesurée |
+| A/B fiable (A bit-exact aligné 64 trames, mode égalisé séparé, actif aussi en SMART/MIX) | TESTÉE JVM + ÉMULATEUR | Fondu de changement de plan 4 ms, écart égalisé ≤ 0,27 dB ; bascule A/B vérifiée en mode statique et **sous SMART** (v0.6.0 : le bypass était ignoré en SMART/MIX avant correction) ; v0.7.4 : bypass bit-exact et fondu couverts par les tests JVM ; écoute réelle non faite |
+| SMART sur PCM réel (hystérésis, silence, lissage, tempo, confiance, libellé réel) | TESTÉE JVM (v0.7.4) ; émulateur v0.6.0 | v0.7.4 : maintien 1,5 s, intervalle 6 s, silence qui maintient le profil, lissage ≤ 0,08/tick, `stableForMs`/`recentSwitches` (JVM) ; corrélation musicale réelle **non vérifiée** |
+| Interface Plasma (7 pages HTML, 1 WebView, hors-ligne) | PARTIELLEMENT VÉRIFIÉE (v0.7.4) | Pages réorganisées (accueil, Modes 30 modes, Presets, Studio, Paramètres) ; `node --check` + tests d'assets JVM ; rendu WebView réel **non vu** en v0.7.4 (validation émulateur partielle en v0.6.0) |
 | Traitement de Musicolet / audio système | NON SUPPORTÉ (API publique) | AudioEffect sur session tierce et effet global impossibles ; AudioPlaybackCapture = copie seulement ; voir `docs/OPEN_SOURCE_RESEARCH_V04.md` |
-| Moteur DSP (22 blocs, 29 modes, MIX, SMART, Auto EQ) | TERMINÉE ET TESTÉE (JVM) | Tests sur signaux synthétiques dont `DspProofTest` (EQ, basses, clarté, widener, bypass bit-à-bit, non-clipping, 5 modes spatiaux) ; écoute réelle non faite |
-| Sonic Core + 5 autres visualiseurs | TESTÉE SUR ÉMULATEUR | Les 6 rendus vus à l'écran avec le signal réel ; fluidité sur téléphone non mesurée |
-| Studio (EQ, Bass Engine, Clarté, A/B) | TERMINÉE ET TESTÉE (JVM + ÉMULATEUR) | Couches réelles appliquées en mode CUSTOM ; session Studio sauvegardée automatiquement (onglet + relance) ; A/B avec Bypass vérifié sur émulateur Android 15 |
-| 10 profils audio (Music…Neutral) | TERMINÉE ET TESTÉE (JVM) | 48 profils intégrés au total (29 modes + 10 audio + 4 démos + 5 casque) |
-| MIX / SMART (écrans, automatisation) | TESTÉE JVM + ÉMULATEUR | SMART vérifié en lecture réelle (profil, A/B, couches rapides) ; plans MIX/SMART testés JVM (bypass, couches rapides, gel du mouvement, échelle d'intensité) ; MIX n'a pas de contrôle sur les pages HTML (tiroir Outils ou widget 4×2 uniquement) |
-| Modes (catalogue, application) | TESTÉE JVM + ÉMULATEUR | Mode « Binaural / Headphone 3D » appliqué depuis l'onglet Modes → Accueil « Binaural / Headphone 3D », 2 couches ; DSP couvert par les tests JVM |
+| Moteur DSP (22 blocs, 30 modes, MIX, SMART, Auto EQ) | TESTÉE JVM (v0.7.4) | 366 tests JVM ; mesures v0.7.4 : aucune oreille muette, plafond 0,970, modes distincts ; écoute réelle **non vérifiée** |
+| 6 visualiseurs (Sonic Core, Waveform, Spectrum, Particle Field, Orbital, Neural) | PARTIELLEMENT VÉRIFIÉE (v0.7.4) | Mapping des clés réparé (`sonic_core`, `spectrum`, `orbital`) et testé JVM ; rendu réel dans la WebView **non vu** en v0.7.4 (vu sur émulateur en v0.4/v0.6) |
+| Studio (EQ, Bass Engine, Clarté, A/B, Contrôle du son) | TESTÉE JVM + ÉMULATEUR (v0.6.0) | Couches réelles, session sauvegardée et A/B vérifiés sur émulateur en v0.6.0 ; panneau « Contrôle du son » ajouté en v0.7.4 (compilé, rendu non vu) |
+| 10 profils audio (Music…Neutral) | TERMINÉE ET TESTÉE (JVM) | 49 profils intégrés au total (30 modes + 10 audio + 4 démos + 5 casque) |
+| MIX / SMART (automatisation, panneau page Modes) | TESTÉE JVM (v0.7.4) ; émulateur v0.6.0 | Plans MIX/SMART, bypass, couches rapides, gel du mouvement et échelle d'intensité testés JVM ; panneau Automatisation SMART/MIX ajouté sur la page Modes en v0.7.4 (rendu non vu) ; persistance runtime testée JVM |
+| Modes (catalogue 30 modes, application) | TESTÉE JVM (v0.7.4) ; émulateur v0.6.0 | Catalogue complet des 30 modes réels (description, fonctionnement, limites) ; activation réelle via `modeId` et intensité globale ; page non vue en v0.7.4 ; DSP couvert par les tests JVM |
 | Découvrir, Guide 14 fiches, Diagnostic | TESTÉE JVM + ÉMULATEUR (écrans ouverts) | Guide ouvert depuis la tuile « Guide » de l'Accueil ; Découvrir et Diagnostic (valeurs réelles) ouverts depuis Paramètres ; contenu des 14 fiches vérifié par `HelpContentTest` |
 | Accès rapide aux modes récents / historique des profils | NON IMPLÉMENTÉ | Absents de cette version (Phase 4 partielle) |
 | Head Tracking par capteurs du téléphone | PARTIELLE, HONNÊTE, TESTÉE SUR ÉMULATEUR | Approximation de l'orientation (vecteur de rotation, lissage, recentrage) ; pas un suivi de tête. Lacet/tangage réels vérifiés par injection de capteurs émulés |
 | Head Tracking natif / caméra | NON RÉALISABLE ICI | Non implémenté ; listé indisponible dans l'application |
-| Overlay flottant | TESTÉ SUR ÉMULATEUR | Voir rapport ; restrictions Android documentées |
+| Overlay flottant | CODE + COMPILATION VÉRIFIÉS (v0.7.4) ; NON TESTÉ SUR APPAREIL | Service de premier plan `specialUse`, permission `Settings.canDrawOverlays`, flux de réglage et carte Paramètres ; validation émulateur historique v0.3 non rejouée en v0.7.4 |
 | Profils, import/export, persistance | TERMINÉE ET TESTÉE (JVM) | Format JSON versionné |
-| Widgets, service de premier plan | TESTÉS SUR ÉMULATEUR (widget 4×2) | Widget 4×2 placé sur le lanceur Android 15 : statut réel « En lecture · <titre> », boutons Pause/Play, relance après fin de file ; widget 2×1 listé mais non placé ; launcher réel non testé |
-| Capture externe (AudioPlaybackCapture) | IMPLÉMENTÉE (bêta) | Consentement requis ; dépend des applications sources |
-| APK Release signé | CONSTRUIT ET VÉRIFIÉ | Signature v2, zipalign, hash vérifié après téléchargement anonyme |
+| Widgets, service de premier plan | TESTÉS SUR ÉMULATEUR (widget 4×2, v0.6.0) | Widget 4×2 placé sur le lanceur Android 15 : statut réel « En lecture · <titre> », boutons Pause/Play, relance après fin de file ; widget 2×1 listé mais non placé ; launcher réel non testé ; non re-testé en v0.7.4 |
+| Capture externe (AudioPlaybackCapture) | PARTIELLEMENT VÉRIFIÉE (bêta) | Consentement requis ; dépend des applications sources ; capture réelle (Musicolet, streaming) **non vérifiée** |
+| APK Release signé (v0.7.4-alpha01) | CONSTRUIT ET VÉRIFIÉ | Signature v2, zipalign, SHA-256 `137002df…` identique après téléchargement de l'asset `SonicSphere.apk` (27 524 705 o, versionCode 14) |
+| README, liens de téléchargement et notes de version | VÉRIFIÉ AUTOMATIQUEMENT | Bloc « Dernière version publiée » synchronisé avec la release `v0.7.4-alpha01` ; contrôle `README Release Check` (`.github/workflows/readme-release-check.yml`, `scripts/check_readme_release.py`) ; règle permanente `docs/RELEASE_MAINTENANCE.md` |
+| Validation audio réelle / appareil physique (v0.7.4) | NON VÉRIFIÉE | Aucun appareil ni sortie audio dans l'environnement : écoute, WebView réelle, overlay, capture externe, latence/CPU non testés (voir `docs/TEST_REPORT_V074.md`) |
 
 ## Limites connues
 
 - Pas de traitement audio système global : Android ne le permet pas sans root ni contournement. Sonic Sphere traite ses propres sources et, en bêta, les flux d'applications qui autorisent la capture.
-- La spatialisation est un rendu binaire stéréo (HRTF-lite local) : ce n'est pas un système multicanal physique.
+- **v0.7.4-alpha01 non vérifiée sur appareil** : aucun téléphone ni sortie audio dans l'environnement ; écoute réelle, rendu WebView réel, overlay, capture externe réelle, latence et CPU ne sont pas testés (DSP validé par tests JVM et mesures numériques uniquement).
+- La spatialisation est un rendu binaire stéréo (HRTF-lite paramétrique local) : ce n'est pas un système multicanal physique ; pas de HRTF mesurée ni de décodage/certification Dolby Atmos (le profil « Atmos-inspired » reste non certifié).
 - Le suivi de tête par capteurs est une approximation ; le vrai suivi natif nécessite un périphérique compatible et une API dédiée, absent de cette version.
 - Les profils casque sont génériques par catégorie (Android ne révèle pas le modèle).
 - L'égaliseur du Studio est graphique (pas de Q/fréquence libres).
@@ -179,12 +203,18 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 - SMART peut confondre double temps et temps simple ; depuis v0.5.1 la voix seule (confiance 0,25) et l'acoustique (0,34) masquent leur BPM, qui n'est affiché que si la confiance est suffisante.
 - Émulateur sans sortie audio : aucun test d'écoute n'a été fait ; les chiffres CPU/RSS de l'émulateur ne représentent pas un Pixel 6a.
 - Illustration de notification : l'URI `file://` du stockage privé n'est pas lisible par SystemUI (journal ENOENT) ; la pochette s'affiche dans l'application (cosmétique, préexistant).
-- Interface HTML (pages gérées par le propriétaire) : « MIX » n'a pas de bouton sur les pages ; la langue et le thème clair ne couvrent que `settings.html` ; l'orbe Power est un interrupteur de traitement (ON = traité, OFF = bypass) et ne lance la lecture qu'au second appui depuis l'arrêt ; des valeurs d'exemple des pages sont visibles ~1 s avant le premier état sur appareil lent. Changements HTML recommandés : `docs/PRODUCT_AUDIT_V06.md` §9.
+- Interface HTML (pages gérées par le propriétaire) : la langue et le thème clair ne couvrent que `settings.html` ; l'orbe Power est un interrupteur de traitement (ON = traité, OFF = bypass) et ne lance la lecture qu'au second appui depuis l'arrêt ; des valeurs d'exemple des pages sont visibles ~1 s avant le premier état sur appareil lent. Le panneau Automatisation SMART/MIX est disponible sur la page Modes depuis v0.7.4 (rendu réel non vu).
 - Après la fin de la file, l'état affiché par le widget peut rester « En pause » ~1 s pendant la reconnexion du service avant de passer à « En lecture · <titre> ».
-- L'état SMART n'est pas conservé au redémarrage (l'application redémarre en standby avec le mode et les couches rapides enregistrés).
+- Persistance MIX/SMART : l'état runtime (`sonicsphere.automation-state` v1) est testé JVM ; la restauration réelle après redémarrage sur appareil n'est pas re-vérifiée en v0.7.4.
 
 ## Documentation
 
+- [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md) — **règle permanente** README / dernière release publiée, liens de téléchargement, checklist et contrôle automatique
+- [docs/RELEASE_NOTES_V074.md](docs/RELEASE_NOTES_V074.md) — notes de version détaillées v0.7.4-alpha01
+- [docs/releases/v0.7.4-alpha01.md](docs/releases/v0.7.4-alpha01.md) — fiche de release v0.7.4-alpha01
+- [docs/AUDIT_V074.md](docs/AUDIT_V074.md) — audit v0.7.4 (matrice Problème / Cause / Preuve / Correction, historique Git)
+- [docs/TEST_REPORT_V074.md](docs/TEST_REPORT_V074.md) — rapport de test et statuts honnêtes v0.7.4-alpha01
+- [docs/OPEN_SOURCE_RESEARCH_V074.md](docs/OPEN_SOURCE_RESEARCH_V074.md) — recherche open source v0.7.4 (13 projets, aucune dépendance intégrée)
 - [docs/PRODUCT_AUDIT_V07.md](docs/PRODUCT_AUDIT_V07.md) — audit produit complet v0.7.0 (écarts, corrections, tests, limites, validations restantes)
 - [docs/PRODUCT_AUDIT_V06.md](docs/PRODUCT_AUDIT_V06.md) — audit produit complet v0.6.0
 - [docs/TEST_REPORT_V0731.md](docs/TEST_REPORT_V0731.md) — audit produit et rapport de version v0.7.3.1-alpha01
@@ -193,9 +223,11 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 - [docs/VOLUME_CONTROL_V072.md](docs/VOLUME_CONTROL_V072.md) — volume logiciel indépendant 0–150 %
 - [docs/VISUALIZATIONS_V072.md](docs/VISUALIZATIONS_V072.md) — audit et réparation des 6 visualisations
 - [docs/NAVIGATION_VALIDATION_V072.md](docs/NAVIGATION_VALIDATION_V072.md) — navigation et bouton Paramètres
-- [docs/TEST_REPORT_V072.md](docs/TEST_REPORT_V072.md) — rapport de tests v0.7.3.1-alpha01
+- [docs/TEST_REPORT_V072.md](docs/TEST_REPORT_V072.md) — rapport de tests v0.7.2-alpha01 (historique)
 - [docs/PIXEL6A_VALIDATION_CHECKLIST.md](docs/PIXEL6A_VALIDATION_CHECKLIST.md) — protocole de validation physique
-- [docs/releases/v0.7.3.1-alpha01.md](docs/releases/v0.7.3.1-alpha01.md) — notes de release v0.7.3.1-alpha01
+- [docs/releases/v0.7.3.1-alpha01.md](docs/releases/v0.7.3.1-alpha01.md) — fiche de release v0.7.3.1-alpha01 (historique)
+- [docs/releases/v0.7.3-alpha01.md](docs/releases/v0.7.3-alpha01.md) — fiche de release v0.7.3-alpha01 (historique)
+- [docs/releases/v0.7.2-alpha01.md](docs/releases/v0.7.2-alpha01.md) — fiche de release v0.7.2-alpha01 (historique)
 - [docs/PRODUCT_AUDIT_V071.md](docs/PRODUCT_AUDIT_V071.md) — audit produit et rapport de version v0.7.1-alpha01
 - [docs/ARCHITECTURE_V071.md](docs/ARCHITECTURE_V071.md) — architecture v0.7.1 (séparation spatial/automation, persistance, DSP)
 - [docs/DSP_VALIDATION_V071.md](docs/DSP_VALIDATION_V071.md) — validation DSP chiffrée (48 kHz)
@@ -229,3 +261,7 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 
 Sous Windows : `gradlew.bat testDebugUnitTest lintDebug assembleDebug assembleRelease`.  
 JDK 17, Android SDK API 35. La signature de release utilise `keystore.properties` ou les variables `RELEASE_KEYSTORE_*` (voir [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md)) ; aucun secret n'est stocké dans le dépôt.
+
+### Règle permanente — README et téléchargement
+
+À chaque version publiée (alpha, bêta ou stable), le README de `main` doit pointer vers l'APK de la dernière release réellement publiée (asset `SonicSphere.apk` vérifié), avec la date de publication, le `versionCode`, le SHA-256, les nouveautés et les liens vers les notes de version et la release. Règle complète, gestion des échecs et checklist : [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md). Contrôle automatique : `python3 scripts/check_readme_release.py --repo fan2grandblue-sudo/SonicSphere --download-apk` et workflow `README Release Check` (`.github/workflows/readme-release-check.yml`).

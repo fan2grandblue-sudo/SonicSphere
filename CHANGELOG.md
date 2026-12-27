@@ -23,6 +23,9 @@ Version sur branche `v0.7.4-alpha01` (non fusionnée dans `main`). APK Release s
 - `V074RegressionTest` (5 tests : oreille jamais muette, plafond/niveau, clés visualiseurs + `modeIdFor`, SMART silence, lissage intensité).
 - `docs/OPEN_SOURCE_RESEARCH_V074.md` (13 projets, licences, activité, Android) ; aucune dépendance ajoutée.
 
+### Documentation
+- README resynchronisé sur la dernière release publiée (`v0.7.4-alpha01`) : bloc « Dernière version publiée » (date UTC, versionCode, lien APK, SHA-256, taille, release GitHub, notes), statuts et limites mis à jour. Règle permanente de maintenance README / liens de téléchargement : `docs/RELEASE_MAINTENANCE.md` (référencée dans `CONTRIBUTING.md` et `docs/BUILD_AND_INSTALL.md`). Contrôle automatique : `scripts/check_readme_release.py` et workflow `README Release Check` (`.github/workflows/readme-release-check.yml`).
+
 ### Limites
 - Écoute réelle, rendu WebView, overlay sur appareil, capture externe réelle, latence/CPU : **non vérifiés** (aucun appareil). Voir `docs/TEST_REPORT_V074.md`.
 - HRTF-lite paramétrique uniquement ; pas de HRTF mesurée ni de décodage/certification Dolby Atmos (le profil « Atmos-inspired » reste non certifié).
