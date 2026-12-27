@@ -696,8 +696,45 @@ class SmartEngine(val sampleRate: Int = 48000) {
     /** Estimated structure segments since the last reset (bounded to 16). */
     val structureHistory: List<SectionSegment> get() = structure.history
 
+    // v0.11: rolling mono buffer at the source sample rate, downsampled to 16 kHz for YAMNet.
+    private val yamnetFrameSamples = 15600
+    private val yamnetSourceSamples = (sampleRate * yamnetFrameSamples) / 16000
+    private val audioRing = FloatArray(if (yamnetSourceSamples > 0) yamnetSourceSamples else 1)
+    private var audioRingPos = 0
+    private var audioRingFilled = 0
+
     /** Audio thread: feed the signal that is actually being processed. */
-    fun analyze(l: FloatArray, r: FloatArray, frames: Int) = analyzer.analyze(l, r, frames)
+    fun analyze(l: FloatArray, r: FloatArray, frames: Int) {
+        for (n in 0 until frames) {
+            val lv = if (n < l.size) l[n] else 0f
+            val rv = if (n < r.size) r[n] else 0f
+            val safeL = if (lv.isFinite()) lv else 0f
+            val safeR = if (rv.isFinite()) rv else 0f
+            val mono = 0.5f * (safeL + safeR)
+            audioRing[audioRingPos] = mono
+            audioRingPos++
+            if (audioRingPos >= audioRing.size) audioRingPos = 0
+            if (audioRingFilled < audioRing.size) audioRingFilled++
+        }
+        analyzer.analyze(l, r, frames)
+    }
+
+    /** Control thread: latest ~0.975 s of audio downsampled to 16 kHz, or empty if not enough yet. */
+    fun audioSnapshot16k(): FloatArray {
+        if (audioRingFilled < audioRing.size || audioRing.size % yamnetFrameSamples != 0) return FloatArray(0)
+        val factor = audioRing.size / yamnetFrameSamples
+        val out = FloatArray(yamnetFrameSamples)
+        val start = (audioRingPos - audioRing.size + audioRing.size) % audioRing.size
+        for (i in 0 until yamnetFrameSamples) {
+            var sum = 0f
+            for (j in 0 until factor) {
+                val idx = (start + i * factor + j) % audioRing.size
+                sum += audioRing[idx]
+            }
+            out[i] = (sum / factor).coerceIn(-1f, 1f)
+        }
+        return out
+    }
 
     fun updateConfig(cfg: SmartConfig) {
         config = cfg
@@ -715,6 +752,9 @@ class SmartEngine(val sampleRate: Int = 48000) {
 
     fun reset() {
         analyzer.reset()
+        audioRingPos = 0
+        audioRingFilled = 0
+        java.util.Arrays.fill(audioRing, 0f)
         currentDecision = null
         candidateProfile = null
         candidateSinceMs = 0L
@@ -804,7 +844,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         // and never touches the audio thread).
         // v0.10: optional ML model runs asynchronously on a worker; this call never blocks and only
         // reads a fresh cached result. Without a model (the shipped state) nothing changes.
-        aiHost.submit(m, mem, section, nowMs, config.aiEnabled, config.aiEconomyMode)
+        aiHost.submit(m, mem, section, nowMs, config.aiEnabled, config.aiEconomyMode, audioSnapshot16k())
         val ai = if (config.aiEnabled) aiHost.fresh(nowMs) else null
         val understanding = try {
             MusicalUnderstandingEngine.estimate(

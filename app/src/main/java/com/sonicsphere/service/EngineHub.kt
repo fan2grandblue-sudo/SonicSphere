@@ -77,6 +77,7 @@ import com.sonicsphere.core.smart.SmartConfig
 import com.sonicsphere.core.smart.SmartDecision
 import com.sonicsphere.core.smart.SmartEngine
 import com.sonicsphere.core.smart.SmartPersonality
+import com.sonicsphere.core.smart.YamnetMusicModel
 import com.sonicsphere.core.spatial.HeadTracking
 import com.sonicsphere.core.spatial.HeadTrackingConfig
 import com.sonicsphere.core.spatial.HeadTrackingMethod
@@ -324,7 +325,7 @@ class EngineHub private constructor(private val appContext: Context) {
     // ------------------------------------------------------------------ engine
     val engine = EngineCore(SAMPLE_RATE, 2048)
     val telemetry: EngineTelemetry get() = engine.telemetry
-    val smart = SmartEngine(SAMPLE_RATE)
+    val smart = SmartEngine(SAMPLE_RATE).also { it.aiHost.attach(YamnetMusicModel(appContext)) }
     val mix = MixEngine(Random())
     /** v0.5 local music player: library + Media3 MediaController bound to MusicService. */
     val music: MusicController = MusicController(appContext) { onMusicChanged() }

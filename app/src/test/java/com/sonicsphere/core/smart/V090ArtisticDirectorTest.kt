@@ -170,7 +170,7 @@ class V090ArtisticDirectorTest {
         val fake = object : AiMusicModel {
             override val name = "FakeModel"; override val version = "1"
             override fun isAvailable() = true
-            override fun infer(features: AnalysisMetrics, memory: MemorySnapshot, section: SectionType) =
+            override fun infer(audio: FloatArray, sampleRate: Int, features: AnalysisMetrics, memory: MemorySnapshot, section: SectionType) =
                 listOf(AtmosphereHypothesis(Atmosphere.WARM, 1f))
         }
         val withModel = MusicalUnderstandingEngine.estimate(metrics(), mem(), SectionType.VERSE, fake)

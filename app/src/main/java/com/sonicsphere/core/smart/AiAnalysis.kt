@@ -96,6 +96,7 @@ class AiAnalysisHost(
         nowMs: Long,
         enabled: Boolean,
         economy: Boolean,
+        audioSnapshot: FloatArray? = null,
     ) {
         if (closed) { availability = AiAvailability.CLOSED; return }
         val m = model
@@ -112,10 +113,11 @@ class AiAnalysisHost(
         val snapshot = metrics.copy()
         val mem = memory
         val sec = section
+        val audio = audioSnapshot?.copyOf() ?: FloatArray(0)
         try {
             worker.execute {
                 try {
-                    val result = runCatching { m.infer(snapshot, mem, sec) }
+                    val result = runCatching { m.infer(audio, 16000, snapshot, mem, sec) }
                     val raw = result.getOrNull()
                     if (raw == null) {
                         // Model failure: explicit error state, the previous result (if any) expires

@@ -34,7 +34,7 @@ class V010AiAnalysisTest {
     ) : AiMusicModel {
         var calls = 0
         override fun isAvailable(): Boolean = available
-        override fun infer(features: AnalysisMetrics, memory: MemorySnapshot, section: SectionType): List<AtmosphereHypothesis> {
+        override fun infer(audio: FloatArray, sampleRate: Int, features: AnalysisMetrics, memory: MemorySnapshot, section: SectionType): List<AtmosphereHypothesis> {
             calls++
             if (fail) throw IllegalStateException("modèle défaillant")
             return output

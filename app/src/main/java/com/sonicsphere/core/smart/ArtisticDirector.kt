@@ -70,7 +70,13 @@ interface AiMusicModel {
     val name: String
     val version: String
     fun isAvailable(): Boolean = false
-    fun infer(features: AnalysisMetrics, memory: MemorySnapshot, section: SectionType): List<AtmosphereHypothesis> = emptyList()
+    /**
+     * Real inference. [audio] is a 16 kHz mono float waveform (range -1..1) covering ~0.975 s when
+     * available; an empty array means "no audio available" and the model must return no hypotheses
+     * rather than inventing any. Runs off the audio thread (called from AiAnalysisHost's worker).
+     */
+    fun infer(audio: FloatArray = FloatArray(0), sampleRate: Int = 16000,
+              features: AnalysisMetrics, memory: MemorySnapshot, section: SectionType): List<AtmosphereHypothesis> = emptyList()
 }
 
 /**
@@ -154,7 +160,7 @@ object MusicalUnderstandingEngine {
         // Optional ML model: kept strictly additive and bounded so a model can never dominate silently.
         var modelName: String? = null
         if (model != null && model.isAvailable()) {
-            val extra = runCatching { model.infer(m, mem, section) }.getOrDefault(emptyList())
+            val extra = runCatching { model.infer(FloatArray(0), 0, m, mem, section) }.getOrDefault(emptyList())
             for (h in extra) if (h.atmosphere in logits) logits[h.atmosphere] = logits.getValue(h.atmosphere) + 1.0f * clamp01(h.probability)
             modelName = "${model.name} ${model.version}"
         }

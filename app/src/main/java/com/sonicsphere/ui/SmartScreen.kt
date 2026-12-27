@@ -254,16 +254,16 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     Text("Modèle IA local (option)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
                     ToggleRow(
                         title = "Autoriser un modèle IA local",
-                        subtitle = "Aucun modèle ML n'est intégré dans cette version : l'analyse reste DSP. Ce réglage contrôle l'appel éventuel à un modèle local compatible lorsqu'il sera disponible ; il ne bloque jamais le thread audio.",
+                        subtitle = "YAMNet (Apache 2.0) est intégré et tourne hors du thread audio. Ce réglage autorise ou désactive son appel ; il ne bloque jamais le thread audio. Les tags YAMNet restent des hypothèses acoustiques, pas une compréhension émotionnelle.",
                         checked = cfg.aiEnabled,
                         onCheckedChange = { enabled ->
                             push(cfg.copy(aiEnabled = enabled))
-                            notify(if (enabled) "Modèle IA local : autorisé (aucun modèle intégré)" else "Modèle IA local : désactivé")
+                            notify(if (enabled) "Modèle IA local : autorisé (YAMNet)" else "Modèle IA local : désactivé")
                         },
                     )
                     ToggleRow(
                         title = "Mode économie de ressources",
-                        subtitle = "Espace les inférences IA (sans effet tant qu'aucun modèle n'est intégré).",
+                        subtitle = "Espace les inférences YAMNet (7 s en mode économie).",
                         checked = cfg.aiEconomyMode,
                         onCheckedChange = { eco ->
                             push(cfg.copy(aiEconomyMode = eco))
