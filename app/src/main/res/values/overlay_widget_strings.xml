@@ -8,6 +8,7 @@
     <string name="ow_overlay_status_playing">En lecture · %1$s</string>
     <string name="ow_overlay_bypass_line">Bypass actif — son original, aucun traitement</string>
     <string name="ow_overlay_mode">Mode : %1$s</string>
+    <string name="ow_overlay_mode_automation">%1$s · base %2$s</string>
     <string name="ow_overlay_intensity">Intensité %1$d %%</string>
     <string name="ow_overlay_intensity_desc">Intensité globale</string>
     <string name="ow_overlay_bypass">Bypass</string>
@@ -31,6 +32,7 @@
     <string name="ow_widget_music_fallback">Musique locale</string>
     <string name="ow_widget_bypass_status">Bypass — son original</string>
     <string name="ow_widget_mode">Mode : %1$s</string>
+    <string name="ow_widget_mode_automation">%1$s · base %2$s</string>
     <string name="ow_widget_bypass_mode">Bypass — aucun traitement</string>
     <string name="ow_widget_mode_placeholder">Mode : —</string>
     <string name="ow_widget_intensity_label">Intensité</string>
@@ -51,4 +53,8 @@
     <string name="ow_widget_mix_on">MIX ✓</string>
     <string name="ow_widget_smart">SMART</string>
     <string name="ow_widget_smart_on">SMART ✓</string>
+    <string name="ow_widget_mode_cycle">MODE</string>
+    <string name="ow_widget_mode_cycle_desc">Changer le mode spatial (3D/4D/8D/16D/360)</string>
+    <string name="ow_widget_intensity_up">+</string>
+    <string name="ow_widget_intensity_down">−</string>
 </resources>

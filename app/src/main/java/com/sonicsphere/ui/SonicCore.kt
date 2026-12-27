@@ -83,6 +83,12 @@ class VisualFrame {
     var seq: Long = 0L
     var waveSeq: Long = 0L
     var version by mutableStateOf(0L)
+    // Animation clock and reusable neural-network scratch buffers (no per-frame allocations).
+    var animTime: Float = 0f
+    val neuralInner = Array(18) { Offset.Zero }
+    val neuralOuter = Array(18) { Offset.Zero }
+    val neuralInnerAct = FloatArray(18)
+    val neuralOuterAct = FloatArray(18)
 
     fun update(hub: EngineHub) {
         hub.copySpectrum(spectrum)
@@ -90,6 +96,13 @@ class VisualFrame {
         sourceCount = hub.copySources(sources)
         seq = hub.spectrumSeq
         waveSeq = hub.waveSeq
+    }
+
+    /** Clears stale audio data when playback stops so paused views never look live. */
+    fun clearAudio() {
+        spectrum.fill(0f)
+        wave.fill(0f)
+        sourceCount = 0
     }
 
     /** True when the engine has published at least one real analysis frame since [mark]. */
@@ -125,7 +138,7 @@ fun SonicCoreView(
 ) {
     val frame = remember(hub) { VisualFrame() }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val playing = state.playing && !state.bypass
+    val playing = state.playing
     val energySaving = state.energyMode
     var autoLight by remember { mutableStateOf(false) }
     var avgFrameMs by remember { mutableFloatStateOf(16f) }
@@ -159,8 +172,10 @@ fun SonicCoreView(
                         else -> 16_000_000L
                     }
                     if (lastUpdateNanos == 0L || now - lastUpdateNanos >= interval) {
+                        val dt = if (lastUpdateNanos == 0L) 0f else (now - lastUpdateNanos) / 1_000_000_000f
                         lastUpdateNanos = now
                         frame.update(hub)
+                        if (latestPlaying) frame.animTime += dt else frame.clearAudio()
                         frame.version++
                         if (latestTreatment != lastTreatment) {
                             lastTreatment = latestTreatment
@@ -180,7 +195,8 @@ fun SonicCoreView(
             val version = frame.version
             val f = flare
             if (size.width <= 0f || size.height <= 0f) return@Canvas
-            val time = version.toFloat() * 0.016f
+            val time = if (playing) frame.animTime else 0f
+            @Suppress("UNUSED_VARIABLE") val unusedVersion = version
             val levels = state.levels
             val peak = levels.peak.coerceIn(0f, 1.5f)
             val rms = (levels.rms * 4f).coerceIn(0f, 1f)
@@ -620,16 +636,20 @@ private fun DrawScope.drawNeural(frame: VisualFrame, time: Float, rms: Float, li
     val spec = frame.spectrum
     val innerCount = 12
     val outerCount = 18
-    val inner = Array(innerCount) { i ->
+    val inner = frame.neuralInner
+    val outer = frame.neuralOuter
+    val innerAct = frame.neuralInnerAct
+    val outerAct = frame.neuralOuterAct
+    for (i in 0 until innerCount) {
         val a = i.toFloat() / innerCount * 2f * PI.toFloat() - PI.toFloat() / 2f + time * 0.05f
-        Offset(c.x + cos(a) * maxR * 0.48f, c.y + sin(a) * maxR * 0.48f)
+        inner[i] = Offset(c.x + cos(a) * maxR * 0.48f, c.y + sin(a) * maxR * 0.48f)
+        innerAct[i] = spec[(i * 4) % 48].coerceIn(0f, 1f)
     }
-    val outer = Array(outerCount) { i ->
+    for (i in 0 until outerCount) {
         val a = i.toFloat() / outerCount * 2f * PI.toFloat() - PI.toFloat() / 2f - time * 0.03f
-        Offset(c.x + cos(a) * maxR, c.y + sin(a) * maxR)
+        outer[i] = Offset(c.x + cos(a) * maxR, c.y + sin(a) * maxR)
+        outerAct[i] = spec[(i * 48 / outerCount + 6) % 48].coerceIn(0f, 1f)
     }
-    val innerAct = FloatArray(innerCount) { spec[(it * 4) % 48].coerceIn(0f, 1f) }
-    val outerAct = FloatArray(outerCount) { spec[(it * 48 / outerCount + 6) % 48].coerceIn(0f, 1f) }
     // Connections: inner ring neighbours + inner to outer.
     for (i in 0 until innerCount) {
         val a = innerAct[i]

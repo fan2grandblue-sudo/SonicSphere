@@ -13,6 +13,9 @@ import com.sonicsphere.core.dsp.FilterType
 import com.sonicsphere.core.dsp.HaasUnit
 import com.sonicsphere.core.dsp.Limiter
 import com.sonicsphere.core.dsp.LoudnessBalance
+import com.sonicsphere.core.dsp.LoudnessMode
+import com.sonicsphere.core.dsp.LoudnessNormalizer
+import com.sonicsphere.core.dsp.LoudnessSettings
 import com.sonicsphere.core.dsp.ReverbUnit
 import com.sonicsphere.core.dsp.Widener
 import com.sonicsphere.core.spatial.AmbisonicsUnit
@@ -54,6 +57,29 @@ class EngineTelemetry {
     @Volatile var clippingInput: Boolean = false
     /** Gain currently applied by the optional loudness-matched A/B mode (1.0 when off). */
     @Volatile var loudnessMatchGain: Float = 1f
+    /** Current loudness-normalisation gain in dB (0 when OFF). */
+    @Volatile var loudnessGainDb: Float = 0f
+    /** Current independent software-volume gain in dB (0 dB = 100 %, -120 dB = mute). */
+    @Volatile var volumeGainDb: Float = 0f
+    /** Latest integrated loudness measured on the pre-DSP input (NaN until enough audio). */
+    @Volatile var measuredLufs: Float = Float.NaN
+    /** Latest measured peak of the pre-DSP input in dBFS. */
+    @Volatile var measuredPeakDb: Float = -120f
+    /** Origin of the normalisation estimate: "measured", "metadata", "cache" or "". */
+    @Volatile var normalizationSource: String = ""
+    /** True when the bypassed (A) signal currently goes through the safety limiter. */
+    @Volatile var bypassThroughLimiter: Boolean = false
+    /** Number of 400 ms EBU blocks measured since the last reset (0 when OFF). */
+    @Volatile var loudnessBlocks: Long = 0L
+    // v0.14 diagnostics: correlate audible perturbations with engine operations.
+    /** Number of compiled plans applied to the graph (any plan change). */
+    @Volatile var planSwaps: Long = 0L
+    /** Number of fade-out/fade-in swaps (output-path changes: bypass or loudness match). */
+    @Volatile var swapFades: Long = 0L
+    /** Number of limiter resets caused by a swap fade. */
+    @Volatile var limiterResets: Long = 0L
+    /** Longest single render block since reset (ns). */
+    @Volatile var maxBlockNanos: Long = 0L
 }
 
 // ---------------------------------------------------------------------------
@@ -142,7 +168,12 @@ internal class CompiledPlan(
 class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
 
     companion object {
-        const val MAX_SPATIAL = 4
+        // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
+        // of the 5 spatial types owns SPATIAL_SLOTS_PER_TYPE slots so multilayer modes (4 x 16D)
+        // keep their independent units, while a layer change can no longer hand one type's
+        // smoothed mix to another type: the old type keeps fading out in its own unit.
+        const val SPATIAL_SLOTS_PER_TYPE = 4
+        const val MAX_SPATIAL = 5 * SPATIAL_SLOTS_PER_TYPE
         const val SPECTRUM_BANDS = 48
         const val WAVE_POINTS = 256
         const val FFT_SIZE = 1024
@@ -225,6 +256,29 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     // --- Visual sources ---
     private val vis = Array(MAX_VIS) { LayerVis() }
     @Volatile private var visCount = 0
+    /** When false (app in background), the FFT and waveform feeding the UI are skipped. */
+    @Volatile var visualizerActive: Boolean = true
+
+    // --- Loudness normalisation + independent software volume (v0.7.2) ---
+    @Volatile private var normSettings: LoudnessSettings = LoudnessSettings()
+    @Volatile private var normConfigRevision: Long = 0L
+    private var lastNormConfigRevision: Long = -1L
+    private var lastNormMode: LoudnessMode = LoudnessMode.OFF
+    @Volatile private var normSeedLufs: Float = Float.NaN
+    @Volatile private var normSeedPeak: Float = 0f
+    @Volatile private var normSeedLabel: String = ""
+    @Volatile private var normSeedRevision: Long = 0L
+    private var lastNormSeedRevision: Long = -1L
+    private val loudnessNorm = LoudnessNormalizer(sampleRate)
+    private var smoothNormGain = 1f
+    private var normGainCoeff = 0.001f
+    private var lastNormTransitionMs = -1
+    @Volatile private var volumeTargetGain = 1f
+    private var smoothVolumeGain = 1f
+    private val volumeGainCoeff = DspMath.smoothingCoeff(sampleRate, 30f)
+    // Once the output stage ran while bypass is active, stay on the limited path until bypass is left
+    // (avoids a 64-sample latency jump when volume returns to 100 % while bypass stays on).
+    private var bypassOutputLatched = false
 
     // --- Control state ---
     @Volatile private var pendingPlan: CompiledPlan? = null
@@ -259,6 +313,69 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private var avgBlockNanos = 0f
     private var lastSpectTime = -1L
 
+    // --- v0.14 continuous plan adaptation (audio thread only) ---
+    // Wet mixes and tone gains are smoothed instead of jumping when a layer is added or removed.
+    // Previous plans are kept while their wet amount decays to zero so a disappearing layer fades
+    // out with its state intact (no click, no silence, no limiter reset).
+    private var blockWetK = 0.01f
+    private val spatialMixSmooth = FloatArray(MAX_SPATIAL)
+    private val spatialMixStart = FloatArray(MAX_SPATIAL)
+    private val spatialPrev = arrayOfNulls<SpatialPlan>(MAX_SPATIAL)
+    private var immersiveMixSmooth = 0f
+    private var immersivePrev: ImmersivePlan? = null
+    private var ambisonicsMixSmooth = 0f
+    private var ambisonicsPrev: AmbisonicsPlan? = null
+    private var reverbMixSmooth = 0f
+    private var reverbPrev: ReverbPlan? = null
+    private var haasMixSmooth = 0f
+    private var haasPrev: HaasPlan? = null
+    private var widenerMixSmooth = 0f
+    private var widenerPrev: WidenerPlan? = null
+    private var crossfeedMixSmooth = 0f
+    private var crossfeedPrev: CrossfeedPlan? = null
+    private var bassMixSmooth = 0f
+    private var bassPrevBoost = 0f
+    private var bassPrevHarm = 0f
+    private var bassPrevActive = false
+    private val toneGainSmooth = FloatArray(8)
+    private val toneGainApplied = FloatArray(8) { Float.NaN }
+    // v0.15: parameter smoothing for layers whose parameters can change while they stay active
+    // (SMART adapting width/air/delay/room/boost). NaN = not initialised yet.
+    private var immersiveWidthSmooth = Float.NaN
+    private var immersiveAirSmooth = Float.NaN
+    private var immersiveReflSmooth = Float.NaN
+    private var reverbRoomSmooth = Float.NaN
+    private var reverbDampSmooth = Float.NaN
+    private var reverbWidthSmooth = Float.NaN
+    private var reverbPreDelaySmooth = Float.NaN
+    private var haasDelaySmooth = Float.NaN
+    private var widenerWidthSmooth = Float.NaN
+    private var widenerBassMonoSmooth = Float.NaN
+    private var crossfeedLevelSmooth = Float.NaN
+    private var bassBoostSmooth = Float.NaN
+    private var bassHarmSmooth = Float.NaN
+
+    private fun approach(current: Float, target: Float): Float {
+        val t = if (target.isFinite()) target else 0f
+        if (current == t) return t
+        val next = current + (t - current) * blockWetK
+        return if (abs(t - next) < 1e-4f) t else next
+    }
+
+    /** Same as [approach] but snaps to the first target instead of sweeping from an initial 0. */
+    private fun approachInit(current: Float, target: Float): Float =
+        if (current.isNaN()) target else approach(current, target)
+
+    /** First slot of the group owned by a spatial effect type (v0.15). */
+    private fun spatialSlotGroupFor(t: EffectType): Int = when (t) {
+        EffectType.SPATIAL_3D -> 0
+        EffectType.BINAURAL -> 1
+        EffectType.ORBIT_4D -> 2
+        EffectType.ORBIT_8D -> 3
+        EffectType.LAYER_16D -> 4
+        else -> -1
+    }
+
     init {
         masterGainCoeff = DspMath.smoothingCoeff(sampleRate, 30f)
         bypassCoeff = DspMath.smoothingCoeff(sampleRate, 4f)
@@ -281,6 +398,36 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         pendingPlan = compile(params)
     }
 
+    /**
+     * Updates the loudness-normalisation settings (control thread). Picked up at the next block
+     * boundary without recompiling the effect plan, so the current playback is never restarted.
+     */
+    fun setLoudness(settings: LoudnessSettings) {
+        normSettings = settings.sanitized()
+        normConfigRevision++
+    }
+
+    /**
+     * Sets the independent software volume. [percent] is 0..150 (100 = unity), [muted] forces
+     * silence while keeping the selected percentage. Smoothed over 30 ms; independent from the
+     * DSP effects, MIX, SMART and the loudness normaliser.
+     */
+    fun setVolume(percent: Int, muted: Boolean) {
+        val p = percent.coerceIn(0, 150)
+        volumeTargetGain = if (muted) 0f else p / 100f
+    }
+
+    /**
+     * Seeds the normaliser for a new track (control thread): loudness estimate (LUFS) from
+     * ReplayGain/R128 tags or a cached measurement, peak (linear) when known, and its origin.
+     */
+    fun setTrackSeed(lufs: Float = Float.NaN, peakLinear: Float = 0f, source: String = "") {
+        normSeedLufs = if (lufs.isFinite() && lufs in -80f..10f) lufs else Float.NaN
+        normSeedPeak = if (peakLinear.isFinite() && peakLinear > 0f) peakLinear.coerceAtMost(4f) else 0f
+        normSeedLabel = source
+        normSeedRevision++
+    }
+
     /** Resets every DSP unit (call when the stream restarts or the device changes). */
     fun reset() {
         Arrays.fill(dryL, 0f); Arrays.fill(dryR, 0f)
@@ -300,18 +447,59 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         bypassBlend = if (plan.bypass) 1f else 0f
         matchRmsDry = 0f; matchRmsWet = 0f; matchGainDry = 1f; matchGainWet = 1f
         telemetry.loudnessMatchGain = 1f
+        // Stream restart / seek / track change: restart the loudness measurement from the seed.
+        // The normaliser keeps its settings; after a restart the gain ramps from unity toward
+        // the target over the configured transition (never a hard jump on the first block).
+        loudnessNorm.configure(normSettings)
+        loudnessNorm.reset(normSeedLufs, normSeedPeak, normSeedLabel)
+        lastNormConfigRevision = normConfigRevision
+        lastNormSeedRevision = normSeedRevision
+        lastNormMode = normSettings.mode
+        lastNormTransitionMs = normSettings.transitionMs
+        normGainCoeff = DspMath.smoothingCoeff(sampleRate, normSettings.transitionMs.toFloat())
+        smoothNormGain = 1f
+        smoothVolumeGain = volumeTargetGain
+        telemetry.loudnessGainDb = DspMath.gainToDb(smoothNormGain)
+        telemetry.volumeGainDb = DspMath.gainToDb(smoothVolumeGain)
+        telemetry.measuredLufs = Float.NaN
+        telemetry.measuredPeakDb = -120f
+        telemetry.normalizationSource = loudnessNorm.sourceLabel
+        telemetry.bypassThroughLimiter = false
+        visCount = 0
+        bypassOutputLatched = false
         queuedPlan = null
         fadeOutActive = false
         swapFade = 1f
         fadeInHold = 0
         hasRendered = false
         timeSec = 0f
+        // v0.14 continuous adaptation state.
+        for (i in 0 until MAX_SPATIAL) { spatialMixSmooth[i] = 0f; spatialPrev[i] = null }
+        immersiveMixSmooth = 0f; immersivePrev = null
+        ambisonicsMixSmooth = 0f; ambisonicsPrev = null
+        reverbMixSmooth = 0f; reverbPrev = null
+        haasMixSmooth = 0f; haasPrev = null
+        widenerMixSmooth = 0f; widenerPrev = null
+        crossfeedMixSmooth = 0f; crossfeedPrev = null
+        bassMixSmooth = 0f; bassPrevBoost = 0f; bassPrevHarm = 0f; bassPrevActive = false
+        for (i in 0 until 8) { toneGainSmooth[i] = 0f; toneGainApplied[i] = Float.NaN }
+        immersiveWidthSmooth = Float.NaN; immersiveAirSmooth = Float.NaN; immersiveReflSmooth = Float.NaN
+        reverbRoomSmooth = Float.NaN; reverbDampSmooth = Float.NaN; reverbWidthSmooth = Float.NaN; reverbPreDelaySmooth = Float.NaN
+        haasDelaySmooth = Float.NaN
+        widenerWidthSmooth = Float.NaN; widenerBassMonoSmooth = Float.NaN
+        crossfeedLevelSmooth = Float.NaN
+        bassBoostSmooth = Float.NaN; bassHarmSmooth = Float.NaN
+        telemetry.planSwaps = 0L; telemetry.swapFades = 0L; telemetry.limiterResets = 0L; telemetry.maxBlockNanos = 0L
     }
 
-    /** True when moving from [old] to [new] changes which effects produce the output. */
+    /**
+     * True when moving from [old] to [new] changes the output path itself (bypass or A/B loudness
+     * match). v0.14: adding/removing an effect layer no longer triggers a fade to silence and a
+     * limiter reset. The signal stays continuous through smoothed wet mixes and preserved effect
+     * state, so SMART Immersive adapting its artistic layers never cuts the audio.
+     */
     private fun needsSwapFade(old: CompiledPlan, new: CompiledPlan): Boolean =
-        old.bypass != new.bypass || old.loudnessMatch != new.loudnessMatch ||
-            old.activeTypes != new.activeTypes || old.spatial.size != new.spatial.size
+        old.bypass != new.bypass || old.loudnessMatch != new.loudnessMatch
 
     /** Applies the 4 ms swap fade to one block and swaps the queued plan once fully faded out. */
     private fun applySwapFade(n: Int, outL: FloatArray, outR: FloatArray) {
@@ -341,6 +529,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 applyPlan(next)
                 // Drop the old plan's look-ahead tail so it cannot interleave with the new plan.
                 limiter.reset()
+                telemetry.limiterResets++
                 fadeInHold = limiter.lookahead
             }
         }
@@ -406,6 +595,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         var bassOn = false; var bassMix = 0f; var bassBoost = 0f; var bassHarm = 0f
 
         val spatial = ArrayList<SpatialPlan>(MAX_SPATIAL)
+        val spatialTypeCount = IntArray(5)
         var immersivePlan: ImmersivePlan? = null
         var ambisonicsPlan: AmbisonicsPlan? = null
         var reverbPlan: ReverbPlan? = null
@@ -427,34 +617,42 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             val pr = l.params
             types += l.type
             when (l.type) {
-                EffectType.SPATIAL_3D -> if (spatial.size < MAX_SPATIAL) {
-                    spatial += SpatialPlan(
-                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = false,
-                        speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
-                        baseDistance = l.param("depth", 0.25f), focus = l.param("focus", 0f),
-                        stereoKeep = l.param("width", 0.6f), hrtf = l.param("hrtf", 0.45f),
-                        phaseRad = 0f, wobble = 0f, rhythm = 0f,
-                    )
-                }
-                EffectType.BINAURAL -> if (spatial.size < MAX_SPATIAL) {
-                    spatial += SpatialPlan(
-                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = false,
-                        speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
-                        baseDistance = l.param("distance", 0.3f), focus = l.param("focus", 0f),
-                        stereoKeep = l.param("width", 0.7f) * 0.35f, hrtf = l.param("hrtf", 1f),
-                        phaseRad = 0f, wobble = 0f, rhythm = 0f,
-                    )
-                }
-                EffectType.ORBIT_4D, EffectType.ORBIT_8D, EffectType.LAYER_16D -> if (spatial.size < MAX_SPATIAL) {
-                    spatial += SpatialPlan(
-                        slot = spatial.size, type = l.type, mix = m, gain = g, moving = true,
-                        speedHz = l.param("speed", 0.15f), radius = l.param("radius", 0.8f),
-                        depth = l.param("depth", 0.35f), elevationAmount = l.param("elevation", 0.25f),
-                        baseDistance = l.param("distance", 0.35f), focus = 0f,
-                        stereoKeep = l.param("stereoKeep", 0.25f), hrtf = l.param("hrtf", 0.65f),
-                        phaseRad = l.param("phase", 0f) * DspMath.TWO_PI, wobble = l.param("wobble", 0.15f),
-                        rhythm = l.param("rhythm", 0f),
-                    )
+                EffectType.SPATIAL_3D, EffectType.BINAURAL, EffectType.ORBIT_4D, EffectType.ORBIT_8D, EffectType.LAYER_16D -> {
+                    val group = spatialSlotGroupFor(l.type)
+                    val occurrence = if (group >= 0) spatialTypeCount[group] else SPATIAL_SLOTS_PER_TYPE
+                    if (group >= 0 && occurrence < SPATIAL_SLOTS_PER_TYPE) {
+                        spatialTypeCount[group] = occurrence + 1
+                        val slot = group * SPATIAL_SLOTS_PER_TYPE + occurrence
+                        // v0.7.4: SPATIAL_3D is static placement; ORBIT types move; BINAURAL is
+                        // ITD/head-shadow. v0.15: the slot is keyed by (type, occurrence), never
+                        // by list position.
+                        val cand = when (l.type) {
+                            EffectType.SPATIAL_3D -> SpatialPlan(
+                                slot = slot, type = l.type, mix = m, gain = g, moving = false,
+                                speedHz = 0f, radius = l.param("width", 0.6f) * 0.55f, depth = 0f, elevationAmount = l.param("elevation", 0f),
+                                baseDistance = l.param("depth", 0.25f), focus = l.param("focus", 0f),
+                                stereoKeep = l.param("stereoKeep", l.param("width", 0.6f)), hrtf = l.param("hrtf", 0.45f),
+                                phaseRad = 0.5f, wobble = 0f, rhythm = 0f,
+                            )
+                            EffectType.BINAURAL -> SpatialPlan(
+                                slot = slot, type = l.type, mix = m, gain = g, moving = false,
+                                speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
+                                baseDistance = l.param("distance", 0.3f), focus = l.param("focus", 0f),
+                                stereoKeep = l.param("stereoKeep", l.param("width", 0.7f)), hrtf = l.param("hrtf", 1f),
+                                phaseRad = 0f, wobble = 0f, rhythm = 0f,
+                            )
+                            else -> SpatialPlan(
+                                slot = slot, type = l.type, mix = m, gain = g, moving = true,
+                                speedHz = l.param("speed", 0.15f), radius = l.param("radius", 0.8f),
+                                depth = l.param("depth", 0.35f), elevationAmount = l.param("elevation", 0.25f),
+                                baseDistance = l.param("distance", 0.35f), focus = 0f,
+                                stereoKeep = l.param("stereoKeep", 0.7f), hrtf = l.param("hrtf", 0.65f),
+                                phaseRad = l.param("phase", 0f) * DspMath.TWO_PI, wobble = l.param("wobble", 0.15f),
+                                rhythm = l.param("rhythm", 0f),
+                            )
+                        }
+                        spatial += cand
+                    }
                 }
                 EffectType.IMMERSIVE -> {
                     val cand = ImmersivePlan(m, g, l.param("width", 0.75f), l.param("air", 0.6f), l.param("reflections", 0.6f))
@@ -575,22 +773,34 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // Reverb / haas / widener / crossfeed parameters are pushed right before use.
         limiter.ceiling = pl.limiterCeiling
         limiter.releaseMs = pl.limiterReleaseMs
-        // Tone stack
-        toneAny = pl.toneActive
+        // Tone gains are smoothed per block in render() (v0.14): no coefficient jump on plan swap.
+    }
+
+    /** Applies smoothed tone gains (audio thread): continuous coefficient updates, no click. */
+    private fun updateToneSmooth(pl: CompiledPlan) {
+        var any = false
         for (i in 0 until 8) {
-            val g = pl.toneGains[i]
+            val target = if (pl.toneActive) pl.toneGains[i] else 0f
+            val g = approach(toneGainSmooth[i], target)
+            toneGainSmooth[i] = g
             if (abs(g) < 0.05f) {
                 if (toneOn[i]) {
                     toneOn[i] = false
                     toneL[i].setIdentity(); toneR[i].setIdentity()
+                    toneGainApplied[i] = 0f
                 }
             } else {
-                val f = min(toneFreqs[i], sampleRate * 0.45f)
-                toneL[i].set(toneTypes[i], sampleRate, f, toneQ[i], g)
-                toneR[i].set(toneTypes[i], sampleRate, f, toneQ[i], g)
-                toneOn[i] = true
+                any = true
+                if (toneGainApplied[i].isNaN() || abs(toneGainApplied[i] - g) > 0.005f) {
+                    val f = min(toneFreqs[i], sampleRate * 0.45f)
+                    toneL[i].set(toneTypes[i], sampleRate, f, toneQ[i], g)
+                    toneR[i].set(toneTypes[i], sampleRate, f, toneQ[i], g)
+                    toneOn[i] = true
+                    toneGainApplied[i] = g
+                }
             }
         }
+        toneAny = any
     }
 
     // -----------------------------------------------------------------------
@@ -604,6 +814,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     fun render(inL: FloatArray, inR: FloatArray, outL: FloatArray, outR: FloatArray, frames: Int) {
         val n = min(frames, maxFrames)
         val t0 = System.nanoTime()
+        // Per-block smoothing coefficient (~40 ms time constant), independent of the block size.
+        blockWetK = (1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.040f))).coerceIn(0.001f, 1f)
 
         val pending = pendingPlan
         if (pending != null) {
@@ -612,18 +824,39 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 // Another request arrived during the fade-out: the latest plan wins.
                 queuedPlan = pending
             } else if (hasRendered && needsSwapFade(plan, pending)) {
-                // Fade the current output out first; the new plan is applied and faded in at zero.
+                // Output-path change only (bypass / A/B loudness match): short fade to zero so the
+                // path switch cannot click, then the new plan is applied and faded in.
                 queuedPlan = pending
                 fadeOutActive = true
+                telemetry.swapFades++
             } else {
                 plan = pending
                 applyPlan(pending)
                 queuedPlan = null
+                telemetry.planSwaps++
             }
         }
         val pl = plan
 
         if (masterGainCoeff <= 0f) { masterGainCoeff = 0.002f; bypassCoeff = 0.02f }
+
+        // Loudness settings / track seeds arrive from the control thread as volatile hand-offs.
+        val ns = normSettings
+        if (normConfigRevision != lastNormConfigRevision) {
+            lastNormConfigRevision = normConfigRevision
+            // Any mode change (including OFF -> TRACK or TRACK -> OFF) is applied through the
+            // sample-by-sample smoothing below, never by a hard jump of smoothNormGain.
+            lastNormMode = ns.mode
+            loudnessNorm.configure(ns)
+        }
+        if (normSeedRevision != lastNormSeedRevision) {
+            lastNormSeedRevision = normSeedRevision
+            loudnessNorm.reset(normSeedLufs, normSeedPeak, normSeedLabel)
+        }
+        if (ns.transitionMs != lastNormTransitionMs) {
+            lastNormTransitionMs = ns.transitionMs
+            normGainCoeff = DspMath.smoothingCoeff(sampleRate, ns.transitionMs.toFloat())
+        }
 
         // Sanitize input (NaN / Inf never reach the graph).
         for (i in 0 until n) {
@@ -633,11 +866,29 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             dryL[i] = l; dryR[i] = r
         }
 
-        // True bypass: once the short crossfade is complete, skip the whole graph.
-        // The optional loudness-matched A/B mode keeps rendering the graph in the background
-        // so it can measure the processed level that the listener will hear when switching to B.
-        if (pl.bypass && bypassBlend > 0.995f && !pl.loudnessMatch) {
+        // Loudness analysis always runs on the pre-DSP PCM, before the effects and the gain.
+        val normActive = ns.mode != LoudnessMode.OFF
+        if (normActive) loudnessNorm.process(dryL, dryR, n)
+        val volumeNeutral = volumeTargetGain == 1f && smoothVolumeGain == 1f
+        // Keep the output stage (and its smoothing) active while a normalisation gain is still
+        // ramping back to unity after a mode/seed change, so bypass cannot jump abruptly.
+        val gainSettling = smoothNormGain != 1f
+        val outputStageActive = normActive || !volumeNeutral || pl.loudnessMatch || gainSettling
+        if (!pl.bypass) bypassOutputLatched = false else if (outputStageActive) bypassOutputLatched = true
+
+        // True bypass: once the crossfade is complete AND no output-stage gain is active, the
+        // original signal is copied bit-exactly (limiter included, latency handled upstream).
+        // With normalisation or a non-unity software volume, the output stage below still applies
+        // so these two controls stay independent from the effects and from bypass.
+        if (pl.bypass && bypassBlend > 0.995f && !pl.loudnessMatch && !normActive && volumeNeutral && !gainSettling && !bypassOutputLatched) {
             telemetry.loudnessMatchGain = 1f
+            telemetry.loudnessGainDb = 0f
+            telemetry.volumeGainDb = 0f
+            telemetry.measuredLufs = loudnessNorm.integratedLufs
+            telemetry.measuredPeakDb = DspMath.gainToDb(if (loudnessNorm.truePeakLinear > 0f) loudnessNorm.truePeakLinear else loudnessNorm.samplePeakLinear)
+            telemetry.normalizationSource = loudnessNorm.sourceLabel
+            telemetry.bypassThroughLimiter = false
+            telemetry.loudnessBlocks = loudnessNorm.measuredBlocks
             for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
             applySwapFade(n, outL, outR)
             publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)
@@ -654,12 +905,29 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             adaptiveBass.targetShare = ab.targetShare
             adaptiveBass.process(workL, workR, n, sampleRate)
         }
-        if (pl.bassActive) {
-            bass.boostDb = pl.bassBoostDb
-            bass.harmonics = pl.bassHarmonics
-            bass.process(workL, workR, n)
+        // Bass: smoothed presence (v0.14) so layer add/remove never clicks.
+        val bassStart = bassMixSmooth
+        bassMixSmooth = approach(bassMixSmooth, if (pl.bassActive) 1f else 0f)
+        if (pl.bassActive) { bassPrevActive = true; bassPrevBoost = pl.bassBoostDb; bassPrevHarm = pl.bassHarmonics }
+        if (pl.bassActive || (bassPrevActive && (bassMixSmooth > 0.001f || bassStart > 0.001f))) {
+            val tBoost = if (pl.bassActive) pl.bassBoostDb else bassPrevBoost
+            val tHarm = if (pl.bassActive) pl.bassHarmonics else bassPrevHarm
+            bassBoostSmooth = approachInit(bassBoostSmooth, tBoost)
+            bassHarmSmooth = approachInit(bassHarmSmooth, tHarm)
+            bass.boostDb = bassBoostSmooth
+            bass.harmonics = bassHarmSmooth
+            if (bassStart >= 0.999f && bassMixSmooth >= 0.999f) {
+                bass.process(workL, workR, n)
+            } else {
+                System.arraycopy(workL, 0, tmpL, 0, n); System.arraycopy(workR, 0, tmpR, 0, n)
+                bass.process(workL, workR, n)
+                blendWetRamp(workL, workR, tmpL, tmpR, n, bassStart, bassMixSmooth, 1f)
+            }
+        } else if (!pl.bassActive) {
+            bassPrevActive = false
         }
         if (pl.eqActive) eq.process(workL, workR, n)
+        updateToneSmooth(pl)
         if (toneAny) {
             for (i in 0 until 8) {
                 if (!toneOn[i]) continue
@@ -672,19 +940,65 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         }
 
         // 2. Spatial stage (parallel blend) -----------------------------------
-        val hasImmersive = pl.immersive != null
-        val hasAmbisonics = pl.ambisonics != null
-        if (pl.spatial.isNotEmpty() || hasImmersive || hasAmbisonics) {
+        // v0.14: wet mixes are smoothed and the previous plan is kept while it fades out. A layer
+        // that SMART adds or removes therefore fades in/out continuously without touching the
+        // limiter or the rest of the graph.
+        for (s in 0 until MAX_SPATIAL) {
+            spatialMixStart[s] = spatialMixSmooth[s]
+            // v0.15: each slot belongs to one spatial type, so a plan change can never hand an
+            // old type's smoothed mix to a different type. Lookup is allocation-free.
+            var cur: SpatialPlan? = null
+            for (k in 0 until pl.spatial.size) {
+                val c = pl.spatial[k]
+                if (c.slot == s) { cur = c; break }
+            }
+            if (cur != null) spatialPrev[s] = cur
+            spatialMixSmooth[s] = approach(spatialMixSmooth[s], cur?.mix ?: 0f)
+            if (cur == null && spatialMixSmooth[s] <= 0.001f) spatialPrev[s] = null
+        }
+        val immersiveStart = immersiveMixSmooth
+        immersiveMixSmooth = approach(immersiveMixSmooth, pl.immersive?.mix ?: 0f)
+        val immersiveNew = pl.immersive
+        if (immersiveNew != null) {
+            if (immersivePrev == null && immersiveStart <= 0.001f) {
+                immersiveWidthSmooth = immersiveNew.width
+                immersiveAirSmooth = immersiveNew.air
+                immersiveReflSmooth = immersiveNew.reflections
+            } else {
+                immersiveWidthSmooth = approachInit(immersiveWidthSmooth, immersiveNew.width)
+                immersiveAirSmooth = approachInit(immersiveAirSmooth, immersiveNew.air)
+                immersiveReflSmooth = approachInit(immersiveReflSmooth, immersiveNew.reflections)
+            }
+            immersivePrev = immersiveNew
+        } else if (immersiveMixSmooth <= 0.001f) immersivePrev = null
+        val ambisonicsStart = ambisonicsMixSmooth
+        ambisonicsMixSmooth = approach(ambisonicsMixSmooth, pl.ambisonics?.mix ?: 0f)
+        if (pl.ambisonics != null) ambisonicsPrev = pl.ambisonics
+        else if (ambisonicsMixSmooth <= 0.001f) ambisonicsPrev = null
+
+        var anySpatial = false
+        for (s in 0 until MAX_SPATIAL) {
+            if (spatialPrev[s] != null && (spatialMixSmooth[s] > 0.001f || spatialMixStart[s] > 0.001f)) anySpatial = true
+        }
+        val hasImmersive = immersivePrev != null && (immersiveMixSmooth > 0.001f || immersiveStart > 0.001f)
+        val hasAmbisonics = ambisonicsPrev != null && (ambisonicsMixSmooth > 0.001f || ambisonicsStart > 0.001f)
+        if (anySpatial || hasImmersive || hasAmbisonics) {
             System.arraycopy(workL, 0, spInL, 0, n)
             System.arraycopy(workR, 0, spInR, 0, n)
             Arrays.fill(accL, 0, n, 0f)
             Arrays.fill(accR, 0, n, 0f)
-            var sumMix = 0f
+            var sumStart = 0f
+            var sumEnd = 0f
+            val invN = 1f / n
             var visIdx = 0
 
-            for (sp in pl.spatial) {
-                sumMix += sp.mix
-                val unit = spatialUnits[sp.slot]
+            for (s in 0 until MAX_SPATIAL) {
+                val sp = spatialPrev[s] ?: continue
+                val w0 = spatialMixStart[s]
+                val w1 = spatialMixSmooth[s]
+                if (w0 <= 0.001f && w1 <= 0.001f) continue
+                sumStart += w0; sumEnd += w1
+                val unit = spatialUnits[s]
                 var off = 0
                 while (off < n) {
                     val bn = min(SUB_BLOCK, n - off)
@@ -692,39 +1006,45 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                     unit.process(spInL, spInR, unitL, unitR, off, bn, poseScratch[0], poseScratch[1], poseScratch[2], sp.stereoKeep, sp.hrtf)
                     off += bn
                 }
-                val g = sp.mix * sp.gain
                 for (i in 0 until n) {
-                    accL[i] += unitL[i] * g
-                    accR[i] += unitR[i] * g
+                    val w = (w0 + (w1 - w0) * (i * invN)) * sp.gain
+                    accL[i] += unitL[i] * w
+                    accR[i] += unitR[i] * w
                 }
                 if (visIdx < MAX_VIS) {
                     val v = vis[visIdx++]
                     computePose(sp, timeSec + n.toFloat() / sampleRate, poseScratch)
-                    v.type = sp.type; v.mix = sp.mix; v.azimuthRad = poseScratch[0]; v.elevation = poseScratch[1]; v.distance = poseScratch[2]
+                    v.type = sp.type; v.mix = w1; v.azimuthRad = poseScratch[0]; v.elevation = poseScratch[1]; v.distance = poseScratch[2]
                 }
             }
 
-            pl.immersive?.let { im ->
-                sumMix += im.mix
+            if (hasImmersive) {
+                val im = immersivePrev!!
+                val w0 = immersiveStart
+                val w1 = immersiveMixSmooth
+                sumStart += w0; sumEnd += w1
                 System.arraycopy(spInL, 0, unitL, 0, n)
                 System.arraycopy(spInR, 0, unitR, 0, n)
-                immersive.width = im.width
-                immersive.air = im.air
-                immersive.reflections = im.reflections
+                immersive.width = if (immersiveWidthSmooth.isNaN()) im.width else immersiveWidthSmooth
+                immersive.air = if (immersiveAirSmooth.isNaN()) im.air else immersiveAirSmooth
+                immersive.reflections = if (immersiveReflSmooth.isNaN()) im.reflections else immersiveReflSmooth
                 immersive.process(unitL, unitR, n)
-                val g = im.mix * im.gain
                 for (i in 0 until n) {
-                    accL[i] += unitL[i] * g
-                    accR[i] += unitR[i] * g
+                    val w = (w0 + (w1 - w0) * (i * invN)) * im.gain
+                    accL[i] += unitL[i] * w
+                    accR[i] += unitR[i] * w
                 }
                 if (visIdx < MAX_VIS) {
                     val v = vis[visIdx++]
-                    v.type = EffectType.IMMERSIVE; v.mix = im.mix; v.azimuthRad = 0f; v.elevation = 0.2f; v.distance = 0.15f
+                    v.type = EffectType.IMMERSIVE; v.mix = w1; v.azimuthRad = 0f; v.elevation = 0.2f; v.distance = 0.15f
                 }
             }
 
-            pl.ambisonics?.let { am ->
-                sumMix += am.mix
+            if (hasAmbisonics) {
+                val am = ambisonicsPrev!!
+                val w0 = ambisonicsStart
+                val w1 = ambisonicsMixSmooth
+                sumStart += w0; sumEnd += w1
                 var off = 0
                 while (off < n) {
                     val bn = min(SUB_BLOCK, n - off)
@@ -732,22 +1052,23 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                     ambisonics.process(spInL, spInR, unitL, unitR, off, bn, rot, am.speakerAngle, am.binaural)
                     off += bn
                 }
-                val g = am.mix * am.gain
                 for (i in 0 until n) {
-                    accL[i] += unitL[i] * g
-                    accR[i] += unitR[i] * g
+                    val w = (w0 + (w1 - w0) * (i * invN)) * am.gain
+                    accL[i] += unitL[i] * w
+                    accR[i] += unitR[i] * w
                 }
                 if (visIdx < MAX_VIS) {
                     val v = vis[visIdx++]
-                    v.type = EffectType.AMBISONICS; v.mix = am.mix
+                    v.type = EffectType.AMBISONICS; v.mix = w1
                     v.azimuthRad = DspMath.TWO_PI * am.rotationSpeed * (timeSec + n.toFloat() / sampleRate) + headYawRad
                     v.elevation = 0f; v.distance = 0.25f
                 }
             }
             visCount = visIdx
 
-            val dryRemain = max(0f, 1f - sumMix)
             for (i in 0 until n) {
+                val sm = sumStart + (sumEnd - sumStart) * (i * invN)
+                val dryRemain = max(0f, 1f - sm)
                 var l = spInL[i] * dryRemain + accL[i]
                 var r = spInR[i] * dryRemain + accR[i]
                 if (!DspMath.isFinite(l)) l = 0f
@@ -759,40 +1080,94 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         }
 
         // 3. Space stage ------------------------------------------------------
-        pl.reverb?.let { rv ->
-            reverb.roomSize = rv.room
-            reverb.damping = rv.damping
-            reverb.width = rv.width
-            reverb.preDelayMs = rv.preDelayMs
-            reverb.processWet(workL, workR, wetL, wetR, n)
-            val g = rv.mix * rv.gain
-            for (i in 0 until n) {
-                workL[i] += wetL[i] * g
-                workR[i] += wetR[i] * g
+        val reverbStart = reverbMixSmooth
+        reverbMixSmooth = approach(reverbMixSmooth, pl.reverb?.mix ?: 0f)
+        val reverbNew = pl.reverb
+        if (reverbNew != null) {
+            if (reverbPrev == null && reverbStart <= 0.001f) {
+                reverbRoomSmooth = reverbNew.room; reverbDampSmooth = reverbNew.damping
+                reverbWidthSmooth = reverbNew.width; reverbPreDelaySmooth = reverbNew.preDelayMs
+            } else {
+                reverbRoomSmooth = approachInit(reverbRoomSmooth, reverbNew.room)
+                reverbDampSmooth = approachInit(reverbDampSmooth, reverbNew.damping)
+                reverbWidthSmooth = approachInit(reverbWidthSmooth, reverbNew.width)
+                reverbPreDelaySmooth = approachInit(reverbPreDelaySmooth, reverbNew.preDelayMs)
+            }
+            reverbPrev = reverbNew
+        } else if (reverbMixSmooth <= 0.001f) reverbPrev = null
+        reverbPrev?.let { rv ->
+            val w0 = reverbStart; val w1 = reverbMixSmooth
+            if (w0 > 0.001f || w1 > 0.001f) {
+                reverb.roomSize = if (reverbRoomSmooth.isNaN()) rv.room else reverbRoomSmooth
+                reverb.damping = if (reverbDampSmooth.isNaN()) rv.damping else reverbDampSmooth
+                reverb.width = if (reverbWidthSmooth.isNaN()) rv.width else reverbWidthSmooth
+                reverb.preDelayMs = if (reverbPreDelaySmooth.isNaN()) rv.preDelayMs else reverbPreDelaySmooth
+                reverb.processWet(workL, workR, wetL, wetR, n)
+                val invN = 1f / n
+                for (i in 0 until n) {
+                    val g = (w0 + (w1 - w0) * (i * invN)) * rv.gain
+                    workL[i] += wetL[i] * g
+                    workR[i] += wetR[i] * g
+                }
             }
         }
-        pl.haas?.let { h ->
-            haas.delayMs = h.delayMs
-            haas.mix = h.send
-            haas.process(workL, workR, n)
+        haasMixSmooth = approach(haasMixSmooth, pl.haas?.send ?: 0f)
+        val haasNew = pl.haas
+        if (haasNew != null) {
+            if (haasPrev == null && haasMixSmooth <= 0.001f) haasDelaySmooth = haasNew.delayMs
+            else haasDelaySmooth = approachInit(haasDelaySmooth, haasNew.delayMs)
+            haasPrev = haasNew
+        } else if (haasMixSmooth <= 0.001f) haasPrev = null
+        haasPrev?.let { h ->
+            if (haasMixSmooth > 0.001f) {
+                haas.delayMs = if (haasDelaySmooth.isNaN()) h.delayMs else haasDelaySmooth
+                haas.mix = haasMixSmooth
+                haas.process(workL, workR, n)
+            }
         }
 
         // 4. Stereo stage -----------------------------------------------------
-        pl.widener?.let { w ->
-            System.arraycopy(workL, 0, tmpL, 0, n)
-            System.arraycopy(workR, 0, tmpR, 0, n)
-            widener.width = w.width
-            widener.bassMonoHz = w.bassMonoHz
-            widener.protectMono = w.protectMono
-            widener.process(workL, workR, n, sampleRate)
-            blendWet(workL, workR, tmpL, tmpR, n, w.mix, w.gain)
+        val widenerStart = widenerMixSmooth
+        widenerMixSmooth = approach(widenerMixSmooth, pl.widener?.mix ?: 0f)
+        val widenerNew = pl.widener
+        if (widenerNew != null) {
+            if (widenerPrev == null && widenerStart <= 0.001f) {
+                widenerWidthSmooth = widenerNew.width; widenerBassMonoSmooth = widenerNew.bassMonoHz
+            } else {
+                widenerWidthSmooth = approachInit(widenerWidthSmooth, widenerNew.width)
+                widenerBassMonoSmooth = approachInit(widenerBassMonoSmooth, widenerNew.bassMonoHz)
+            }
+            widenerPrev = widenerNew
+        } else if (widenerMixSmooth <= 0.001f) widenerPrev = null
+        widenerPrev?.let { w ->
+            val w0 = widenerStart; val w1 = widenerMixSmooth
+            if (w0 > 0.001f || w1 > 0.001f) {
+                System.arraycopy(workL, 0, tmpL, 0, n)
+                System.arraycopy(workR, 0, tmpR, 0, n)
+                widener.width = if (widenerWidthSmooth.isNaN()) w.width else widenerWidthSmooth
+                widener.bassMonoHz = if (widenerBassMonoSmooth.isNaN()) w.bassMonoHz else widenerBassMonoSmooth
+                widener.protectMono = w.protectMono
+                widener.process(workL, workR, n, sampleRate)
+                blendWetRamp(workL, workR, tmpL, tmpR, n, w0, w1, w.gain)
+            }
         }
-        pl.crossfeed?.let { c ->
-            System.arraycopy(workL, 0, tmpL, 0, n)
-            System.arraycopy(workR, 0, tmpR, 0, n)
-            crossfeed.level = c.level
-            crossfeed.process(workL, workR, n)
-            blendWet(workL, workR, tmpL, tmpR, n, c.mix, c.gain)
+        val crossfeedStart = crossfeedMixSmooth
+        crossfeedMixSmooth = approach(crossfeedMixSmooth, pl.crossfeed?.mix ?: 0f)
+        val crossfeedNew = pl.crossfeed
+        if (crossfeedNew != null) {
+            if (crossfeedPrev == null && crossfeedStart <= 0.001f) crossfeedLevelSmooth = crossfeedNew.level
+            else crossfeedLevelSmooth = approachInit(crossfeedLevelSmooth, crossfeedNew.level)
+            crossfeedPrev = crossfeedNew
+        } else if (crossfeedMixSmooth <= 0.001f) crossfeedPrev = null
+        crossfeedPrev?.let { c ->
+            val w0 = crossfeedStart; val w1 = crossfeedMixSmooth
+            if (w0 > 0.001f || w1 > 0.001f) {
+                System.arraycopy(workL, 0, tmpL, 0, n)
+                System.arraycopy(workR, 0, tmpR, 0, n)
+                crossfeed.level = if (crossfeedLevelSmooth.isNaN()) c.level else crossfeedLevelSmooth
+                crossfeed.process(workL, workR, n)
+                blendWetRamp(workL, workR, tmpL, tmpR, n, w0, w1, c.gain)
+            }
         }
 
         // 5. Dynamics stage ---------------------------------------------------
@@ -853,77 +1228,144 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             for (i in 0 until n) { workL[i] *= g; workR[i] *= g }
         }
 
-        // 7. Mandatory safety limiter -----------------------------------------
-        limiter.process(workL, workR, n, sampleRate)
-        val limGr = limiter.meterMaxGrDb
-        limiter.resetMeter()
-
-        // 7b. Optional loudness-matched A/B: bring both the dry and the wet signal to the
-        // same short-term RMS (the quieter of the two) with slow gain smoothing, so the
-        // louder version is not preferred automatically. Off by default.
-        var dryGain = 1f
-        var wetGain = 1f
-        if (pl.loudnessMatch) {
-            var dryPow = 0.0
-            var wetPow = 0.0
-            for (i in 0 until n) {
-                val dl = dryL[i]; val dr = dryR[i]
-                val wl = workL[i]; val wr = workR[i]
-                dryPow += dl * dl + dr * dr
-                wetPow += wl * wl + wr * wr
-            }
-            val pd = (dryPow / (2.0 * n)).toFloat()
-            val pw = (wetPow / (2.0 * n)).toFloat()
-            val kRms = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.4f))
-            val kGain = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.08f))
-            matchRmsDry += (pd - matchRmsDry) * kRms
-            matchRmsWet += (pw - matchRmsWet) * kRms
-            val target = min(matchRmsDry, matchRmsWet)
-            // Amplitude gains: sqrt of the power ratio so the matched RMS really equals the quieter signal.
-            val gd = if (matchRmsDry > 1e-9f) sqrt(target / matchRmsDry) else 1f
-            val gw = if (matchRmsWet > 1e-9f) sqrt(target / matchRmsWet) else 1f
-            matchGainDry += (gd.coerceIn(0.25f, 1f) - matchGainDry) * kGain
-            matchGainWet += (gw.coerceIn(0.25f, 1f) - matchGainWet) * kGain
-            dryGain = matchGainDry
-            wetGain = matchGainWet
-        } else if (matchGainDry != 1f || matchGainWet != 1f) {
-            matchGainDry = 1f; matchGainWet = 1f; matchRmsDry = 0f; matchRmsWet = 0f
-        }
-
-        // 8. Bypass crossfade + final output ----------------------------------
         val bypassTarget = if (pl.bypass) 1f else 0f
-        if (bypassBlend != bypassTarget) {
-            for (i in 0 until n) {
-                bypassBlend += (bypassTarget - bypassBlend) * bypassCoeff
+        // The output stage (loudness normalisation / software volume) stays active in bypass;
+        // only the neutral case (OFF + 100 % + no A/B loudness match) keeps the historical
+        // fast path and the original wet-limiter-only structure, so bit-exact bypass is preserved.
+        var limGr: Float
+        if (!outputStageActive) {
+            // Historical path: effects -> master gain -> limiter -> bypass crossfade.
+            limiter.process(workL, workR, n, sampleRate)
+            limGr = limiter.meterMaxGrDb
+            limiter.resetMeter()
+            if (bypassBlend != bypassTarget) {
+                for (i in 0 until n) {
+                    bypassBlend += (bypassTarget - bypassBlend) * bypassCoeff
+                    val b = DspMath.clamp(bypassBlend, 0f, 1f)
+                    var l = workL[i] * (1f - b) + dryL[i] * b
+                    var r = workR[i] * (1f - b) + dryR[i] * b
+                    if (!DspMath.isFinite(l)) l = 0f
+                    if (!DspMath.isFinite(r)) r = 0f
+                    outL[i] = DspMath.clamp(l, -1.5f, 1.5f)
+                    outR[i] = DspMath.clamp(r, -1.5f, 1.5f)
+                }
+                if (abs(bypassTarget - bypassBlend) < 1e-4f) bypassBlend = bypassTarget
+            } else {
                 val b = DspMath.clamp(bypassBlend, 0f, 1f)
-                var l = workL[i] * (1f - b) * wetGain + dryL[i] * b * dryGain
-                var r = workR[i] * (1f - b) * wetGain + dryR[i] * b * dryGain
-                if (!DspMath.isFinite(l)) l = 0f
-                if (!DspMath.isFinite(r)) r = 0f
-                outL[i] = DspMath.clamp(l, -1.5f, 1.5f)
-                outR[i] = DspMath.clamp(r, -1.5f, 1.5f)
+                if (b >= 1f) {
+                    for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
+                } else {
+                    for (i in 0 until n) {
+                        outL[i] = workL[i]; outR[i] = workR[i]
+                    }
+                }
             }
-            if (abs(bypassTarget - bypassBlend) < 1e-4f) bypassBlend = bypassTarget
-        } else if (wetGain != 1f || dryGain != 1f) {
-            val g = if (pl.bypass) dryGain else wetGain
-            for (i in 0 until n) {
-                var l = workL[i] * g; var r = workR[i] * g
-                if (pl.bypass) { l = dryL[i] * g; r = dryR[i] * g }
-                if (!DspMath.isFinite(l)) l = 0f
-                if (!DspMath.isFinite(r)) r = 0f
-                outL[i] = DspMath.clamp(l, -1.5f, 1.5f)
-                outR[i] = DspMath.clamp(r, -1.5f, 1.5f)
-            }
+            applySwapFade(n, outL, outR)
+            telemetry.loudnessMatchGain = 1f
+            telemetry.loudnessGainDb = 0f
+            telemetry.volumeGainDb = 0f
+            telemetry.bypassThroughLimiter = false
         } else {
-            for (i in 0 until n) {
-                var l = workL[i]; var r = workR[i]
-                if (!DspMath.isFinite(l)) l = 0f
-                if (!DspMath.isFinite(r)) r = 0f
-                outL[i] = l; outR[i] = r
+            // 7. Optional loudness-matched A/B (dry and wet brought to the same RMS).
+            var dryGain = 1f
+            var wetGain = 1f
+            if (pl.loudnessMatch) {
+                var dryPow = 0.0
+                var wetPow = 0.0
+                for (i in 0 until n) {
+                    val dl = dryL[i]; val dr = dryR[i]
+                    val wl = workL[i]; val wr = workR[i]
+                    dryPow += dl * dl + dr * dr
+                    wetPow += wl * wl + wr * wr
+                }
+                val pd = (dryPow / (2.0 * n)).toFloat()
+                val pw = (wetPow / (2.0 * n)).toFloat()
+                val kRms = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.4f))
+                val kGain = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.08f))
+                matchRmsDry += (pd - matchRmsDry) * kRms
+                matchRmsWet += (pw - matchRmsWet) * kRms
+                val target = min(matchRmsDry, matchRmsWet)
+                val gd = if (matchRmsDry > 1e-9f) sqrt(target / matchRmsDry) else 1f
+                val gw = if (matchRmsWet > 1e-9f) sqrt(target / matchRmsWet) else 1f
+                matchGainDry += (gd.coerceIn(0.25f, 1f) - matchGainDry) * kGain
+                matchGainWet += (gw.coerceIn(0.25f, 1f) - matchGainWet) * kGain
+                dryGain = matchGainDry
+                wetGain = matchGainWet
+            } else if (matchGainDry != 1f || matchGainWet != 1f) {
+                matchGainDry = 1f; matchGainWet = 1f; matchRmsDry = 0f; matchRmsWet = 0f
             }
+
+            // 8. Output gain stage + bypass crossfade:
+            // effects -> master gain -> loudness normalisation -> software volume -> blend ->
+            // mandatory limiter. Normalisation and volume apply to both wet and bypassed signals.
+            val targetNorm = if (normActive) loudnessNorm.gainLinear else 1f
+            val targetVol = volumeTargetGain
+            if (bypassBlend != bypassTarget) {
+                for (i in 0 until n) {
+                    if (smoothNormGain != targetNorm) {
+                        smoothNormGain += (targetNorm - smoothNormGain) * normGainCoeff
+                        if (abs(targetNorm - smoothNormGain) < 1e-4f) smoothNormGain = targetNorm
+                    }
+                    if (smoothVolumeGain != targetVol) {
+                        smoothVolumeGain += (targetVol - smoothVolumeGain) * volumeGainCoeff
+                        if (abs(targetVol - smoothVolumeGain) < 1e-4f) smoothVolumeGain = targetVol
+                    }
+                    bypassBlend += (bypassTarget - bypassBlend) * bypassCoeff
+                    val b = DspMath.clamp(bypassBlend, 0f, 1f)
+                    val g = smoothNormGain * smoothVolumeGain
+                    var l = (workL[i] * (1f - b) * wetGain + dryL[i] * b * dryGain) * g
+                    var r = (workR[i] * (1f - b) * wetGain + dryR[i] * b * dryGain) * g
+                    if (!DspMath.isFinite(l)) l = 0f
+                    if (!DspMath.isFinite(r)) r = 0f
+                    outL[i] = l; outR[i] = r
+                }
+                if (abs(bypassTarget - bypassBlend) < 1e-4f) bypassBlend = bypassTarget
+            } else {
+                val b = DspMath.clamp(bypassBlend, 0f, 1f)
+                val wetMix = (1f - b) * wetGain
+                val dryMix = b * dryGain
+                if (smoothNormGain != targetNorm || smoothVolumeGain != targetVol) {
+                    for (i in 0 until n) {
+                        if (smoothNormGain != targetNorm) {
+                            smoothNormGain += (targetNorm - smoothNormGain) * normGainCoeff
+                            if (abs(targetNorm - smoothNormGain) < 1e-4f) smoothNormGain = targetNorm
+                        }
+                        if (smoothVolumeGain != targetVol) {
+                            smoothVolumeGain += (targetVol - smoothVolumeGain) * volumeGainCoeff
+                            if (abs(targetVol - smoothVolumeGain) < 1e-4f) smoothVolumeGain = targetVol
+                        }
+                        val g = smoothNormGain * smoothVolumeGain
+                        var l = (workL[i] * wetMix + dryL[i] * dryMix) * g
+                        var r = (workR[i] * wetMix + dryR[i] * dryMix) * g
+                        if (!DspMath.isFinite(l)) l = 0f
+                        if (!DspMath.isFinite(r)) r = 0f
+                        outL[i] = l; outR[i] = r
+                    }
+                } else {
+                    val g = smoothNormGain * smoothVolumeGain
+                    for (i in 0 until n) {
+                        var l = (workL[i] * wetMix + dryL[i] * dryMix) * g
+                        var r = (workR[i] * wetMix + dryR[i] * dryMix) * g
+                        if (!DspMath.isFinite(l)) l = 0f
+                        if (!DspMath.isFinite(r)) r = 0f
+                        outL[i] = l; outR[i] = r
+                    }
+                }
+            }
+            // 9. Mandatory safety limiter on the final signal (normalisation + volume included).
+            limiter.process(outL, outR, n, sampleRate)
+            limGr = limiter.meterMaxGrDb
+            limiter.resetMeter()
+            applySwapFade(n, outL, outR)
+            telemetry.loudnessMatchGain = if (pl.loudnessMatch) (if (pl.bypass) dryGain else wetGain) else 1f
+            telemetry.loudnessGainDb = if (smoothNormGain > 1e-6f) DspMath.gainToDb(smoothNormGain) else -120f
+            telemetry.volumeGainDb = if (smoothVolumeGain > 1e-6f) DspMath.gainToDb(smoothVolumeGain) else -120f
+            telemetry.bypassThroughLimiter = bypassTarget >= 0.995f
         }
-        applySwapFade(n, outL, outR)
-        telemetry.loudnessMatchGain = if (pl.loudnessMatch) (if (pl.bypass) dryGain else wetGain) else 1f
+        telemetry.measuredLufs = loudnessNorm.integratedLufs
+        telemetry.measuredPeakDb = DspMath.gainToDb(max(loudnessNorm.truePeakLinear, if (loudnessNorm.samplePeakLinear > 0f) loudnessNorm.samplePeakLinear else 0f))
+        telemetry.normalizationSource = loudnessNorm.sourceLabel
+        telemetry.loudnessBlocks = loudnessNorm.measuredBlocks
 
         publishMetersAndSpectrum(n, outL, outR, limGr, compGr, dryBypass = false)
         finishBlock(n, t0)
@@ -933,6 +1375,21 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         val dryGain = 1f - mix
         if (mix >= 0.999f && gain == 1f) return
         for (i in 0 until n) {
+            workL[i] = (dryL[i] * dryGain + workL[i] * mix) * gain
+            workR[i] = (dryR[i] * dryGain + workR[i] * mix) * gain
+        }
+    }
+
+    /** Same as [blendWet] but linearly ramps the wet mix from [mix0] to [mix1] across the block. */
+    private fun blendWetRamp(
+        workL: FloatArray, workR: FloatArray, dryL: FloatArray, dryR: FloatArray,
+        n: Int, mix0: Float, mix1: Float, gain: Float,
+    ) {
+        if (mix0 == mix1) { blendWet(workL, workR, dryL, dryR, n, mix1, gain); return }
+        val invN = 1f / n
+        for (i in 0 until n) {
+            val mix = mix0 + (mix1 - mix0) * (i * invN)
+            val dryGain = 1f - mix
             workL[i] = (dryL[i] * dryGain + workL[i] * mix) * gain
             workR[i] = (dryR[i] * dryGain + workR[i] * mix) * gain
         }
@@ -985,24 +1442,28 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         t.clippingInput = clipCount > 0 && clipCount > n / 1000
         t.bypassBlend = bypassBlend
 
-        // Spectrum and decimated waveform from the output mix.
-        for (i in 0 until n) {
-            val m = 0.5f * (outL[i] + outR[i])
-            spectRing[spectPos++] = m
-            if (spectPos >= FFT_SIZE) {
-                spectPos = 0
-                computeSpectrum()
-            }
-            waveDecim++
-            if (waveDecim >= 60) {
-                waveDecim = 0
-                waveRing[wavePos++] = m.coerceIn(-1f, 1f)
-                if (wavePos >= WAVE_POINTS) {
-                    wavePos = 0
-                    val dst = if (wavePublished == 0) waveB else waveA
-                    System.arraycopy(waveRing, 0, dst, 0, WAVE_POINTS)
-                    wavePublished = 1 - wavePublished
-                    waveSeq++
+        // Spectrum and decimated waveform from the output mix. Skipped while the app is in
+        // the background (visualizerActive = false): the audio thread does no FFT for an
+        // invisible screen, and the UI resumes from fresh buffers when it comes back.
+        if (visualizerActive) {
+            for (i in 0 until n) {
+                val m = 0.5f * (outL[i] + outR[i])
+                spectRing[spectPos++] = m
+                if (spectPos >= FFT_SIZE) {
+                    spectPos = 0
+                    computeSpectrum()
+                }
+                waveDecim++
+                if (waveDecim >= 60) {
+                    waveDecim = 0
+                    waveRing[wavePos++] = m.coerceIn(-1f, 1f)
+                    if (wavePos >= WAVE_POINTS) {
+                        wavePos = 0
+                        val dst = if (wavePublished == 0) waveB else waveA
+                        System.arraycopy(waveRing, 0, dst, 0, WAVE_POINTS)
+                        wavePublished = 1 - wavePublished
+                        waveSeq++
+                    }
                 }
             }
         }
@@ -1033,6 +1494,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         val blockNanos = System.nanoTime() - startNanos
         avgBlockNanos = if (avgBlockNanos == 0f) blockNanos.toFloat() else avgBlockNanos * 0.9f + blockNanos * 0.1f
         telemetry.lastBlockNanos = blockNanos
+        if (blockNanos > telemetry.maxBlockNanos) telemetry.maxBlockNanos = blockNanos
         telemetry.avgBlockNanos = avgBlockNanos
         blockCounter++
         telemetry.blocks = blockCounter

@@ -36,8 +36,8 @@ android {
         applicationId = "com.sonicsphere"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.6.0-alpha01"
+        versionCode = 22
+        versionName = "0.15.0-alpha01"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -123,6 +123,10 @@ dependencies {
     // The DSP itself remains the original Kotlin EngineCore, inserted as an ExoPlayer AudioProcessor.
     implementation("androidx.media3:media3-exoplayer:1.9.5")
     implementation("androidx.media3:media3-session:1.9.5")
+
+    // v0.11 real on-device AI: YAMNet TFLite (Apache 2.0) for AudioSet tag / musical-mood inference.
+    // Runs off the audio thread inside AiAnalysisHost; the model file ships in assets/ (no INTERNET permission).
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     // Unit tests run on the JVM; org.json is provided by Android at runtime
     // and by this artifact in JVM tests.

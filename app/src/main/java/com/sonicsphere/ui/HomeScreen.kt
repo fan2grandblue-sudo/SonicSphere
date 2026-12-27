@@ -259,7 +259,67 @@ fun HomeScreen(
 
             // ------------------------------------------------------------ Collapsible quick settings
             if (quickPanel) {
-                SectionCard(title = "Réglages rapides", subtitle = "Intensité globale, gain et garde-fous", accent = SonicColors.Blue) {
+                SectionCard(title = "Réglages rapides", subtitle = "Volume logiciel, normalisation, intensité globale et garde-fous", accent = SonicColors.Blue) {
+                    // v0.7.2 independent software volume (0..150 %, mute, smoothing 30 ms).
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Volume logiciel", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                        Text(
+                            if (state.volumeMuted) "MUTE" else "${state.volumePercent} % · ${formatDb(state.volumeGainDb)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (state.volumeMuted) SonicColors.Warning else SonicColors.Blue,
+                        )
+                    }
+                    Slider(
+                        value = state.volumePercent.toFloat().coerceIn(0f, 150f),
+                        onValueChange = { hub.setVolumePercent(it.roundToInt()) },
+                        valueRange = 0f..150f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { hub.stepVolume(-5) }, modifier = Modifier.weight(1f)) { Text("− 5 %") }
+                        OutlinedButton(onClick = { hub.stepVolume(5) }, modifier = Modifier.weight(1f)) { Text("+ 5 %") }
+                        OutlinedButton(onClick = { hub.toggleVolumeMute() }, modifier = Modifier.weight(1f)) { Text(if (state.volumeMuted) "Unmute" else "Mute") }
+                    }
+                    if (state.volumeClipping) {
+                        Text(
+                            "Volume > 100 % : limiteur actif (−%.1f dB). Baissez le volume pour éviter toute compression.".format(state.limiterGrDb),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SonicColors.Warning,
+                        )
+                    }
+                    // v0.7.2 loudness normalisation (OFF / TRACK / SMART).
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Normalisation", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                        Text(
+                            if (state.normEnabled) "${state.normMode} · ${formatDb(state.normGainDb)}" else "OFF",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = SonicColors.Violet,
+                        )
+                    }
+                    val normModes = listOf("OFF", "TRACK", "SMART")
+                    ChipRow(
+                        options = listOf("OFF", "TRACK", "SMART"),
+                        selectedIndex = normModes.indexOf(state.normMode).coerceAtLeast(0),
+                        onSelect = { hub.setLoudnessMode(normModes[it]) },
+                        accent = SonicColors.Violet,
+                    )
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Cible de normalisation", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                        Text("%.0f LUFS".format(state.normTargetLufs), style = MaterialTheme.typography.labelMedium, color = SonicColors.Violet)
+                    }
+                    Slider(
+                        value = state.normTargetLufs.coerceIn(-24f, -12f),
+                        onValueChange = { hub.setLoudnessTarget(it) },
+                        valueRange = -24f..-12f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (state.normEnabled) {
+                        Text(
+                            if (state.normMeasuredLufs.isFinite()) "Mesuré : %.1f LUFS · source : %s".format(state.normMeasuredLufs, state.normSource.ifBlank { "—" }) else "Analyse en cours (2 s de flux) · source : ${state.normSource.ifBlank { "aucune métadonnée" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SonicColors.TextSecondary,
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("Intensité globale", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
                         Text("${(state.masterIntensity * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)

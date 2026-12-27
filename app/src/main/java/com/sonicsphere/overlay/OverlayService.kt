@@ -2,10 +2,15 @@ package com.sonicsphere.overlay
 
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.PixelFormat
@@ -27,6 +32,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.sonicsphere.R
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.service.EngineHub
@@ -59,6 +66,8 @@ class OverlayService : Service() {
         const val ACTION_HIDE = "com.sonicsphere.action.OVERLAY_HIDE"
 
         private const val PREFS = "sonic_sphere_prefs"
+        private const val CHANNEL_ID = "sonic_overlay"
+        private const val NOTIF_ID = 4102
         private const val KEY_X = "overlay_x"
         private const val KEY_Y = "overlay_y"
         private const val KEY_COLLAPSED = "overlay_collapsed"
@@ -90,6 +99,8 @@ class OverlayService : Service() {
     private var panelView: View? = null
     private var statusView: TextView? = null
     private var modeView: TextView? = null
+    private val spatialModeBtns = mutableListOf<TextView>()
+    private var lastModeChipKey = ""
     private var intensityLabel: TextView? = null
     private var intensityBar: SeekBar? = null
     private var bypassBtn: TextView? = null
@@ -181,18 +192,59 @@ class OverlayService : Service() {
         if (!Settings.canDrawOverlays(this)) {
             Log.w(TAG, "SYSTEM_ALERT_WINDOW not granted: overlay not shown")
             removeOverlay()
+            runCatching {
+                hub.onOverlayServiceState(false, "Permission « Afficher par-dessus les autres applications » absente ou refusée. Android 16 peut aussi restreindre ce réglage sensible pour une application installée hors magasin.")
+            }
             stopSelf()
             return START_NOT_STICKY
         }
         try {
+            // Foreground service promotion (Android 8+): keeps the overlay alive above other
+            // apps even when no audio service is running. Must happen within 5 s of start.
+            promoteToForeground()
             showOverlay()
             startCollectors()
+            // v0.8: the hub only reports "active" once the window is really attached.
+            runCatching { hub.onOverlayServiceState(true) }
         } catch (t: Throwable) {
             Log.e(TAG, "overlay could not be displayed", t)
             removeOverlay()
+            runCatching {
+                hub.onOverlayServiceState(false, "Android a refusé d'afficher l'overlay (autorisation retirée ou restriction système). L'application reste utilisable sans overlay.")
+            }
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** v0.7.4: promotes the overlay to a foreground service with a low-importance notification. */
+    private fun promoteToForeground() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL_ID) == null) {
+            val ch = NotificationChannel(CHANNEL_ID, getString(R.string.ow_overlay_title), NotificationManager.IMPORTANCE_LOW)
+            ch.description = "Contrôle flottant Sonic Sphere au-dessus des autres applications"
+            ch.setShowBadge(false)
+            nm.createNotificationChannel(ch)
+        }
+        val openIntent = Intent().setClassName(packageName, "com.sonicsphere.ui.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val open = PendingIntent.getActivity(
+            this, 0, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_sphere)
+            .setContentTitle(getString(R.string.ow_overlay_title))
+            .setContentText("Overlay flottant actif — toucher pour ouvrir Sonic Sphere")
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+        val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        ServiceCompat.startForeground(this, NOTIF_ID, notif, type)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -211,6 +263,7 @@ class OverlayService : Service() {
         collectorsStarted = false
         // Whatever stopped the service (user, missing permission, error), the hub must not keep
         // claiming that the overlay is enabled.
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         if (::hub.isInitialized) runCatching { hub.onOverlayClosedByUser() }
         super.onDestroy()
     }
@@ -285,6 +338,8 @@ class OverlayService : Service() {
         smartBtn = null
         favsContainer = null
         dotView = null
+        spatialModeBtns.clear()
+        lastModeChipKey = ""
         lastStatusKey = ""
         lastModeKey = ""
         lastButtonsKey = ""
@@ -480,6 +535,31 @@ class OverlayService : Service() {
         statusView = status
         modeView = mode
 
+        // Spatial mode chips (3D/4D/8D/16D/360) — real hub.selectMode calls.
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(6))
+        }
+        val modeLabels = listOf("3D", "4D", "8D", "16D", "360")
+        val modeIds = listOf(
+            com.sonicsphere.core.modes.ModeId.SPATIAL_3D,
+            com.sonicsphere.core.modes.ModeId.MOTION_4D,
+            com.sonicsphere.core.modes.ModeId.ORBIT_8D,
+            com.sonicsphere.core.modes.ModeId.MULTILAYER_16D,
+            com.sonicsphere.core.modes.ModeId.IMMERSIVE_360,
+        )
+        spatialModeBtns.clear()
+        for ((i, label) in modeLabels.withIndex()) {
+            val chip = makeChip(label, false) { hub.selectMode(modeIds[i]) }
+            chip.textSize = 10f
+            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i > 0) marginStart = dp(4)
+            }
+            modeRow.addView(chip, lp)
+            spatialModeBtns.add(chip)
+        }
+        panel.addView(modeRow)
+
         // Global intensity (0..150 % -> hub masterIntensity 0..1.5)
         val intensityRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -644,9 +724,12 @@ class OverlayService : Service() {
             statusView?.setTextColor(if (state.playing) COLOR_SUCCESS else COLOR_SECONDARY)
         }
 
-        // Mode line.
+        // Mode line. Under MIX/SMART the automation label stays visible and the base spatial
+        // mode selected by the chips is shown next to it.
         val modeText = if (state.bypass) {
             getString(R.string.ow_overlay_bypass_line)
+        } else if (state.automation != "NONE") {
+            getString(R.string.ow_overlay_mode_automation, state.activeModeName, com.sonicsphere.core.modes.Modes.spec(state.activeMode).name)
         } else {
             getString(R.string.ow_overlay_mode, state.activeModeName)
         }
@@ -682,6 +765,19 @@ class OverlayService : Service() {
                 it.text = getString(if (smartOn) R.string.ow_overlay_smart_on else R.string.ow_overlay_smart)
                 it.background = ripple(buttonBg(smartOn))
                 it.setTextColor(if (smartOn) COLOR_ACCENT else COLOR_TEXT)
+            }
+        }
+
+        // Spatial mode chip highlight.
+        val modeChipKey = "${state.activeMode}|${state.bypass}"
+        if (modeChipKey != lastModeChipKey) {
+            lastModeChipKey = modeChipKey
+            for ((i, chip) in spatialModeBtns.withIndex()) {
+                // The chips show the base spatial mode, which stays selected while MIX/SMART runs.
+                val active = state.activeMode == com.sonicsphere.core.engine.QuickControls.SPATIAL_CYCLE.getOrNull(i)
+                chip.setTextColor(if (active) COLOR_ACCENT else COLOR_TEXT)
+                val bg = if (active) rounded(COLOR_CHIP_ACTIVE, 14f, COLOR_ACCENT, 1f) else rounded(COLOR_BTN, 14f, COLOR_BTN_STROKE, 1f)
+                chip.background = ripple(bg)
             }
         }
 

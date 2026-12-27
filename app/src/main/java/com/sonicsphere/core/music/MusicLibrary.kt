@@ -103,6 +103,9 @@ class MusicLibrary private constructor(val tracks: List<Track>) {
             o.put("lastPlayedAtMs", t.lastPlayedAtMs)
             o.put("playCount", t.playCount)
             o.put("titleFromMetadata", t.titleFromMetadata)
+            if (t.replayGainGainDb != null) o.put("rgGainDb", t.replayGainGainDb.toDouble())
+            if (t.replayGainPeak != null) o.put("rgPeak", t.replayGainPeak.toDouble())
+            o.put("rgReference", t.replayGainReferenceLufs.toDouble())
             arr.put(o)
         }
         root.put("tracks", arr)
@@ -155,6 +158,9 @@ class MusicLibrary private constructor(val tracks: List<Track>) {
                         lastPlayedAtMs = o.optLong("lastPlayedAtMs", 0L).coerceAtLeast(0L),
                         playCount = o.optInt("playCount", 0).coerceAtLeast(0),
                         titleFromMetadata = o.optBoolean("titleFromMetadata", false),
+                        replayGainGainDb = if (o.has("rgGainDb") && !o.isNull("rgGainDb")) o.optDouble("rgGainDb", Double.NaN).let { if (it.isFinite()) it.toFloat() else null } else null,
+                        replayGainPeak = if (o.has("rgPeak") && !o.isNull("rgPeak")) o.optDouble("rgPeak", Double.NaN).let { if (it.isFinite()) it.toFloat() else null } else null,
+                        replayGainReferenceLufs = o.optDouble("rgReference", -18.0).let { if (it.isFinite()) it.toFloat() else -18f },
                     )
                 }
                 MusicLibrary(out)

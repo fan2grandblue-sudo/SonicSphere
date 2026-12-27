@@ -26,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,6 +74,88 @@ fun SettingsScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit, on
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // ------------------------------------------------------------ Volume & loudness (v0.7.2)
+            SectionCard(title = "Volume & normalisation", subtitle = "Volume logiciel indépendant du volume Android et normalisation EBU R128 du flux PCM", accent = SonicColors.Cyan) {
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Volume logiciel", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                    Text(
+                        if (state.volumeMuted) "MUTE" else "${state.volumePercent} % · %.1f dB".format(state.volumeGainDb),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (state.volumeMuted) SonicColors.Warning else SonicColors.Blue,
+                    )
+                }
+                Slider(
+                    value = state.volumePercent.toFloat().coerceIn(0f, 150f),
+                    onValueChange = { hub.setVolumePercent(it.toInt()) },
+                    valueRange = 0f..150f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { hub.stepVolume(-5) }, modifier = Modifier.weight(1f)) { Text("− 5 %") }
+                    OutlinedButton(onClick = { hub.stepVolume(5) }, modifier = Modifier.weight(1f)) { Text("+ 5 %") }
+                    OutlinedButton(onClick = { hub.toggleVolumeMute() }, modifier = Modifier.weight(1f)) { Text(if (state.volumeMuted) "Unmute" else "Mute") }
+                }
+                if (state.volumeClipping) {
+                    InfoBanner("Volume > 100 % : le limiteur de sécurité réduit les crêtes (%.1f dB). Baissez le volume ou activez la normalisation avec protection des crêtes.".format(state.limiterGrDb), color = SonicColors.Warning)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("Normalisation du niveau sonore", style = MaterialTheme.typography.titleSmall, color = SonicColors.TextPrimary)
+                val loudModes = listOf("OFF", "TRACK", "SMART")
+                ChipRow(
+                    options = listOf("Désactivée", "Par morceau", "Adaptative"),
+                    selectedIndex = loudModes.indexOf(state.normMode).coerceAtLeast(0),
+                    onSelect = { hub.setLoudnessMode(loudModes[it]) },
+                    accent = SonicColors.Violet,
+                )
+                Text(
+                    "Analyse EBU R128 / ITU-R BS.1770 (K-weighting, gating −70 LUFS / −10 LU), true peak estimé par suréchantillonnage 4×. Aucun mode ALBUM : les métadonnées seules ne permettent pas un gain album fiable.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SonicColors.TextSecondary,
+                )
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Niveau cible", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                    Text("%.0f LUFS".format(state.normTargetLufs), style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
+                }
+                Slider(
+                    value = state.normTargetLufs.coerceIn(-24f, -12f),
+                    onValueChange = { hub.setLoudnessTarget(it) },
+                    valueRange = -24f..-12f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Intensité", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                    Text("%.0f %%".format(state.normIntensity * 100f), style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
+                }
+                Slider(
+                    value = state.normIntensity.coerceIn(0f, 1f),
+                    onValueChange = { hub.setLoudnessIntensity(it) },
+                    valueRange = 0f..1f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Transition", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                    Text("${state.normTransitionMs} ms", style = MaterialTheme.typography.labelMedium, color = SonicColors.Blue)
+                }
+                Slider(
+                    value = state.normTransitionMs.toFloat().coerceIn(100f, 5000f),
+                    onValueChange = { hub.setLoudnessTransition((it / 100f).toInt() * 100) },
+                    valueRange = 100f..5000f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                ToggleRow(
+                    title = "Protection contre les crêtes",
+                    subtitle = "Plafonne le boost pour garder une marge sous 0,97 (true peak estimé).",
+                    checked = state.normPeakProtection,
+                    onCheckedChange = { hub.setLoudnessPeakProtection(it) },
+                )
+                StatRow("Gain de normalisation", "%.1f dB".format(state.normGainDb))
+                StatRow("Niveau mesuré", if (state.normMeasuredLufs.isFinite()) "%.1f LUFS".format(state.normMeasuredLufs) else "Analyse en cours")
+                StatRow("Source", when (state.normSource) { "measured" -> "Mesure en direct"; "metadata" -> "Métadonnées ReplayGain/R128"; "cache" -> "Cache local"; else -> "—" })
+                if (state.bypassThroughLimiter) {
+                    InfoBanner("Bypass actif avec normalisation ou volume : le limiteur de sécurité reste placé après le gain.", color = SonicColors.Warning)
+                }
+            }
+
             // ------------------------------------------------------------ Appearance
             SectionCard(title = "Apparence", subtitle = "Identité sombre, accents lumineux personnalisables", accent = SonicColors.Blue) {
                 Text("Couleur d'accent", style = MaterialTheme.typography.titleSmall, color = SonicColors.TextPrimary)
@@ -157,6 +240,8 @@ fun SettingsScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit, on
                 OutlinedButton(onClick = { onNavigate(AppScreen.GUIDE) }, modifier = Modifier.fillMaxWidth()) { Text("Guide des fonctionnalités") }
                 OutlinedButton(onClick = { hub.replayTutorial() }, modifier = Modifier.fillMaxWidth()) { Text("Rejouer le tutoriel de première utilisation") }
                 OutlinedButton(onClick = { onNavigate(AppScreen.DIAGNOSTICS) }, modifier = Modifier.fillMaxWidth()) { Text("Diagnostic (capacités & mesures)") }
+                OutlinedButton(onClick = { onNavigate(AppScreen.EXTERNAL_AUDIO) }, modifier = Modifier.fillMaxWidth()) { Text("Compatibilité audio externe") }
+                OutlinedButton(onClick = { onNavigate(AppScreen.ANALYZER) }, modifier = Modifier.fillMaxWidth()) { Text("Analyseur musical temps réel") }
             }
 
             // ------------------------------------------------------------ Reset

@@ -171,6 +171,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <span id="w-dot" class="w-2 h-2 rounded-full shrink-0" style="background-color: #F472B6;"></span>
       </div>
 
+      <a href="settings.html" aria-label="Settings" class="w-8 h-8 rounded-md sober-panel border flex items-center justify-center text-dark-on-surface-variant shrink-0"><span class="material-symbols-outlined text-[18px]">tune</span></a>
+
       <button id="w-power" type="button" aria-pressed="true" class="power-on min-h-8 px-gutter-md rounded-full flex items-center gap-gutter-xs font-mono text-mono-sm font-medium uppercase cursor-pointer transition-transform active:scale-95">
         <span class="material-symbols-outlined text-[16px]">power_settings_new</span>
         <span id="w-power-lbl" data-design-text-token="mono-sm">ON</span>
@@ -207,84 +209,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     </div>
   </div>
 
-  <script>
-    (function () {
-      const canvas = document.getElementById('wCanvas');
-      const ctx = canvas.getContext('2d');
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let isOn = true;
-      let smartOn = false;
-      let t = 0.7;
-
-      const powerBtn = document.getElementById('w-power');
-      const powerLbl = document.getElementById('w-power-lbl');
-      const dot = document.getElementById('w-dot');
-      const modeEl = document.getElementById('w-mode');
-      const smartBtn = document.getElementById('w-smart');
-
-      function draw() {
-        ctx.clearRect(0, 0, 64, 64);
-        const cx = 32, cy = 32;
-        const beat = isOn ? Math.pow(Math.max(0, Math.sin(t * 3.0)), 3) : 0;
-
-        [24, 17, 11].forEach((baseR, idx) => {
-          ctx.beginPath();
-          for (let i = 0; i <= 56; i++) {
-            const a = (i / 56) * Math.PI * 2;
-            const wave = isOn ? Math.sin(a * (5 + idx) + t * (idx % 2 === 0 ? 1.8 : -2.2)) * (3.2 * (0.6 + beat)) : 0;
-            const r = baseR + wave;
-            const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.closePath();
-          ctx.strokeStyle = isOn ? (idx % 2 === 0 ? '#C084FC' : '#F472B6') : '#4B5563';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-        });
-
-        if (isOn && !reduceMotion) {
-          t += 0.028;
-          requestAnimationFrame(draw);
-        }
-      }
-
-      powerBtn.addEventListener('click', () => {
-        isOn = !isOn;
-        powerBtn.setAttribute('aria-pressed', String(isOn));
-        if (isOn) {
-          powerBtn.className = 'power-on min-h-8 px-gutter-md rounded-full flex items-center gap-gutter-xs font-mono text-mono-sm font-medium uppercase cursor-pointer transition-transform active:scale-95';
-          powerLbl.textContent = 'ON';
-          dot.style.backgroundColor = '#F472B6';
-          draw();
-        } else {
-          powerBtn.className = 'power-off min-h-8 px-gutter-md rounded-full flex items-center gap-gutter-xs font-mono text-mono-sm font-medium uppercase cursor-pointer transition-transform active:scale-95';
-          powerLbl.textContent = 'OFF';
-          dot.style.backgroundColor = '#6B7280';
-          draw();
-        }
-      });
-
-      document.querySelectorAll('.w-mode-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.w-mode-btn').forEach(b => {
-            b.className = 'w-mode-btn min-h-8 rounded-md widget-pill border font-mono text-label-sm text-dark-on-surface-variant cursor-pointer';
-          });
-          btn.className = 'w-mode-btn min-h-8 rounded-md widget-pill-active border font-mono text-label-sm cursor-pointer';
-          modeEl.textContent = btn.dataset.mode;
-        });
-      });
-
-      smartBtn.addEventListener('click', () => {
-        smartOn = !smartOn;
-        smartBtn.setAttribute('aria-pressed', String(smartOn));
-        smartBtn.className = smartOn
-          ? 'widget-pill-active min-h-9 px-gutter-sm rounded-lg border flex items-center gap-1 font-mono text-label-sm uppercase cursor-pointer shrink-0'
-          : 'widget-pill min-h-9 px-gutter-sm rounded-lg border flex items-center gap-1 font-mono text-label-sm text-dark-on-surface-variant uppercase cursor-pointer shrink-0';
-      });
-
-      draw();
-    })();
-  </script>
 
 
   <script src="bridge.js"></script>

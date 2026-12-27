@@ -3,6 +3,55 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.15.0-alpha01] - 2026-12-27
+
+Version non publiée, non validée sur appareil (branche `v0.9.0-alpha01`, versionCode 22).
+
+### Corrigé — SMART Immersive
+- Slots spatiaux keyés par (type, occurrence) (`MAX_SPATIAL = 20`, 4 slots par type) : plus de saut lors d'une bascule de type spatial (pas max JVM 0,0897 → 0,0360 FS) ; modes multicouches 4 × 16D préservés.
+- Lissage des paramètres : `SpatialUnit.stereoKeep/hrtf` (par échantillon), `Immersive width/air/reflections`, `Reverb room/damping/width/preDelay`, `Haas delay`, `Widener width/bassMono`, `Crossfeed level`, `Bass boost/harmonics`.
+- `V015SmartStabilityTest` (5 tests) : churn 2400 blocs (0 swap fade, 0 reset limiteur, 0 silence, pas max 0,0364 FS), entrée 1,15 FS bornée à 0,97 FS, balayage de paramètres, bypass répété.
+
+### Ajouté — IA musicale (étude PC réelle)
+- Music2Emo exécuté sur PC (8 extraits de 10 s : 1,02–1,35 s/extrait, RSS max ~1,49 Go) ; export ONNX de la tête Apache-2.0 (4,33 Mo, parité 6,7e-6) versionné dans `training/music2emo/artifacts/` ; MERT CC-BY-NC-4.0 non embarqué (graphe ONNX 236 Mo testé hors dépôt).
+- VibeNet évalué (ONNX 18,5 Mo, GPL-3.0-or-later) : non intégré ; comparaison n = 8 documentée.
+- **Pas d'intégration Android** : blocage licence MERT + taille + front-end accords/tonalité non porté ; alternatives CLAP2-M/emotion42 (Apache-2.0/CC-BY-4.0) ou bundle MERT importé.
+
+### Ajouté — SMART Artistic Atmosphere (non activé)
+- Paquet `core/atmosphere` : styles Director/Cinematic/Dreamscape, `AtmosphereCue`, bibliothèque de 4 textures procédurales Apache-2.0, directeur (hystérésis 12 s, confiance, protection voix, événements bornés), mixer indépendant (crossfade 0,8 s, headroom, arrêt immédiat). 10 tests JVM ; sortie du moteur d'origine bit-à-bit inchangée.
+
+### Documentation
+- `docs/AUDIT_V015.md`, `docs/SMART_STABILITY_V015.md` (+ protocole Pixel 6a), `docs/AI_MUSIC_V015.md`, `docs/VIBENET_V015.md`, `docs/AI_LICENSES_V015.md`, `docs/ARTISTIC_ATMOSPHERE_V015.md`, `docs/EXTERNAL_AUDIO_CAPTURE_V015.md`, `docs/TEST_REPORT_V015.md`, `docs/RELEASE_NOTES_V015.md`.
+
+### Build
+- 446 tests JVM, 0 échec ; Debug/Release OK ; lint 0 erreur / 15 avertissements ; APK Release 46 663 833 o, SHA-256 `18aad9a0c9e0e8c39dd2829cabbc5524c40da5f223d02f9964919fbbbfa2349c`.
+
+### Limites
+- Aucun test Pixel 6a / Android 16, aucune écoute, aucune mesure matérielle. Aucune nouvelle IA embarquée. Aucun remplacement audio externe démontré.
+
+## [0.14.0-alpha01] - 2026-12-27
+
+Version non publiée, non validée sur appareil (branche `v0.9.0-alpha01`, versionCode 21).
+
+### Corrigé — SMART Immersive
+- **Coupures/grésillements** : `EngineCore.needsSwapFade` déclenchait un fondu vers zéro (4 ms) + swap + reset du limiteur + 64 échantillons de silence dès qu'un type d'effet ou une couche spatiale changeait. SMART Immersive activant/coupant ses couches artistiques en boucle, chaque adaptation coupait le signal.
+- Correction : le fondu de chemin de sortie est réservé à `bypass` / `loudnessMatch`. Les mixes (spatial, immersive, ambisonics, reverb, haas, widener, crossfeed, bass, tone) sont lissés par rampe d'échantillons ; le plan précédent reste traité pendant la décroissance ; les états internes sont conservés ; le limiteur n'est plus réinitialisé.
+- Télémetrie : `planSwaps`, `swapFades`, `limiterResets`, `maxBlockNanos`.
+- Mesures JVM : 360 → 8D+widener pas max 0,07 → 0,01 FS ; bascules de couches 300 blocs : 0 swap fade, 0 reset limiteur, aucun bloc silencieux.
+
+### Ajouté
+- `V014SmartStabilityTest` (2 tests). 431 tests JVM, 0 échec ; assembleDebug/Release + lintDebug OK ; SHA-256 APK Release `28cf03cf678b173ad3369c7f7577be7521b0dadcc3f93ebbfa56d7591e14f74c`.
+- Docs : `docs/AUDIT_V014.md`, `docs/SMART_STABILITY_V014.md`, `docs/AI_MUSIC_V014.md`, `docs/EXTERNAL_AUDIO_CAPTURE_V014.md`, `docs/PERFORMANCE_V014.md`, `docs/TEST_REPORT_V014.md`, `docs/RELEASE_NOTES_V014.md`.
+
+### Limites
+- Aucune validation Pixel 6a / Android 16, aucune écoute, aucune mesure matérielle.
+- Aucune IA d'émotion musicale embarquée ni entraînée.
+- Capture externe = copie additive bêta ; aucune modification AppOps/Shizuku livrée.
+
+## [0.13.0-alpha01] - 2026-12-27
+
+Version d'étude non publiée (versionCode 20). Agrégation YAMNet élargie (priors faibles bornés) ; docs v0.13 ; squelette de distillation non exécuté. 429 tests JVM, 0 échec.
+
 ## [0.10.0-alpha01] - 2026-12-27
 
 Version sur branche `v0.10.0-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 756 565 octets, SHA-256 `43ddb3caf3e204a66055cd69052fdec1b6071ef038666215e8e93c112e13d7d4`, versionCode 17. **429 tests JVM, 0 échec** (51 suites, +14) ; lint 0 erreur / 15 avertissements. Validation appareil, écoute réelle et mesures de performance : **non réalisées**. Docs : `docs/AUDIT_INITIAL_V010.md`, `docs/AI_ARCHITECTURE_V010.md`, `docs/AI_LICENSES_V010.md`, `docs/AUDIO_ARCHITECTURE_V010.md`, `docs/AUDIO_REPLACEMENT_V010.md`, `docs/ARTISTIC_DIRECTOR_V010.md`, `docs/PERFORMANCE_V010.md`, `docs/TEST_REPORT_V010.md`, `docs/LISTENING_PROTOCOL_V010.md`, `docs/RELEASE_NOTES_V010.md`, `docs/releases/v0.10.0-alpha01.md`.

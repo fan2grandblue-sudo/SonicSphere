@@ -74,16 +74,15 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
     var saveDesc by remember { mutableStateOf("") }
     var addExpanded by remember { mutableStateOf(false) }
 
-    // Follow the engine when a mode is selected elsewhere (profiles, SMART, MIX...).
+    // Follow the base spatial mode when it is selected elsewhere (widget, overlay, profiles...).
+    // The base mode is updated even while MIX/SMART runs, so it is followed in every case.
     LaunchedEffect(state.activeMode, state.automation, state.activeProfileId) {
-        if (state.automation == "NONE") {
-            if (state.activeMode != ModeId.CUSTOM && selectedId != state.activeMode) {
-                selectedId = state.activeMode
-                draft = Modes.spec(state.activeMode).layers
-            } else if (state.activeMode == ModeId.CUSTOM && state.activeProfileId != null && selectedId != ModeId.CUSTOM) {
-                selectedId = ModeId.CUSTOM
-                draft = state.customLayers
-            }
+        if (state.activeMode != ModeId.CUSTOM && selectedId != state.activeMode) {
+            selectedId = state.activeMode
+            draft = Modes.spec(state.activeMode).layers
+        } else if (state.activeMode == ModeId.CUSTOM && state.activeProfileId != null && selectedId != ModeId.CUSTOM) {
+            selectedId = ModeId.CUSTOM
+            draft = state.customLayers
         }
     }
     // When CUSTOM layers change in the engine (apply, profile...), reload the draft.
@@ -121,7 +120,7 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     )
                     if (state.automation != "NONE") {
                         InfoBanner(
-                            "Automatisation ${state.automation} en cours. Appliquer un mode ou modifier les couches l'arrête immédiatement.",
+                            "Automatisation ${state.automation} en cours : choisir un mode de base ne l'arrête pas, ${state.automation} continue de piloter le traitement.",
                             color = SonicColors.Warning,
                         )
                     }
@@ -138,6 +137,8 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                         PillBadge(spec.category.label, accent)
                         if (state.activeMode == spec.id && state.automation == "NONE") {
                             PillBadge(if (state.bypass) "Bypass actif" else "Actif", SonicColors.Success)
+                        } else if (state.activeMode == spec.id) {
+                            PillBadge("Mode de base (${state.automation} actif)", SonicColors.Success)
                         }
                     }
                     Text(spec.description, style = MaterialTheme.typography.bodyMedium, color = SonicColors.TextPrimary)
@@ -217,7 +218,11 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                             onClick = {
                                 hub.selectMode(spec.id)
                                 draft = spec.layers
-                                notify("Mode « ${spec.name} » appliqué")
+                                // Never imply that the automation stopped: MIX/SMART keeps running.
+                                notify(
+                                    if (state.automation == "NONE") "Mode « ${spec.name} » appliqué"
+                                    else "Mode de base « ${spec.name} » choisi — ${state.automation} reste actif"
+                                )
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(if (spec.bypass) "Appliquer Original / Bypass" else "Appliquer ce mode") }
@@ -259,7 +264,8 @@ fun ModesScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                 ModeRow(
                     spec = item,
                     selected = item.id == selectedId,
-                    active = state.activeMode == item.id && state.automation == "NONE",
+                    // The base mode stays selected while MIX/SMART runs.
+                    active = state.activeMode == item.id,
                     onClick = {
                         selectedId = item.id
                         draft = if (item.id == ModeId.CUSTOM) state.customLayers else item.layers

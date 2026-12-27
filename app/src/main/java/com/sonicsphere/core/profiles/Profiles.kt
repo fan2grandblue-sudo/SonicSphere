@@ -10,6 +10,7 @@ import com.sonicsphere.core.mix.MixTempo
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
 import com.sonicsphere.core.smart.SmartConfig
+import com.sonicsphere.core.smart.SmartPersonality
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,6 +30,16 @@ data class Profile(
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
     val builtIn: Boolean = false,
+)
+
+/**
+ * Persisted runtime state of the automation engines: MIX current scene, pause and lock.
+ * Restoring this state restarts the automation configuration only; it never starts audio playback.
+ */
+data class AutomationRuntimeState(
+    val mixSceneIndex: Int = 0,
+    val mixPaused: Boolean = false,
+    val mixLocked: Boolean = false,
 )
 
 /** Result of an import operation. Never throws for user input. */
@@ -55,7 +66,9 @@ object ProfileCodec {
     const val LAYERS_FORMAT = "sonicsphere.layers"
     const val MIX_FORMAT = "sonicsphere.mix"
     const val SMART_FORMAT = "sonicsphere.smart"
+    const val AUTOMATION_STATE_FORMAT = "sonicsphere.automation-state"
     const val CURRENT_VERSION = 1
+    const val AUTOMATION_STATE_VERSION = 1
     const val MAX_PAYLOAD_CHARS = 200_000
     const val MAX_LAYERS = 24
     const val MAX_SCENES = 12
@@ -152,6 +165,10 @@ object ProfileCodec {
         s.lockedProfile?.let { o.put("lockedProfile", it.name) }
         o.put("adaptiveIntensity", s.adaptiveIntensity)
         o.put("historyLimit", s.historyLimit)
+        o.put("personality", s.personality.name)
+        // v0.10 optional local AI preferences (backward compatible: defaults when absent).
+        o.put("aiEnabled", s.aiEnabled)
+        o.put("aiEconomyMode", s.aiEconomyMode)
         return o
     }
 
@@ -336,6 +353,9 @@ object ProfileCodec {
             lockedProfile = lockedProfile,
             adaptiveIntensity = o.optBoolean("adaptiveIntensity", true),
             historyLimit = o.optInt("historyLimit", defaults.historyLimit).coerceIn(0, 200),
+            personality = SmartPersonality.parse(o.optString("personality", defaults.personality.name)),
+            aiEnabled = o.optBoolean("aiEnabled", defaults.aiEnabled),
+            aiEconomyMode = o.optBoolean("aiEconomyMode", defaults.aiEconomyMode),
         )
     }
 
@@ -394,6 +414,33 @@ object ProfileCodec {
         if (root.optInt("formatVersion", 0) !in 1..CURRENT_VERSION) return null
         val o = root.optJSONObject("smart") ?: return null
         return decodeSmart(o, ArrayList())
+    }
+
+    /** Encodes the runtime state of MIX (current scene, pause, lock) for local persistence. */
+    fun encodeAutomationState(s: AutomationRuntimeState): String {
+        val root = JSONObject()
+        root.put("format", AUTOMATION_STATE_FORMAT)
+        root.put("formatVersion", AUTOMATION_STATE_VERSION)
+        val mix = JSONObject()
+        mix.put("sceneIndex", s.mixSceneIndex)
+        mix.put("paused", s.mixPaused)
+        mix.put("locked", s.mixLocked)
+        root.put("mix", mix)
+        return root.toString()
+    }
+
+    /** Decodes the stored automation runtime state; null when invalid or from a newer version. */
+    fun decodeAutomationState(text: String): AutomationRuntimeState? {
+        if (text.length > MAX_PAYLOAD_CHARS) return null
+        val root = try { JSONObject(text) } catch (_: Exception) { return null }
+        if (root.optString("format") != AUTOMATION_STATE_FORMAT) return null
+        if (root.optInt("formatVersion", 0) !in 1..AUTOMATION_STATE_VERSION) return null
+        val mix = root.optJSONObject("mix") ?: return AutomationRuntimeState()
+        return AutomationRuntimeState(
+            mixSceneIndex = mix.optInt("sceneIndex", 0).coerceIn(0, MAX_SCENES - 1),
+            mixPaused = mix.optBoolean("paused", false),
+            mixLocked = mix.optBoolean("locked", false),
+        )
     }
 
     /** Decodes a full store export produced by [encodeMany]. */
