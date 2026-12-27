@@ -192,6 +192,9 @@ class OverlayService : Service() {
         if (!Settings.canDrawOverlays(this)) {
             Log.w(TAG, "SYSTEM_ALERT_WINDOW not granted: overlay not shown")
             removeOverlay()
+            runCatching {
+                hub.onOverlayServiceState(false, "Permission « Afficher par-dessus les autres applications » absente ou refusée. Android 16 peut aussi restreindre ce réglage sensible pour une application installée hors magasin.")
+            }
             stopSelf()
             return START_NOT_STICKY
         }
@@ -201,9 +204,14 @@ class OverlayService : Service() {
             promoteToForeground()
             showOverlay()
             startCollectors()
+            // v0.8: the hub only reports "active" once the window is really attached.
+            runCatching { hub.onOverlayServiceState(true) }
         } catch (t: Throwable) {
             Log.e(TAG, "overlay could not be displayed", t)
             removeOverlay()
+            runCatching {
+                hub.onOverlayServiceState(false, "Android a refusé d'afficher l'overlay (autorisation retirée ou restriction système). L'application reste utilisable sans overlay.")
+            }
             runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
             stopSelf()
         }

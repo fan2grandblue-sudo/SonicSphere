@@ -12,7 +12,8 @@ enum class ModeId {
     ORIGINAL, SPATIAL_3D, MOTION_4D, ORBIT_8D, MULTILAYER_16D, IMMERSIVE_360,
     BINAURAL, AMBISONICS,
     EQUALIZER, BASS, ADAPTIVE_BASS, TREBLE, VOCAL, DIALOGUE, COMPRESSOR, LIMITER, LOUDNESS, CROSSFEED, WIDENING,
-    REVERB, CONCERT, CINEMA, GAMING, HORIZON, AMBIENT, FOCUS, NIGHT, HEADPHONE_ADAPT, ADAPTIVE, CUSTOM
+    REVERB, CONCERT, CINEMA, GAMING, HORIZON, AMBIENT, FOCUS, NIGHT, HEADPHONE_ADAPT, ADAPTIVE, CUSTOM,
+    MUSIC, INSTRUMENTAL,
 }
 
 enum class ModeCategory(val label: String) {
@@ -39,10 +40,20 @@ data class ModeSpec(
     val layers: List<LayerConfig>,
     val bypass: Boolean = false,
     val disclaimer: String? = null,
-)
+) {
+    /** V0.8 family from the product specification (Spatial, Immersion, Ambient / Space, Music…). */
+    val family: ModeFamily get() = ModeMeta.family(id)
+    /** 1..24 when this mode is one of the 24 modes required by the V0.8 specification. */
+    val guideNumber: Int? get() = ModeMeta.guideNumber(id)
+    val useCases: String get() = ModeMeta.info(id).useCases
+    val voiceHandling: String get() = ModeMeta.info(id).voiceHandling
+    val dynamicBehavior: String get() = ModeMeta.info(id).dynamicBehavior
+}
 
 /**
- * The Sonic Sphere mode catalogue (29 static modes).
+ * The Sonic Sphere static mode catalogue (32 modes: the 24 modes required by the V0.8
+ * specification plus 8 complementary tools kept for continuity). SMART Balanced and SMART
+ * Immersive are the two intelligence modes (see [ModeMeta.intelligence]).
  *
  * 3D, 4D, 8D and 16D are creative profile names. They do not describe physical
  * dimensions or a standardised format.
@@ -61,7 +72,7 @@ object Modes {
 
     val all: List<ModeSpec> = listOf(
         ModeSpec(
-            id = ModeId.ORIGINAL, name = "Original / Bypass", category = ModeCategory.CORE,
+            id = ModeId.ORIGINAL, name = "Stereo Reference", category = ModeCategory.CORE,
             tagline = "Référence A/B, aucun traitement.",
             description = "Désactive tous les traitements Sonic Sphere et renvoie le signal d'origine.",
             howItWorks = "Le moteur court-circuite complètement le graphe DSP : la sortie est une copie du signal d'entrée, sans latence ajoutée.",
@@ -118,7 +129,7 @@ object Modes {
             ),
         ),
         ModeSpec(
-            id = ModeId.IMMERSIVE_360, name = "Immersive 360 (Atmos-inspired)", category = ModeCategory.SPATIAL,
+            id = ModeId.IMMERSIVE_360, name = "360° Immersive (Atmos-inspired)", category = ModeCategory.SPATIAL,
             tagline = "Champ large et enveloppant, graves centrés.",
             description = "Profil immersif indépendant : largeur contrôlée par bandes, air dans les aigus et réflexions précoces pour une sensation d'espace.",
             howItWorks = "Séparation 3 bandes : graves (< 220 Hz) laissés au centre, médiums élargis (×1,24), aigus élargis (×1,47) avec lift plafonné à +2,4 dB, compensation de gain sur les composantes latérales/air uniquement (le centre reste intact), réflexions précoces amorties et asymétriques (12,5 ms à gauche, 21,3 ms à droite, sans copie hors phase du centre) et réverbération très discrète (6 %). L'intensité globale règle le taux d'effet de 0 à 100 % ; le limiteur final garde le plafond.",
@@ -231,7 +242,7 @@ object Modes {
             ),
         ),
         ModeSpec(
-            id = ModeId.LIMITER, name = "Limiter / Peak Guard", category = ModeCategory.DYNAMICS,
+            id = ModeId.LIMITER, name = "Peak Guard", category = ModeCategory.DYNAMICS,
             tagline = "Protection des crêtes, plafond réglable.",
             description = "Limiteur à préécoute avec plafond réglable (89 % par défaut) et relâchement court.",
             howItWorks = "Détecteur de crête avec préécoute de 64 échantillons, rampe de gain sur la fenêtre de préécoute, maintien puis relâchement exponentiel, écrêtage de sécurité au plafond.",
@@ -394,6 +405,31 @@ object Modes {
             layers = listOf(
                 layer("adaptive", EffectType.ADAPTIVE, 1f, 0f, "amount" to 0.6f, "maxBoost" to 5f),
                 layer("spatial_adaptive", EffectType.SPATIAL_3D, 0.35f, 0f, "focus" to 0f, "width" to 0.7f, "depth" to 0.2f, "elevation" to 0f, "hrtf" to 0.4f, "stereoKeep" to 0.5f),
+            ),
+        ),
+        ModeSpec(
+            id = ModeId.MUSIC, name = "Music", category = ModeCategory.TONE,
+            tagline = "Rendu musical équilibré, sans coloration forte.",
+            description = "Réglage généraliste pour l'écoute musicale : légère présence et air, image stéréo tenue, niveau perçu plus régulier, sans réverbération ajoutée ni mouvement.",
+            howItWorks = "EQ 10 bandes en courbe douce (+1 dB à 31/62 Hz, +0,5 dB à 1 kHz, +1 dB à 2 kHz, +0,75 dB à 4 kHz, +1,5 dB à 8 kHz, +1 dB à 16 kHz), élargissement stéréo contenu (25 %, largeur ×1,25, graves mono sous 150 Hz, protection mono), crossfeed discret (20 %, niveau 0,25) et Loudness Balance borné (cible −19 dBFS, renfort max +3 dB, 30 %). Le limiteur global reste actif.",
+            limits = "N'est pas neutre : la courbe et l'élargissement modifient légèrement le timbre. Pour une référence stricte, utiliser Stereo Reference. Pas de correction pièce ni de profils de casque mesurés.",
+            layers = listOf(
+                layer("eq_music", EffectType.CUSTOM_EQ, 1f, 0f, "band0" to 1f, "band1" to 1f, "band2" to 0f, "band3" to 0f, "band4" to 0f, "band5" to 0.5f, "band6" to 1f, "band7" to 0.75f, "band8" to 1.5f, "band9" to 1f),
+                layer("widen_music", EffectType.STEREO_WIDENING, 0.25f, 0f, "width" to 1.25f, "bassMono" to 150f, "protectMono" to 1f),
+                layer("cross_music", EffectType.CROSSFEED, 0.2f, 0f, "level" to 0.25f),
+                layer("loud_music", EffectType.LOUDNESS_BALANCE, 0.3f, 0f, "target" to -19f, "maxBoost" to 3f),
+            ),
+        ),
+        ModeSpec(
+            id = ModeId.INSTRUMENTAL, name = "Instrumental", category = ModeCategory.TONE,
+            tagline = "Lisibilité et séparation des instruments, transitoires préservés.",
+            description = "Met en avant la lecture des instruments d'un mix instrumental : nettoyage léger du bas-médium, présence mesurée, image stéréo élargie sans toucher aux graves, dynamique peu modifiée.",
+            howItWorks = "EQ 10 bandes : −1,5 dB à 250 Hz, +1,5 dB à 2 kHz, +1,5 dB à 4 kHz, +1 dB à 8 kHz ; élargissement mid/side 45 % (largeur ×1,4, graves mono sous 140 Hz, protection de corrélation) ; compresseur transparent 1,8:1 (seuil −18 dB, attaque lente 30 ms pour laisser passer les transitoires, relâchement 250 ms, knee 8 dB, compensation 0 dB). Aucune réverbération, aucun boost vocal.",
+            limits = "Pas de séparation de sources réelle : la lisibilité vient d'EQ, de largeur et d'une compression douce sur le mix stéréo. Sur un morceau avec voix, aucun traitement spécifique de la voix n'est appliqué.",
+            layers = listOf(
+                layer("eq_instrumental", EffectType.CUSTOM_EQ, 1f, 0f, "band0" to 0f, "band1" to 0f, "band2" to 0f, "band3" to -1.5f, "band4" to 0f, "band5" to 0f, "band6" to 1.5f, "band7" to 1.5f, "band8" to 1f, "band9" to 0f),
+                layer("widen_instrumental", EffectType.STEREO_WIDENING, 0.45f, 0f, "width" to 1.4f, "bassMono" to 140f, "protectMono" to 1f),
+                layer("comp_instrumental", EffectType.COMPRESSOR, 0.3f, 0f, "threshold" to -18f, "ratio" to 1.8f, "attack" to 30f, "release" to 250f, "knee" to 8f, "makeup" to 0f),
             ),
         ),
         ModeSpec(

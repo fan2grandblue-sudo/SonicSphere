@@ -3,6 +3,28 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.8.0-alpha01] - 2026-12-27
+
+Version sur branche `v0.8.0-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 608 937 octets, SHA-256 `fd74b8aa16170c8df7250d239fffbc92e655f9864f1ef5e1c5f7ca43e040eda7`, versionCode 15. **386 tests JVM, 0 échec** (46 suites, +20) ; lint 0 erreur / 15 avertissements. Validation appareil et écoute réelle : **non réalisées**. Docs : `docs/AUDIT_V080.md`, `docs/ARCHITECTURE_V080.md`, `docs/MODES_V080.md`, `docs/SMART_DIRECTOR_V080.md`, `docs/OPEN_SOURCE_RESEARCH_V080.md`, `docs/TEST_REPORT_V080.md`, `docs/LISTENING_PROTOCOL_V080.md`, `docs/CAPTURE_OVERLAY_V080.md`, `docs/RELEASE_NOTES_V080.md`, `docs/releases/v0.8.0-alpha01.md`.
+
+### Ajouté
+- **Catalogue** : modes **Music (#15)** et **Instrumental (#17)** → 32 modes statiques réels + 2 modes Intelligence (#23 SMART Balanced, #24 SMART Immersive) ; `ModeMeta` (famille, n° guide 1–22, cas d'usage, gestion de la voix, comportement dynamique) ; familles du guide dans l'UI ; 10 outils complémentaires conservés.
+- **SMART Music Director** (`core/smart/MusicMemory.kt`, `SmartEngine.kt`) : mesures enrichies (rolloff, flatness, sub/présence/air, corrélation, side/mid, percussivité, onset rate, plage dynamique, ZCR), mémoire temporelle 3 fenêtres (720 entrées ≈ 30,7 s), structure estimée (intro, couplet, refrain, pont, break, montée, climax, conclusion ; maintien 1,4 s / 0,7 s break ; historique 16 segments), trajectoire (tendance, tension, nouveauté), élément dominant, deux personnalités distinctes et reproductibles, « savoir ne rien faire » (`intervene=false`), clipping ≤ 0,40 et environnement fermé. `evaluate()` et hystérésis v0.7.4 conservés.
+- **Ambiance Immersive** : couche `smart_ambience` (REVERB, mix ≤ 8 %) dans `AutomationStack.smartPlan(envAmbience=…)`, transmise par `EngineHub` et incluse dans la signature de plan ; 0 % en Balanced.
+- **Persistance** : `SmartConfig.personality` (défaut BALANCED ; anciennes données sans clé → BALANCED).
+- **Presets** : `updateProfileFromCurrent` (« Mettre à jour »), `resetProfile` (« Réinitialiser » sur les réglages du mode), `profilesSummary` dans l'état JSON, actions JS et panneau **Comparer deux configurations** ; presets système protégés.
+- **Overlay** : `overlayStarting` (« DÉMARRAGE… »), `EngineHub.onOverlayServiceState(running, detail)` appelé par `OverlayService` après affichage réel ou en cas de refus/permission/Android 16 ; « ACTIF » seulement après confirmation ; carte Overlay et textes mis à jour.
+- **Interface** : page Modes groupée par familles + cartes #23/#24, panneau Automatisation (choix de personnalité, section estimée, élément, intervention ou non), écran SMART Compose (personnalité, section + confiance, élément dominant, tendance, tension, nouveauté, « aucune nouvelle intervention »).
+- **Tests** : `V080SmartDirectorTest` (6), `V080DspSignalTest` (11), `V080ModeCatalogueTest` (3) ; compteurs 32 modes / 51 profils.
+
+### Modifié
+- `ModeSpec` : getters `family`, `guideNumber`, `useCases`, `voiceHandling`, `dynamicBehavior` délégués à `ModeMeta` ; `ProfileCodec` persiste `personality` ; `PlasmaControl` gère `smartPersonality`, `updatePreset`, `resetPreset` et `personalityFor`.
+- `README.md` : bloc « Dernière version publiée » synchronisé sur `v0.8.0-alpha01`, nouveautés, statuts, limites, documentation.
+
+### Limites
+- Écoute réelle, rendu WebView, overlay sur appareil, capture externe réelle, latence/CPU/RAM/batterie, tests instrumentés : **non vérifiés** (aucun appareil). Voir `docs/TEST_REPORT_V080.md`.
+- Aucune dépendance open source ajoutée (13 projets étudiés, `docs/OPEN_SOURCE_RESEARCH_V080.md`).
+
 ## [0.7.4-alpha01] - 2026-12-27
 
 Version sur branche `v0.7.4-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 524 705 octets, SHA-256 `137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd`, versionCode 14. **366 tests JVM, 0 échec** ; lint 0 erreur / 15 avertissements. Validation appareil et écoute réelle : **non réalisées**. Docs : `docs/AUDIT_V074.md`, `docs/RELEASE_NOTES_V074.md`, `docs/TEST_REPORT_V074.md`, `docs/OPEN_SOURCE_RESEARCH_V074.md`, `docs/releases/v0.7.4-alpha01.md`.

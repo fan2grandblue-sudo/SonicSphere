@@ -1,5 +1,20 @@
 # Passation de session — Sonic Sphere
 
+> **Mise à jour 27/12/2026 — version `0.8.0-alpha01` (versionCode 15), branche/tag `v0.8.0-alpha01` (non fusionnée dans `main`)** :
+> refonte V0.8 — 32 modes statiques + 2 modes Intelligence (#23 SMART Balanced, #24 SMART Immersive), fiches enrichies,
+> SMART Music Director (analyse enrichie, mémoire 3 fenêtres, structure estimée, trajectoire, 2 personnalités, « ne rien faire »,
+> ambiance réverbérante ≤ 8 % en Immersive), presets (mise à jour, réinitialisation, comparaison), overlay avec état
+> « DÉMARRAGE… » et confirmation réelle du service, interface Modes/SMART/Presets, 13 projets open source étudiés (aucune
+> dépendance ajoutée). **386 tests JVM, 0 échec** (46 suites, +20) ; lint 0 erreur / 15 avertissements ; APK Release signé
+> `27 608 937` octets, SHA-256 `fd74b8aa16170c8df7250d239fffbc92e655f9864f1ef5e1c5f7ca43e040eda7`, versionCode 15 ; release
+> GitHub pré-release `v0.8.0-alpha01` publiée le 27/12/2026. **Validation appareil et écoute réelle : non réalisées**
+> (rapport : **[docs/TEST_REPORT_V080.md](TEST_REPORT_V080.md)** · notes : [docs/RELEASE_NOTES_V080.md](RELEASE_NOTES_V080.md) ·
+> fiche : [docs/releases/v0.8.0-alpha01.md](releases/v0.8.0-alpha01.md) · architecture : [docs/ARCHITECTURE_V080.md](ARCHITECTURE_V080.md) ·
+> directeur SMART : [docs/SMART_DIRECTOR_V080.md](SMART_DIRECTOR_V080.md) · modes : [docs/MODES_V080.md](MODES_V080.md) ·
+> écoute : [docs/LISTENING_PROTOCOL_V080.md](LISTENING_PROTOCOL_V080.md) · capture/overlay : [docs/CAPTURE_OVERLAY_V080.md](CAPTURE_OVERLAY_V080.md)).
+> README de `main` et de la branche synchronisé sur la dernière release publiée ; règle permanente :
+> [docs/RELEASE_MAINTENANCE.md](RELEASE_MAINTENANCE.md) (contrôle automatique `README Release Check`). Les sections ci-dessous restent l'historique.
+
 > **Mise à jour 27/12/2026 — version `0.7.4-alpha01` (versionCode 14), branche/tag `v0.7.4-alpha01` (non fusionnée dans `main`)** :
 > spatialisation réécrite, modes retunés, SMART stabilisé, visualiseurs réparés, presets gérables, accueil épuré,
 > page Modes (30 modes), overlay en service de premier plan `specialUse`, 13 projets open source étudiés.

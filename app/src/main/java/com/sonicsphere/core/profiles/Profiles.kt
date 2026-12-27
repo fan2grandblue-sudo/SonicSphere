@@ -10,6 +10,7 @@ import com.sonicsphere.core.mix.MixTempo
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
 import com.sonicsphere.core.smart.SmartConfig
+import com.sonicsphere.core.smart.SmartPersonality
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -164,6 +165,7 @@ object ProfileCodec {
         s.lockedProfile?.let { o.put("lockedProfile", it.name) }
         o.put("adaptiveIntensity", s.adaptiveIntensity)
         o.put("historyLimit", s.historyLimit)
+        o.put("personality", s.personality.name)
         return o
     }
 
@@ -348,6 +350,7 @@ object ProfileCodec {
             lockedProfile = lockedProfile,
             adaptiveIntensity = o.optBoolean("adaptiveIntensity", true),
             historyLimit = o.optInt("historyLimit", defaults.historyLimit).coerceIn(0, 200),
+            personality = SmartPersonality.parse(o.optString("personality", defaults.personality.name)),
         )
     }
 

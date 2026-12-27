@@ -33,7 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
+import com.sonicsphere.core.smart.SectionType
 import com.sonicsphere.core.smart.SmartConfig
+import com.sonicsphere.core.smart.SmartPersonality
 import com.sonicsphere.service.EngineHub
 import com.sonicsphere.service.HubState
 import kotlinx.coroutines.delay
@@ -93,6 +95,26 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                         contentColor = if (running) Color.White else Color(0xFF04140F),
                     ),
                 ) { Text(if (running) "Arrêter SMART" else "Démarrer SMART") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (p in SmartPersonality.entries) {
+                        val selected = state.smartConfig.personality == p
+                        OutlinedButton(
+                            onClick = {
+                                hub.setSmartPersonality(p.name)
+                                cfg = cfg.copy(personality = p)
+                                notify("Directeur : ${p.label}")
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected) SonicColors.Success else SonicColors.TextSecondary),
+                        ) { Text(p.label) }
+                    }
+                }
+                Text(
+                    if (state.smartConfig.personality == SmartPersonality.IMMERSIVE) "Directeur immersif : profils 360/8D selon la section, espace élargi, ambiance discrète en montée et climax."
+                    else "Directeur discret : profils calmes, intensité plafonnée, aucune nouvelle intervention si rien ne le justifie.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SonicColors.TextSecondary,
+                )
                 if (!running) {
                     Text(
                         "SMART est arrêté. Le mode statique « ${state.activeModeName} » reste appliqué.",
@@ -115,6 +137,17 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                         if (decision.clippingWarning) PillBadge("Signal saturé", SonicColors.Danger)
                         if (decision.weakSignal) PillBadge("Signal faible", SonicColors.Warning)
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillBadge(decision.personality.label, SonicColors.Violet)
+                        if (decision.section != SectionType.UNKNOWN) PillBadge("Section estimée : ${decision.section.label}", SonicColors.Blue)
+                        if (!decision.intervene) PillBadge("Aucune nouvelle intervention", SonicColors.TextSecondary)
+                    }
+                    Text(
+                        "Directeur : ${decision.dominantElement.label} · tendance ${"%.1f".format(decision.energyTrendDb)} dB · tension ${(decision.tension * 100).roundToInt()} % · nouveauté ${(decision.novelty * 100).roundToInt()} %" +
+                            (if (decision.section != SectionType.UNKNOWN) " · section ${(decision.sectionConfidence * 100).roundToInt()} % (estimation)" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SonicColors.TextSecondary,
+                    )
                     LinearProgressIndicator(
                         progress = { decision.confidence.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),

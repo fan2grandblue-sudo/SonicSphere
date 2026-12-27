@@ -65,7 +65,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonicsphere.core.dsp.LoudnessSettings
 import com.sonicsphere.core.engine.EngineCore
 import com.sonicsphere.core.modes.ModeId
+import com.sonicsphere.core.modes.ModeMeta
 import com.sonicsphere.core.navigation.NavigationHistory
+import com.sonicsphere.core.smart.SmartPersonality
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.core.studio.BassMode
 import com.sonicsphere.core.studio.ClarityMode
@@ -126,6 +128,13 @@ object PlasmaControl {
     /** Resolves a modal mode id (enum name sent by the HTML Modes page) to its real mode. */
     fun modeIdFor(name: String): ModeId? = ModeId.entries.firstOrNull { it.name == name.trim() }
 
+    /** Resolves an intelligence mode id or label (BALANCED / IMMERSIVE / « SMART Balanced »…) to a personality. */
+    fun personalityFor(name: String): SmartPersonality? = when (name.trim().lowercase()) {
+        "balanced", "smart balanced" -> SmartPersonality.BALANCED
+        "immersive", "smart immersive" -> SmartPersonality.IMMERSIVE
+        else -> null
+    }
+
     /**
      * Resolves a clicked href / file URL to one of the 7 supplied Plasma pages.
      * Returns null for anything else (missing page or external link): the caller reports it and never navigates.
@@ -178,6 +187,7 @@ object PlasmaControl {
             "presetById" -> if (arg.isNotBlank()) hub.applyPresetById(arg)
             "presetCycle" -> hub.cycleHomePreset()
             "smart" -> if (arg == "on") hub.startSmart() else hub.stopSmart()
+            "smartPersonality" -> personalityFor(arg)?.let { hub.setSmartPersonality(it.name) }
             "bypass" -> hub.setBypass(arg == "on")
             "eqBand" -> {
                 val parts = arg.split(":")
@@ -204,6 +214,8 @@ object PlasmaControl {
             }
             "deletePreset" -> if (arg.isNotBlank()) hub.deleteProfile(arg)
             "duplicatePreset" -> if (arg.isNotBlank()) hub.duplicateProfile(arg)
+            "updatePreset" -> if (arg.isNotBlank()) hub.updateProfileFromCurrent(arg)
+            "resetPreset" -> if (arg.isNotBlank()) hub.resetProfile(arg)
             "overlay" -> hub.setOverlayEnabled(arg == "on")
             "overlayPermission" -> hub.openOverlayPermissionSettings()
             // v0.5 local music mini-player (bridge.js, home.html)
@@ -303,25 +315,78 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
         builtIns.put(b)
     }
     o.put("builtInPresets", builtIns)
-    // Complete catalogue of modes (name, category, explanation, limits) for the Modes page.
+    // Complete catalogue of modes, ordered by V0.8 family then specification number.
     val modesArr = JSONArray()
-    for (spec in com.sonicsphere.core.modes.Modes.all) {
+    for (spec in ModeMeta.ordered(com.sonicsphere.core.modes.Modes.all)) {
         val m = JSONObject()
         m.put("id", spec.id.name)
         m.put("name", spec.name)
         m.put("category", spec.category.label)
+        m.put("family", spec.family.label)
+        m.put("guideNumber", spec.guideNumber ?: JSONObject.NULL)
         m.put("tagline", spec.tagline)
         m.put("description", spec.description)
         m.put("howItWorks", spec.howItWorks)
         m.put("limits", spec.limits)
+        m.put("useCases", spec.useCases)
+        m.put("voiceHandling", spec.voiceHandling)
+        m.put("dynamicBehavior", spec.dynamicBehavior)
         m.put("disclaimer", spec.disclaimer ?: JSONObject.NULL)
         m.put("bypass", spec.bypass)
         modesArr.put(m)
     }
     o.put("modes", modesArr)
+    // The two intelligence modes (#23 SMART Balanced, #24 SMART Immersive).
+    val intelArr = JSONArray()
+    for (im in ModeMeta.intelligence) {
+        val m = JSONObject()
+        m.put("id", im.id)
+        m.put("number", im.number)
+        m.put("name", im.name)
+        m.put("tagline", im.tagline)
+        m.put("description", im.description)
+        m.put("howItWorks", im.howItWorks)
+        m.put("limits", im.limits)
+        m.put("useCases", im.useCases)
+        intelArr.put(m)
+    }
+    o.put("intelligenceModes", intelArr)
+    // v0.8 Music Director: personality, estimated section, trajectory and memory indicators.
+    o.put("smartPersonality", state.smartConfig.personality.name)
+    o.put("smartPersonalityLabel", state.smartConfig.personality.label)
+    val sd = state.smartDecision
+    o.put("smartSection", sd?.section?.label ?: "")
+    o.put("smartSectionConfidence", (sd?.sectionConfidence ?: 0f).toDouble())
+    o.put("smartDominant", sd?.dominantElement?.label ?: "")
+    o.put("smartIntervene", sd?.intervene ?: true)
+    o.put("smartEnergyTrendDb", (sd?.energyTrendDb ?: 0f).toDouble())
+    o.put("smartTension", (sd?.tension ?: 0f).toDouble())
+    o.put("smartNovelty", (sd?.novelty ?: 0f).toDouble())
+    o.put("smartTransitionMs", sd?.transitionMs ?: 1000)
+    o.put("smartVoiceAnchor", sd?.voiceAnchor ?: false)
+    // v0.8 preset management: full summary of every profile for the comparison view.
+    val psArr = JSONArray()
+    for (p in profiles) {
+        val j = JSONObject()
+        j.put("id", p.id)
+        j.put("name", p.name)
+        j.put("builtIn", p.builtIn)
+        j.put("description", p.description)
+        j.put("modeId", p.modeId.name)
+        j.put("modeName", com.sonicsphere.core.modes.Modes.spec(p.modeId).name)
+        j.put("layersCount", p.layers.size)
+        j.put("layersSummary", p.layers.joinToString(", ") { it.type.label })
+        j.put("masterIntensity", p.masterIntensity.toDouble())
+        j.put("hasMix", p.mix != null)
+        j.put("hasSmart", p.smart != null)
+        j.put("favorite", p.favorite)
+        psArr.put(j)
+    }
+    o.put("profilesSummary", psArr)
     o.put("masterIntensity", state.masterIntensity.toDouble())
     o.put("automation", state.automation)
     o.put("overlayEnabled", state.overlayEnabled)
+    o.put("overlayStarting", state.overlayStarting)
     o.put("overlayPermitted", state.overlayPermitted)
     // v0.5 local music player (real state only; position rounded to 0.5 s so unchanged pushes stay small)
     o.put("musicAvailable", state.musicAvailable)
@@ -707,7 +772,7 @@ fun SonicAppRoot() {
                     Spacer(Modifier.height(6.dp))
                     val tools = listOf(
                         AppScreen.HOME to "Accueil (ancienne interface Compose)",
-                        AppScreen.MODES to "Modes — catalogue complet 29 modes",
+                        AppScreen.MODES to "Modes — catalogue complet 32 modes + 2 modes Intelligence",
                         AppScreen.STUDIO to "Studio — EQ 10 bandes, basses, clarté",
                         AppScreen.PROFILES to "Profils — import / export / favoris",
                         AppScreen.DEVICES to "Appareils — source, sortie, head tracking, overlay",

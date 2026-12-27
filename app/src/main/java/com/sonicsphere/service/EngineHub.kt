@@ -69,6 +69,7 @@ import com.sonicsphere.core.smart.ContentClass
 import com.sonicsphere.core.smart.SmartConfig
 import com.sonicsphere.core.smart.SmartDecision
 import com.sonicsphere.core.smart.SmartEngine
+import com.sonicsphere.core.smart.SmartPersonality
 import com.sonicsphere.core.spatial.HeadTracking
 import com.sonicsphere.core.spatial.HeadTrackingConfig
 import com.sonicsphere.core.spatial.HeadTrackingMethod
@@ -142,6 +143,8 @@ data class HubState(
     val wavName: String = "",
     val energyMode: Boolean = false,
     val overlayEnabled: Boolean = false,
+    /** True between the start request and the service confirmation (never shown as active). */
+    val overlayStarting: Boolean = false,
     val overlayPermitted: Boolean = false,
     val activeProfileId: String? = null,
     val activeProfileName: String? = null,
@@ -346,6 +349,7 @@ class EngineHub private constructor(private val appContext: Context) {
     private var wavName: String = ""
     private var energyMode: Boolean = false
     private var overlayEnabled: Boolean = false
+    private var overlayStarting: Boolean = false
     // Head tracking (see core/spatial/HeadTracking.kt): phone sensors are only an approximation.
     private var headEnabled: Boolean = false
     private var headMethod: HeadTrackingMethod = HeadTrackingMethod.SIMULATED
@@ -707,8 +711,9 @@ class EngineHub private constructor(private val appContext: Context) {
                     base, profileSpec.name, decision.freezeMotion, bypass,
                     quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
                     decision.environmentDepth, decision.environmentWidth, decision.environmentDiffusion,
+                    decision.environmentAmbience,
                 )
-                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${(decision.environmentDepth * 50).toInt()}|${(decision.environmentWidth * 50).toInt()}|${(decision.environmentDiffusion * 50).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile.name, plan.layers, plan.bypass)}"
+                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${(decision.environmentDepth * 50).toInt()}|${(decision.environmentWidth * 50).toInt()}|${(decision.environmentDiffusion * 50).toInt()}|${(decision.environmentAmbience * 50).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile.name, plan.layers, plan.bypass)}"
                 if (sig != lastSmartSig) {
                     lastSmartSig = sig
                     // Decision intensity scales every layer (quick layers included) in engineLayers.
@@ -841,6 +846,7 @@ class EngineHub private constructor(private val appContext: Context) {
             wavName = wavName,
             energyMode = energyMode,
             overlayEnabled = overlayEnabled,
+            overlayStarting = overlayStarting,
             overlayPermitted = runCatching { Settings.canDrawOverlays(appContext) }.getOrDefault(false),
             activeProfileId = activeProfileId,
             activeProfileName = activeProfileName,
@@ -1282,6 +1288,21 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
+    /** v0.8: switches the SMART personality (BALANCED = SMART Balanced, IMMERSIVE = SMART Immersive). */
+    fun setSmartPersonality(name: String) {
+        post {
+            val p = SmartPersonality.parse(name)
+            if (smartConfig.personality != p) {
+                smartConfig = smartConfig.copy(personality = p)
+                smart.updateConfig(smartConfig)
+                lastSmartSig = ""
+                message = "Directeur SMART : ${p.label}"
+                saveSettings()
+                tick()
+            }
+        }
+    }
+
     fun lockSmart(locked: Boolean, profile: ModeId? = null) {
         post {
             // Locking without an explicit profile keeps the profile SMART is currently applying,
@@ -1383,6 +1404,51 @@ class EngineHub private constructor(private val appContext: Context) {
             refreshProfiles()
             saveSettings()
             post { tick() }
+        }
+    }
+
+    /** v0.8: overwrites a custom preset with the current engine settings (mode, layers, intensity, gain). */
+    fun updateProfileFromCurrent(id: String) {
+        post {
+            val existing = profileStore.byId(id) ?: return@post
+            if (existing.builtIn) {
+                message = "Preset système protégé : duplication uniquement."
+                tick()
+                return@post
+            }
+            val mode = activeMode
+            val layers = if (mode == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(Modes.spec(mode), effectiveRoute())
+            val updated = profileStore.upsert(existing.copy(
+                modeId = mode, layers = layers, masterIntensity = masterIntensity.coerceIn(0f, 1.5f),
+                masterGainDb = masterGainDb.coerceIn(-24f, 12f),
+            ))
+            refreshProfiles()
+            if (activeProfileId == id) activeProfileName = updated.name
+            lastStaticSig = ""; lastSmartSig = ""
+            message = "Preset mis à jour : ${updated.name}"
+            tick()
+        }
+    }
+
+    /** v0.8: resets a custom preset to the default settings of its mode (keeps its name and id). */
+    fun resetProfile(id: String) {
+        post {
+            val existing = profileStore.byId(id) ?: return@post
+            if (existing.builtIn) {
+                message = "Preset système protégé : duplication uniquement."
+                tick()
+                return@post
+            }
+            val layers = if (existing.modeId == ModeId.CUSTOM) emptyList() else Modes.spec(existing.modeId).layers
+            val updated = profileStore.upsert(existing.copy(
+                layers = layers, masterIntensity = 1f, masterGainDb = 0f, mix = null, smart = null,
+            ))
+            refreshProfiles()
+            if (activeProfileId == id) {
+                applyProfile(updated)
+            }
+            message = "Preset réinitialisé sur les réglages du mode : ${updated.name}"
+            tick()
         }
     }
 
@@ -1713,28 +1779,43 @@ class EngineHub private constructor(private val appContext: Context) {
                 // user can grant it, and explain what happened.
                 if (!runCatching { Settings.canDrawOverlays(appContext) }.getOrDefault(false)) {
                     overlayEnabled = false
+                    overlayStarting = false
                     message = "Autorisez « Afficher par-dessus les autres applications » pour Sonic Sphere, puis réactivez l'overlay."
                     openOverlayPermissionSettings()
                     tick()
                     return@post
                 }
                 intent.action = com.sonicsphere.overlay.OverlayService.ACTION_SHOW
-                overlayEnabled = try {
+                try {
                     // Foreground service (type specialUse): the overlay and its controls stay alive
                     // while other apps are in front, without relying on the audio service.
+                    // v0.8: never report "active" before the service confirms the window is shown.
+                    overlayEnabled = false
+                    overlayStarting = true
+                    message = "Démarrage de l'overlay…"
                     ContextCompat.startForegroundService(appContext, intent)
-                    message = "Overlay activé"
-                    true
                 } catch (t: Throwable) {
                     Log.w(TAG, "overlay start failed", t)
-                    message = "Android a refusé d'afficher l'overlay : ${t.javaClass.simpleName}"
-                    false
+                    overlayEnabled = false
+                    overlayStarting = false
+                    message = "Android a refusé de démarrer l'overlay : ${t.javaClass.simpleName}. L'application reste utilisable sans overlay."
                 }
             } else {
                 overlayEnabled = false
+                overlayStarting = false
                 try { appContext.stopService(intent) } catch (_: Throwable) {}
                 message = "Overlay désactivé"
             }
+            tick()
+        }
+    }
+
+    /** Called by [com.sonicsphere.overlay.OverlayService] once the overlay window is really shown or refused. */
+    fun onOverlayServiceState(running: Boolean, detail: String? = null) {
+        post {
+            overlayEnabled = running
+            overlayStarting = false
+            if (!detail.isNullOrBlank()) message = detail
             tick()
         }
     }
@@ -1756,7 +1837,7 @@ class EngineHub private constructor(private val appContext: Context) {
 
     /** Called by the overlay when the user closes it from its own UI. */
     fun onOverlayClosedByUser() {
-        post { overlayEnabled = false; saveSettings(); tick() }
+        post { overlayEnabled = false; overlayStarting = false; saveSettings(); tick() }
     }
 
     fun clearTransientMessage() { post { message = "" } }

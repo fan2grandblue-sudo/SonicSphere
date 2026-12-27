@@ -48,6 +48,18 @@ class AnalysisMetrics {
     @Volatile var clipping: Boolean = false
     @Volatile var weakSignal: Boolean = false
     @Volatile var updatedAtMs: Long = 0
+    // v0.8 analysis extensions (Level 1 features for the Music Director).
+    @Volatile var spectralRolloffHz: Float = 0f       // 85 % energy roll-off
+    @Volatile var spectralFlatness: Float = 0f        // 0 = tonal, 1 = noise-like
+    @Volatile var subBassRatio: Float = 0f            // < 120 Hz
+    @Volatile var presenceRatio: Float = 0f           // 2–5 kHz
+    @Volatile var airRatio: Float = 0f                // > 8 kHz
+    @Volatile var stereoCorrelation: Float = 1f       // -1..1
+    @Volatile var sideMidRatio: Float = 0f
+    @Volatile var percussiveness: Float = 0f          // 0..1 (transient density + flux)
+    @Volatile var onsetRateHz: Float = 0f             // onsets per second over the last 3 s
+    @Volatile var dynamicRangeDb: Float = 0f          // p90 − p10 of the short-term RMS
+    @Volatile var zeroCrossRate: Float = 0f
 
     /** Energy share of ten octave bands (31 Hz .. 16 kHz) in dB relative to total power; -90 when silent. */
     val bandShareDb: FloatArray = FloatArray(10) { -90f }
@@ -60,6 +72,11 @@ class AnalysisMetrics {
         voiceBandRatio = o.voiceBandRatio; voiceScore = o.voiceScore; syllableRateHz = o.syllableRateHz
         tempoBpm = o.tempoBpm; tempoConfidence = o.tempoConfidence; transient = o.transient
         silenceMs = o.silenceMs; clipping = o.clipping; weakSignal = o.weakSignal; updatedAtMs = o.updatedAtMs
+        spectralRolloffHz = o.spectralRolloffHz; spectralFlatness = o.spectralFlatness
+        subBassRatio = o.subBassRatio; presenceRatio = o.presenceRatio; airRatio = o.airRatio
+        stereoCorrelation = o.stereoCorrelation; sideMidRatio = o.sideMidRatio
+        percussiveness = o.percussiveness; onsetRateHz = o.onsetRateHz
+        dynamicRangeDb = o.dynamicRangeDb; zeroCrossRate = o.zeroCrossRate
         System.arraycopy(o.bandShareDb, 0, bandShareDb, 0, bandShareDb.size)
     }
 }
@@ -103,6 +120,17 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
     private var hopSqSum = 0.0
     private var hopCount = 0
     private var hopClip = 0
+    private var hopZeroCross = 0
+    private var hopPrevMono = 0f
+    private var hopLR = 0.0
+    private var hopLL = 0.0
+    private var hopRR = 0.0
+    private var hopMidSq = 0.0
+    private var hopSideSq = 0.0
+    private val transientHist = FloatArray(64)
+    private var transientPos = 0
+    private var transientCount = 0
+    private val rmsScratch = FloatArray(64)
     private val rmsHistory = FloatArray(64)
     private var rmsHistoryPos = 0
     private var rmsHistoryCount = 0
@@ -166,6 +194,7 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         java.util.Arrays.fill(prevMag, 0f); java.util.Arrays.fill(envHistory, 0f); java.util.Arrays.fill(rmsHistory, 0f)
         envHistoryPos = 0; envHistoryCount = 0; rmsHistoryPos = 0; rmsHistoryCount = 0
         fluxAverage = 0.01f
+        java.util.Arrays.fill(transientHist, 0f); transientPos = 0; transientCount = 0
         fluxPrev2 = 0f; fluxPrev = 0f; hopPrevSample = 0L; prevWasTransient = false
         onsetSerial = 0; refinedSerial = -1; refinedPeriod = 0f
         onsetPos = 0; onsetCount = 0; lastOnsetSample = -100000L
@@ -173,6 +202,7 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         sampleClockMs = 0L
         hopPeak = 0f; hopSqSum = 0.0; hopCount = 0; hopClip = 0
         hopEnvSum = 0f; hopEnvSqSum = 0f; hopEnvCount = 0
+        hopZeroCross = 0; hopPrevMono = 0f; hopLR = 0.0; hopLL = 0.0; hopRR = 0.0; hopMidSq = 0.0; hopSideSq = 0.0
     }
 
     /** Latest published snapshot. Do not modify it. */
@@ -198,6 +228,12 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
             if (a >= 0.985f) hopClip++
             val mono = 0.5f * (safeL + safeR)
             hopSqSum += mono.toDouble() * mono
+            if (hopCount > 0 && (mono > 0f) != (hopPrevMono > 0f)) hopZeroCross++
+            hopPrevMono = mono
+            hopLR += safeL.toDouble() * safeR; hopLL += safeL.toDouble() * safeL; hopRR += safeR.toDouble() * safeR
+            hopMidSq += mono.toDouble() * mono
+            val sideM = 0.5f * (safeL - safeR)
+            hopSideSq += sideM.toDouble() * sideM
             hopCount++
             val env = abs(envFollower.process(mono))
             hopEnvSum += env
@@ -254,6 +290,8 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         var totalPower = 0f
         var weightedFreq = 0f
         var lowP = 0f; var midP = 0f; var highP = 0f; var voiceP = 0f
+        var subP = 0f; var presP = 0f; var airP = 0f
+        var logP = 0.0; var flatN = 0
         var flux = 0f
         for (b in 1..half) {
             val p = power[b]
@@ -262,6 +300,10 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
             val f = b * binHz
             totalPower += p
             weightedFreq += f * p
+            if (f < 120f) subP += p
+            if (f in 2000f..5000f) presP += p
+            if (f > 8000f) airP += p
+            logP += kotlin.math.ln(p.toDouble() + 1e-12); flatN++
             val bi = bandIndex[b]
             if (bi >= 0) bandPower[bi] += p
             when {
@@ -286,6 +328,20 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         val midRatio = midP / safeTotal
         val highRatio = highP / safeTotal
         val voiceBandRatio = voiceP / safeTotal
+        val subBassRatio = subP / safeTotal
+        val presenceRatio = presP / safeTotal
+        val airRatio = airP / safeTotal
+        // 85 % spectral roll-off.
+        var rollAcc = 0f
+        var rolloffHz = 0f
+        val rollTarget = totalPower * 0.85f
+        for (b in 1..half) {
+            rollAcc += power[b]
+            if (rollAcc >= rollTarget) { rolloffHz = b * binHz; break }
+        }
+        val flatness = if (totalPower > 1e-9f && flatN > 0) {
+            (kotlin.math.exp(logP / flatN) / (totalPower / flatN)).toFloat().coerceIn(0f, 1f)
+        } else 0f
 
         // Envelope / syllable modulation history.
         envHistory[envHistoryPos] = envMean
@@ -327,6 +383,12 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         // with a parabolic interpolation of the spectral-flux peak (sub-hop timing): this removes
         // most of the 42.7 ms quantisation of the 2048-sample hop from the tempo estimate.
         val transient = normFlux > fluxAverage * 1.8f + 0.015f && rmsDb > -42f
+        transientHist[transientPos] = if (transient) 1f else 0f
+        transientPos = (transientPos + 1) % transientHist.size
+        if (transientCount < transientHist.size) transientCount++
+        var transientSum = 0f
+        for (i in 0 until transientCount) transientSum += transientHist[i]
+        val transientDensity = transientSum / max(1, transientCount)
         if (prevWasTransient && fluxPrev >= fluxPrev2 && fluxPrev > normFlux) {
             val denom = fluxPrev2 - 2f * fluxPrev + normFlux
             val delta = if (denom < -1e-9f) DspMath.clamp(0.5f * (fluxPrev2 - normFlux) / denom, -0.75f, 0.75f) else 0f
@@ -417,6 +479,25 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
             spread = sqrt(v / rmsHistoryCount)
         }
 
+        // v0.8 Level 1 features: onset rate, percussiveness, stereo image, dynamic range, ZCR.
+        val nowSec = totalSamples.toFloat() / sampleRate
+        var onsets3s = 0
+        for (i in 0 until onsetCount) if (onsetTimes[i] >= nowSec - 3f) onsets3s++
+        val onsetRate = onsets3s / 3f
+        val corr = if (hopLL > 1e-12 && hopRR > 1e-12) (hopLR / sqrt(hopLL * hopRR)).toFloat().coerceIn(-1f, 1f)
+        else if (hopLL <= 1e-12 && hopRR <= 1e-12) 1f else 0f
+        val sideMid = if (hopMidSq > 1e-12) sqrt(hopSideSq / hopMidSq).toFloat() else 0f
+        val percussive = (0.55f * transientDensity + 0.45f * DspMath.clamp(normFlux / max(fluxAverage * 3f, 0.03f), 0f, 1f)).coerceIn(0f, 1f)
+        val zcr = hopZeroCross * sampleRate.toFloat() / max(1, frames)
+        var dynamicRange = 0f
+        if (rmsHistoryCount >= 8) {
+            for (i in 0 until rmsHistoryCount) rmsScratch[i] = rmsHistory[i]
+            java.util.Arrays.sort(rmsScratch, 0, rmsHistoryCount)
+            val lo = rmsScratch[(rmsHistoryCount * 0.1f).toInt().coerceIn(0, rmsHistoryCount - 1)]
+            val hi = rmsScratch[(rmsHistoryCount * 0.9f).toInt().coerceIn(0, rmsHistoryCount - 1)]
+            dynamicRange = hi - lo
+        }
+
         val clipping = hopClip > max(2, frames / 500)
         val weak = !clipping && rmsDb in -55f..-40f
 
@@ -443,6 +524,17 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         dst.clipping = clipping
         dst.weakSignal = weak
         dst.updatedAtMs = sampleClockMs
+        dst.spectralRolloffHz = rolloffHz
+        dst.spectralFlatness = flatness
+        dst.subBassRatio = subBassRatio
+        dst.presenceRatio = presenceRatio
+        dst.airRatio = airRatio
+        dst.stereoCorrelation = corr
+        dst.sideMidRatio = sideMid
+        dst.percussiveness = percussive
+        dst.onsetRateHz = onsetRate
+        dst.dynamicRangeDb = dynamicRange
+        dst.zeroCrossRate = zcr
         if (rmsDb < -60f) {
             for (i in 0 until 10) dst.bandShareDb[i] = -90f
         } else {
@@ -454,6 +546,7 @@ class SignalAnalyzer(val sampleRate: Int = 48000) {
         // Reset per-hop accumulators.
         hopPeak = 0f; hopSqSum = 0.0; hopCount = 0; hopClip = 0
         hopEnvSum = 0f; hopEnvSqSum = 0f; hopEnvCount = 0
+        hopZeroCross = 0; hopPrevMono = 0f; hopLR = 0.0; hopLL = 0.0; hopRR = 0.0; hopMidSq = 0.0; hopSideSq = 0.0
     }
 }
 
@@ -477,6 +570,8 @@ data class SmartConfig(
     val adaptiveIntensity: Boolean = true,
     /** Maximum number of history entries kept. */
     val historyLimit: Int = 40,
+    /** V0.8: SMART personality (Balanced = discreet and faithful, Immersive = wider and more theatrical). */
+    val personality: SmartPersonality = SmartPersonality.BALANCED,
 ) {
     companion object {
         val DEFAULT_PROFILES: Set<ModeId> = setOf(
@@ -518,6 +613,19 @@ data class SmartDecision(
     val stableForMs: Long = 0L,
     /** Number of accepted profile switches during the last 60 s (anti-oscillation indicator). */
     val recentSwitches: Int = 0,
+    // v0.8 Music Director fields (all optional, default to the neutral values).
+    val personality: SmartPersonality = SmartPersonality.BALANCED,
+    val section: SectionType = SectionType.UNKNOWN,
+    val sectionConfidence: Float = 0f,
+    val dominantElement: DominantElement = DominantElement.UNKNOWN,
+    /** False when SMART deliberately does nothing new on this tick. */
+    val intervene: Boolean = true,
+    /** Target transition duration advised by the director (ms). */
+    val transitionMs: Int = 1000,
+    val energyTrendDb: Float = 0f,
+    val tension: Float = 0f,
+    val novelty: Float = 0f,
+    val environmentAmbience: Float = 0f,
 )
 
 /** Entry of the local SMART history. */
@@ -553,6 +661,10 @@ class SmartEngine(val sampleRate: Int = 48000) {
     private var envDepth = 0f
     private var envWidth = 0f
     private var envDiffusion = 0f
+    private var envAmbience = 0f
+    // v0.8 temporal memory (~30 s) and heuristic structure tracker (control thread only).
+    private val memory = TemporalMemory()
+    private val structure = StructureTracker()
     private val switchTimes = ArrayDeque<Long>()
     // Guarded because the UI reads the history while the control thread writes it.
     private val historyLock = Any()
@@ -561,6 +673,12 @@ class SmartEngine(val sampleRate: Int = 48000) {
 
     /** Current Voice Anchor state (control thread). */
     val isVoiceAnchorActive: Boolean get() = voiceAnchorActive
+
+    /** Snapshot of the multi-window temporal memory (control thread / tests). */
+    val memorySnapshot: MemorySnapshot get() = memory.snapshot()
+
+    /** Estimated structure segments since the last reset (bounded to 16). */
+    val structureHistory: List<SectionSegment> get() = structure.history
 
     /** Audio thread: feed the signal that is actually being processed. */
     fun analyze(l: FloatArray, r: FloatArray, frames: Int) = analyzer.analyze(l, r, frames)
@@ -590,7 +708,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
         lastChangeReason = "Aucun changement accepté"
         previousProfile = null
         pendingCandidate = null
-        envDepth = 0f; envWidth = 0f; envDiffusion = 0f
+        envDepth = 0f; envWidth = 0f; envDiffusion = 0f; envAmbience = 0f
+        memory.clear(); structure.reset()
         switchTimes.clear()
         synchronized(historyLock) { _history.clear() }
     }
@@ -618,7 +737,9 @@ class SmartEngine(val sampleRate: Int = 48000) {
      */
     fun tick(nowMs: Long): SmartDecision {
         val m = analyzer.current()
-        val candidate = evaluate(m, nowMs)
+        val baseCandidate = evaluate(m, nowMs)
+        // Temporal memory: one entry per analyzer hop (duplicate timestamps are ignored).
+        if (m.valid) memory.push(m)
 
         // Voice Anchor analysis: control thread only. Exponential mean/variance of the vocal-band
         // heuristic. It is a conservative heuristic, not source separation.
@@ -631,9 +752,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         voiceConfidence = if (m.valid) voiceConfidence * 0.8f + (v * voiceStability) * 0.2f else 0f
         voiceAnchorActive = m.valid && ((v >= 0.42f && voiceStability >= 0.5f) || (voiceAnchorActive && v >= 0.30f))
         val env = describeEnvironment(m)
-        val prevRmsForEnv = lastRmsDb
         lastRmsDb = m.rmsDb
-        updateEnvironmentTargets(m, prevRmsForEnv)
 
         val prev = currentDecision
 
@@ -641,8 +760,9 @@ class SmartEngine(val sampleRate: Int = 48000) {
         if (!m.valid) {
             candidateProfile = null
             pendingCandidate = null
-            envDepth = 0f; envWidth = 0f; envDiffusion = 0f
-            val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: candidate.copy(
+            envDepth = 0f; envWidth = 0f; envDiffusion = 0f; envAmbience = 0f
+            memory.clear(); structure.reset()
+            val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
             )
             val out = decorate(base, m, "Analyse insuffisante", if (prev == null) "Analyse en cours" else lastChangeReason)
@@ -650,9 +770,23 @@ class SmartEngine(val sampleRate: Int = 48000) {
             return out
         }
 
+        // v0.8 Music Director: temporal memory + structure estimate + personality-aware advice.
+        val mem = memory.snapshot()
+        val section = structure.update(m, mem, nowMs)
+        val advice = SmartDirector.advise(
+            base = baseCandidate, m = m, mem = mem, section = section, sectionConfidence = structure.confidence,
+            personality = config.personality, config = config, previous = prev, voiceAnchor = voiceAnchorActive,
+        )
+        updateEnvironmentTargets(m, advice)
+        val candidate = baseCandidate.copy(
+            profile = advice.profile,
+            intensity = advice.intensity,
+            reason = baseCandidate.reason + advice.reasonSuffix,
+        )
+
         // First decision ever: commit so previousProfile/lastChangeReason are initialised once.
         if (prev == null) {
-            return commit(decorate(candidate, m, env, "Première décision"), nowMs, "Première décision")
+            return commit(decorate(candidate, m, env, "Première décision", advice), nowMs, "Première décision", advice)
         }
 
         // Locked: keep the chosen profile, keep explaining the signal with reduced intensity on clipping.
@@ -677,7 +811,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 timestampMs = nowMs,
                 metrics = m,
             )
-            val decided = decorate(base, m, env, lastChangeReason)
+            val decided = decorate(base, m, env, lastChangeReason, advice)
             currentDecision = decided
             if (profileChanged) addEvent("Verrouillage", decided, nowMs)
             return decided
@@ -706,7 +840,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 timestampMs = nowMs,
                 metrics = m,
             )
-            val updated = decorate(updatedBase, m, env, lastChangeReason)
+            val updated = decorate(updatedBase, m, env, lastChangeReason, advice)
             currentDecision = updated
             if (updated.content != prev.content || updated.clippingWarning != prev.clippingWarning) {
                 addEvent("Maintien", updated, nowMs)
@@ -730,7 +864,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 timestampMs = nowMs,
                 metrics = m,
             )
-            val held = decorate(calm, m, env, lastChangeReason)
+            val held = decorate(calm, m, env, lastChangeReason, advice)
             currentDecision = held
             if (prev.content != held.content) addEvent("Maintien (silence)", held, nowMs)
             return held
@@ -746,7 +880,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 metrics = m,
                 reason = "${prev.reason} · évolution possible vers ${candidate.profile.name}…",
             )
-            return decorate(pending, m, env, lastChangeReason).also { currentDecision = it }
+            return decorate(pending, m, env, lastChangeReason, advice).also { currentDecision = it }
         }
 
         // Anti-oscillation: count switches in the last 20 s.
@@ -758,7 +892,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         val holdOk = stableFor >= config.holdMs + extraHold
         val confident = candidate.confidence >= config.minConfidence + extraConfidence
         val urgent = candidate.clippingWarning || prev.content == ContentClass.SILENCE || candidate.content == ContentClass.SILENCE
-        val motionProfile = candidate.profile == ModeId.MOTION_4D || candidate.profile == ModeId.ORBIT_8D
+        val motionProfile = candidate.profile == ModeId.MOTION_4D || candidate.profile == ModeId.ORBIT_8D || candidate.profile == ModeId.MULTILAYER_16D
         val motionBlocked = voiceAnchorActive && motionProfile && !urgent
 
         if (!motionBlocked && (holdOk && dwellOk || (urgent && stableFor >= 250L)) && confident) {
@@ -770,7 +904,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 candidate.content == ContentClass.CALM_MUSIC -> "passage calme détecté"
                 else -> "évolution du contenu (${env})"
             }
-            return commit(candidate.copy(lastChangeReason = cause), nowMs, "Changement de profil : $cause")
+            return commit(candidate.copy(lastChangeReason = cause), nowMs, "Changement de profil : $cause", advice)
         }
 
         // Deferred or still waiting: keep the profile, expose live intensity and honest reasons.
@@ -786,6 +920,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
             keepBase, m,
             environment = if (motionBlocked) "Voice Anchor : mouvement spatial suspendu" else env,
             reasonOverride = if (motionBlocked) "Voice Anchor : changement vers un profil en mouvement différé" else lastChangeReason,
+            advice = advice,
         )
         currentDecision = keep
         return keep
@@ -800,6 +935,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         m: AnalysisMetrics,
         environment: String,
         reasonOverride: String? = null,
+        advice: DirectorAdvice? = null,
     ): SmartDecision = d.copy(
         voiceAnchor = voiceAnchorActive,
         voiceConfidence = if (m.valid) voiceConfidence else 0f,
@@ -812,12 +948,22 @@ class SmartEngine(val sampleRate: Int = 48000) {
         environmentDepth = envDepth,
         environmentWidth = envWidth,
         environmentDiffusion = envDiffusion,
+        environmentAmbience = envAmbience,
         pendingProfile = pendingCandidate,
         stableForMs = if (pendingCandidate != null && d.timestampMs > 0L) (d.timestampMs - candidateSinceMs).coerceAtLeast(0L) else 0L,
         recentSwitches = switchTimes.count { d.timestampMs > 0L && d.timestampMs - it < 60_000L },
+        personality = advice?.personality ?: config.personality,
+        section = advice?.section ?: SectionType.UNKNOWN,
+        sectionConfidence = advice?.sectionConfidence ?: 0f,
+        dominantElement = advice?.dominant ?: DominantElement.UNKNOWN,
+        intervene = advice?.intervene ?: true,
+        transitionMs = advice?.transitionMs ?: 1000,
+        energyTrendDb = advice?.energyTrendDb ?: 0f,
+        tension = advice?.tension ?: 0f,
+        novelty = advice?.novelty ?: 0f,
     )
 
-    private fun commit(candidate: SmartDecision, nowMs: Long, label: String): SmartDecision {
+    private fun commit(candidate: SmartDecision, nowMs: Long, label: String, advice: DirectorAdvice? = null): SmartDecision {
         pendingCandidate = null
         val prev = currentDecision
         val changed = prev == null || prev.profile != candidate.profile
@@ -833,6 +979,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
             candidate.metrics,
             candidate.dynamicEnvironment,
             if (changed) lastChangeReason else lastChangeReason,
+            advice = advice,
         )
         currentDecision = decided
         candidateProfile = null
@@ -850,29 +997,21 @@ class SmartEngine(val sampleRate: Int = 48000) {
     }
 
     /**
-     * Dynamic Environment targets: slow-moving depth/width/diffusion set-points driven by real
-     * energy, dynamics, spectral density and transitions. They are smoothed here and later
-     * rendered as a subtle SPATIAL_3D layer by AutomationStack.smartPlan. Under Voice Anchor,
-     * width is strongly reduced (centre preserved) while a little depth/ambience remains.
+     * Dynamic Environment targets: slow-moving depth/width/diffusion/ambience set-points computed
+     * by [SmartDirector] from real measurements, temporal memory and section. They are smoothed
+     * here and later rendered as subtle SPATIAL_3D (and, for SMART Immersive, short REVERB) layers
+     * by AutomationStack.smartPlan. Under Voice Anchor, width is strongly reduced.
      */
-    private fun updateEnvironmentTargets(m: AnalysisMetrics, previousRmsDb: Float) {
+    private fun updateEnvironmentTargets(m: AnalysisMetrics, advice: DirectorAdvice) {
         if (m.silenceMs >= 1500L || m.rmsDb < -55f) {
-            envDepth *= 0.90f; envWidth *= 0.90f; envDiffusion *= 0.85f
+            envDepth *= 0.90f; envWidth *= 0.90f; envDiffusion *= 0.85f; envAmbience *= 0.80f
             return
         }
-        val energy = DspMath.clamp((m.rmsDb + 42f) / 32f, 0f, 1f)
-        val dynamics = DspMath.clamp(m.dynamicSpreadDb / 14f, 0f, 1f)
-        val density = DspMath.clamp(m.highRatio + 0.5f * m.midRatio, 0f, 1f)
-        val transition = if (abs(m.rmsDb - previousRmsDb) > 6f) 1f else 0f
-        var tDepth = (0.25f + 0.35f * energy + 0.15f * dynamics).coerceIn(0f, 0.80f)
-        var tWidth = (0.22f + 0.28f * energy + 0.22f * density - 0.15f * m.lowRatio).coerceIn(0f, 0.80f)
-        var tDiff = (0.12f + 0.25f * dynamics + 0.18f * transition).coerceIn(0f, 0.70f)
-        if (m.clipping || m.peak >= 0.999f) { tDepth *= 0.5f; tWidth *= 0.4f; tDiff *= 0.5f }
-        if (voiceAnchorActive) { tWidth *= 0.35f; tDepth *= 0.65f; tDiff *= 0.6f }
-        // Lissage: ~15 % per tick (20 Hz tick -> ~1 s time constant), no abrupt DSP change.
-        envDepth += (tDepth - envDepth) * 0.15f
-        envWidth += (tWidth - envWidth) * 0.15f
-        envDiffusion += (tDiff - envDiffusion) * 0.15f
+        val rate = if (advice.personality == SmartPersonality.IMMERSIVE) 0.18f else 0.14f
+        envDepth = (envDepth + (advice.depthTarget - envDepth) * rate).coerceIn(0f, 1f)
+        envWidth = (envWidth + (advice.widthTarget - envWidth) * rate).coerceIn(0f, 1f)
+        envDiffusion = (envDiffusion + (advice.diffusionTarget - envDiffusion) * rate).coerceIn(0f, 1f)
+        envAmbience = (envAmbience + (advice.ambienceTarget - envAmbience) * rate).coerceIn(0f, 1f)
     }
 
     /** Dynamic Environment label: describes energy and dynamics without changing audio directly. */

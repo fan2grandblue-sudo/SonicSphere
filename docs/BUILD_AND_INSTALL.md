@@ -64,7 +64,7 @@ Notes :
 - `lint` a `abortOnError = false` en alpha (les avertissements sont produits mais ne bloquent pas la génération de l'APK) ; la CI exécute quand même `lintDebug` et publie le rapport.
 - `assembleRelease` produit un APK **non signé** (`app-release-unsigned.apk`) si aucune clé n'est configurée ; aucune clé de signature n'est versionnée. Avec une clé (voir §4), il produit `app-release.apk` **signé** (schéma APK v2).
 - Aucune variante d'ABI : l'application est 100 % Kotlin/Java (aucun `.so`), donc un seul APK universel.
-- R8/ProGuard n'est pas activé (`isMinifyEnabled = false`) : l'APK release fait environ 27,5 Mo (v0.7.4-alpha01 : 27 524 705 octets).
+- R8/ProGuard n'est pas activé (`isMinifyEnabled = false`) : l'APK release fait environ 27,6 Mo (v0.8.0-alpha01 : 27 608 937 octets ; v0.7.4-alpha01 : 27 524 705 octets).
 
 ## 4. Signature de la release
 

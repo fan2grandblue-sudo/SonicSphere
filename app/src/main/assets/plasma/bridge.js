@@ -221,24 +221,26 @@
     });
   }
 
-  // v0.7.4: the Modes page lists the complete real catalogue (30 modes), grouped by category,
-  // with description, how it works and limits. Each card activates the real engine mode.
+  // v0.8: catalogue grouped by families (Spatial, Immersion, Ambient / Space, Music, Adaptive,
+  // Custom, Protection) plus the two Intelligence modes (SMART Balanced / SMART Immersive).
   function renderModes(s) {
     var badge = $('modes-active-badge');
     var list = $('mode-list');
     var modes = s.modes || [];
+    var intel = s.intelligenceModes || [];
     if (list && modes.length) {
-      var sig = modes.map(function (m) { return m.id; }).join(',');
+      var sig = modes.map(function (m) { return m.id; }).join(',') + '|' + intel.map(function (m) { return m.id; }).join(',');
       if (list.dataset.sonicSig !== sig) {
         list.dataset.sonicSig = sig;
         list.innerHTML = '';
-        var lastCat = '';
+        var lastFam = '';
         modes.forEach(function (m) {
-          if (m.category !== lastCat) {
-            lastCat = m.category;
+          var fam = m.family || m.category || '';
+          if (fam !== lastFam) {
+            lastFam = fam;
             var h = document.createElement('div');
             h.className = 'font-mono text-label-sm accent-rose uppercase tracking-wider pt-2';
-            h.textContent = m.category || '';
+            h.textContent = fam;
             list.appendChild(h);
           }
           var card = document.createElement('div');
@@ -252,7 +254,7 @@
           left.className = 'min-w-0';
           var nm = document.createElement('span');
           nm.className = 'font-display text-title-md text-dark-on-surface block';
-          nm.textContent = m.name || '';
+          nm.textContent = (m.guideNumber ? '#' + m.guideNumber + ' · ' : '') + (m.name || '');
           var tg = document.createElement('span');
           tg.className = 'font-body text-body-sm text-dark-on-surface-variant block';
           tg.textContent = m.tagline || '';
@@ -263,14 +265,48 @@
           card.appendChild(head);
           var det = document.createElement('details');
           det.className = 'mt-1';
-          det.innerHTML = '<summary class="font-mono text-label-sm accent-text uppercase cursor-pointer">Fonctionnement et limites</summary>' +
+          det.innerHTML = '<summary class="font-mono text-label-sm accent-text uppercase cursor-pointer">Fiche technique et limites</summary>' +
             '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1">' + escHtml(m.description) + '</p>' +
+            '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Cas d\'usage : </span>' + escHtml(m.useCases || '') + '</p>' +
             '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Fonctionnement : </span>' + escHtml(m.howItWorks) + '</p>' +
+            '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Voix : </span>' + escHtml(m.voiceHandling || '') + '</p>' +
+            '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Dynamique : </span>' + escHtml(m.dynamicBehavior || '') + '</p>' +
             '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Limites : </span>' + escHtml(m.limits) + '</p>' +
             (m.disclaimer ? '<p class="font-mono text-label-sm accent-rose mt-1">' + escHtml(m.disclaimer) + '</p>' : '');
           card.appendChild(det);
           list.appendChild(card);
         });
+        if (intel.length) {
+          var hi = document.createElement('div');
+          hi.className = 'font-mono text-label-sm accent-rose uppercase tracking-wider pt-2';
+          hi.textContent = 'Intelligence';
+          list.appendChild(hi);
+          intel.forEach(function (m) {
+            var card = document.createElement('div');
+            card.className = 'intel-row sober-panel rounded-lg border p-gutter-md flex flex-col gap-1 cursor-pointer';
+            card.dataset.intel = m.id;
+            card.setAttribute('role', 'button');
+            card.tabIndex = 0;
+            var head = document.createElement('div');
+            head.className = 'flex items-center justify-between gap-gutter-sm';
+            var left = document.createElement('div'); left.className = 'min-w-0';
+            var nm = document.createElement('span'); nm.className = 'font-display text-title-md text-dark-on-surface block';
+            nm.textContent = '#' + m.number + ' · ' + (m.name || '');
+            var tg = document.createElement('span'); tg.className = 'font-body text-body-sm text-dark-on-surface-variant block'; tg.textContent = m.tagline || '';
+            left.appendChild(nm); left.appendChild(tg);
+            var st = document.createElement('span'); st.className = 'intel-status font-mono text-label-sm uppercase shrink-0';
+            head.appendChild(left); head.appendChild(st);
+            card.appendChild(head);
+            var det = document.createElement('details'); det.className = 'mt-1';
+            det.innerHTML = '<summary class="font-mono text-label-sm accent-text uppercase cursor-pointer">Fonctionnement et limites</summary>' +
+              '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1">' + escHtml(m.description) + '</p>' +
+              '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Cas d\'usage : </span>' + escHtml(m.useCases || '') + '</p>' +
+              '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Fonctionnement : </span>' + escHtml(m.howItWorks) + '</p>' +
+              '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Limites : </span>' + escHtml(m.limits) + '</p>';
+            card.appendChild(det);
+            list.appendChild(card);
+          });
+        }
       }
     }
     var active = modes.filter(function (m) { return m.id === s.mode; })[0] || null;
@@ -282,6 +318,15 @@
         if (st) {
           st.textContent = on ? 'ACTIF' : 'ACTIVER';
           st.className = 'mode-status font-mono text-label-sm uppercase shrink-0 ' + (on ? 'accent-rose' : 'text-dark-on-surface-variant');
+        }
+      });
+      qsa('.intel-row', list).forEach(function (c) {
+        var on = !!s.smart && c.dataset.intel === s.smartPersonality;
+        c.className = 'intel-row rounded-lg border p-gutter-md flex flex-col gap-1 cursor-pointer ' + (on ? 'sober-panel-active' : 'sober-panel');
+        var st = c.querySelector('.intel-status');
+        if (st) {
+          st.textContent = on ? 'ACTIF' : 'ACTIVER';
+          st.className = 'intel-status font-mono text-label-sm uppercase shrink-0 ' + (on ? 'accent-rose' : 'text-dark-on-surface-variant');
         }
       });
     }
@@ -403,7 +448,7 @@
       var tag = document.createElement('span'); tag.className = 'preset-tag font-mono text-label-sm shrink-0 ' + (active ? 'accent-rose' : 'text-dark-on-surface-variant') + ' uppercase'; tag.textContent = active ? 'ACTIVE' : 'CHARGER';
       head.appendChild(left); head.appendChild(tag); card.appendChild(head);
       var acts = document.createElement('div'); acts.className = 'flex items-center gap-1 pt-1 flex-wrap';
-      [['rename', 'Renommer', ''], ['duplicate', 'Dupliquer', ''], ['delete', 'Supprimer', 'accent-rose']].forEach(function (def) {
+      [['update', 'Mettre à jour', ''], ['rename', 'Renommer', ''], ['duplicate', 'Dupliquer', ''], ['reset', 'Réinitialiser', ''], ['delete', 'Supprimer', 'accent-rose']].forEach(function (def) {
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'preset-act min-h-8 px-2 rounded-md sober-panel border font-mono text-label-sm cursor-pointer ' + def[2];
@@ -414,6 +459,62 @@
       card.appendChild(acts);
       presetEls.sec.appendChild(card);
     });
+  }
+
+  // v0.8: compare two configurations side by side (mode, layers, intensity, automation).
+  function setupPresetCompare() {
+    if (page !== 'presets') return;
+    var sec = findSection('CUSTOM SAVED');
+    if (!sec || $('sonic-compare')) return;
+    var box = document.createElement('section');
+    box.id = 'sonic-compare';
+    box.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm mt-gutter-sm';
+    box.innerHTML =
+      '<span class="font-mono text-label-sm muted-text uppercase tracking-wider">COMPARER DEUX CONFIGURATIONS</span>' +
+      '<div class="grid grid-cols-2 gap-gutter-xs">' +
+      '<select id="sonic-cmp-a" aria-label="Première configuration" class="min-h-9 rounded-md sober-panel border font-body text-body-sm px-2"></select>' +
+      '<select id="sonic-cmp-b" aria-label="Seconde configuration" class="min-h-9 rounded-md sober-panel border font-body text-body-sm px-2"></select></div>' +
+      '<div id="sonic-cmp-out" class="font-body text-body-sm text-dark-on-surface-variant"></div>';
+    if (sec.parentNode) sec.parentNode.insertBefore(box, sec.nextSibling); else (document.querySelector('main') || sec).appendChild(box);
+    ['sonic-cmp-a', 'sonic-cmp-b'].forEach(function (id) {
+      var sel = $(id);
+      if (sel) sel.addEventListener('change', function () { if (S) renderPresetCompare(S); });
+    });
+  }
+
+  function renderPresetCompare(s) {
+    var box = $('sonic-compare');
+    if (!box) return;
+    var list = s.profilesSummary || [];
+    var a = $('sonic-cmp-a'), b = $('sonic-cmp-b'), out = $('sonic-cmp-out');
+    if (!a || !b || !out || !list.length) return;
+    var sig = list.length + '|' + list.map(function (p) { return p.id + ':' + p.name; }).join(',');
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      var opts = list.map(function (p) { return '<option value="' + escHtml(p.id) + '">' + escHtml(p.name + (p.builtIn ? ' · intégré' : '')) + '</option>'; }).join('');
+      a.innerHTML = opts; b.innerHTML = opts;
+      var cur = s.profileId || '';
+      var idxA = -1;
+      for (var i = 0; i < list.length; i++) if (list[i].id === cur) idxA = i;
+      a.selectedIndex = idxA >= 0 ? idxA : 0;
+      b.selectedIndex = list.length > 1 ? ((idxA >= 0 ? idxA + 1 : 1) % list.length) : 0;
+    }
+    var pa = null, pb = null;
+    list.forEach(function (p) { if (p.id === a.value) pa = p; if (p.id === b.value) pb = p; });
+    if (!pa || !pb) { out.textContent = ''; return; }
+    function row(label, va, vb) {
+      var diff = String(va) !== String(vb);
+      return '<div class="grid grid-cols-3 gap-2 py-1 border-b border-dark-outline-variant/30"><span class="muted-text">' + escHtml(label) + '</span><span class="' + (diff ? 'accent-rose' : '') + '">' + escHtml(String(va)) + '</span><span class="' + (diff ? 'accent-text' : '') + '">' + escHtml(String(vb)) + '</span></div>';
+    }
+    var head = '<div class="grid grid-cols-3 gap-2 font-mono text-label-sm uppercase pb-1"><span></span><span class="truncate accent-rose">' + escHtml(pa.name) + '</span><span class="truncate accent-text">' + escHtml(pb.name) + '</span></div>';
+    var rows = row('Mode', pa.modeName, pb.modeName) +
+      row('Couches', pa.layersCount, pb.layersCount) +
+      row('Types', pa.layersSummary || '—', pb.layersSummary || '—') +
+      row('Intensité', Math.round((pa.masterIntensity == null ? 1 : pa.masterIntensity) * 100) + ' %', Math.round((pb.masterIntensity == null ? 1 : pb.masterIntensity) * 100) + ' %') +
+      row('MIX', pa.hasMix ? 'oui' : 'non', pb.hasMix ? 'oui' : 'non') +
+      row('SMART', pa.hasSmart ? 'oui' : 'non', pb.hasSmart ? 'oui' : 'non') +
+      row('Statut', pa.builtIn ? 'intégré' : 'personnel', pb.builtIn ? 'intégré' : 'personnel');
+    out.innerHTML = head + rows + (pa.id === pb.id ? '<p class="font-mono text-label-sm muted-text mt-1">Même configuration sélectionnée.</p>' : '');
   }
 
   function renderVisualizer(s) {
@@ -536,6 +637,7 @@
       renderModesExtras(S);
       renderStudioControls(S);
       renderOverlayCard(S);
+      renderPresetCompare(S);
     } catch (e) { console.warn('render ' + page, e); }
   }
 
@@ -610,8 +712,12 @@
         post('normMode', order[idx]);
       } else if (act === 'peakToggle') post('normPeak', S.normPeakProtection ? 'off' : 'on');
       else if (act === 'smartToggle') post('smart', S.automation === 'SMART' ? 'off' : 'on');
+      else if (act === 'smartPersonality') {
+        post('smartPersonality', el.dataset.intel || 'BALANCED');
+        if (!S.smart) post('smart', 'on');
+      }
       else if (act === 'mixToggle') post('mix', S.automation === 'MIX' ? 'off' : 'on');
-      else if (act === 'overlayToggle') post('overlay', S.overlayEnabled ? 'off' : 'on');
+      else if (act === 'overlayToggle') post('overlay', (S.overlayEnabled || S.overlayStarting) ? 'off' : 'on');
       else if (act === 'overlayPermission') post('overlayPermission', '');
       return;
     }
@@ -636,12 +742,23 @@
     if ((el = t.closest('#ab-btn'))) { take(); post('bypass', S.bypass ? 'off' : 'on'); return; }
     if ((el = t.closest('.mode-btn')) || (el = t.closest('.w-mode-btn'))) { take(); post('mode', el.dataset.mode || ''); return; }
     if ((el = t.closest('.mode-card'))) { take(); post('mode', el.dataset.code || ''); return; }
+    if ((el = t.closest('.intel-row'))) {
+      take();
+      post('smartPersonality', el.dataset.intel || 'BALANCED');
+      if (!S.smart) post('smart', 'on');
+      return;
+    }
     if ((el = t.closest('.mode-row'))) { take(); post('modeId', el.dataset.id || ''); return; }
     if ((el = t.closest('.preset-act'))) {
       take();
       var pact = el.dataset.act || '', pid = el.dataset.id || '';
       if (pact === 'rename') beginRenamePreset(pid);
       else if (pact === 'duplicate') post('duplicatePreset', pid);
+      else if (pact === 'update') post('updatePreset', pid);
+      else if (pact === 'reset') {
+        if (el.dataset.armed === '1') { post('resetPreset', pid); }
+        else { el.dataset.armed = '1'; el.textContent = 'Confirmer'; el.classList.add('accent-rose'); }
+      }
       else if (pact === 'delete') {
         if (el.dataset.armed === '1') { post('deletePreset', pid); }
         else { el.dataset.armed = '1'; el.textContent = 'Confirmer'; el.classList.add('accent-rose'); }
@@ -811,6 +928,7 @@
   }
   setupOutputControls();
   setupModesExtras();
+  setupPresetCompare();
   setupStudioControls();
   setupOverlayCard();
 
@@ -1265,7 +1383,12 @@
       '<div class="grid grid-cols-2 gap-gutter-xs">' +
       '<button type="button" id="sonic-smart-toggle" data-sonic-act="smartToggle" class="min-h-10 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">SMART</button>' +
       '<button type="button" id="sonic-mix-toggle" data-sonic-act="mixToggle" class="min-h-10 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">MIX</button></div>' +
-      '<p class="font-body text-body-sm text-dark-on-surface-variant">SMART analyse le signal réel (énergie, rythme, transitoires, spectre, voix estimée, dynamique) et adapte profil, intensité et espace avec hystérésis et lissage. MIX enchaîne des scènes prédéfinies selon des règles temporelles. Les deux sont distincts et ne remplacent pas le mode de base.</p>' +
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase tracking-wider">DIRECTEUR SMART</span><span id="sonic-perso" class="font-mono text-label-sm accent-text uppercase">BALANCED</span></div>' +
+      '<div class="grid grid-cols-2 gap-gutter-xs">' +
+      '<button type="button" id="sonic-perso-balanced" data-sonic-act="smartPersonality" data-intel="BALANCED" class="min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">SMART BALANCED</button>' +
+      '<button type="button" id="sonic-perso-immersive" data-sonic-act="smartPersonality" data-intel="IMMERSIVE" class="min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">SMART IMMERSIVE</button></div>' +
+      '<p id="sonic-smart-info" class="font-body text-body-sm text-dark-on-surface-variant"></p>' +
+      '<p class="font-body text-body-sm text-dark-on-surface-variant">SMART analyse le signal réel (énergie, rythme, transitoires, spectre, voix estimée, dynamique) avec une mémoire temporelle (1 s / 8 s / 30 s) et estime la section (couplet, refrain, montée, climax, break). SMART Balanced reste discret ; SMART Immersive élargit davantage. Hystérésis et lissage limitent les changements. MIX enchaîne des scènes prédéfinies selon des règles temporelles : les deux sont distincts.</p>' +
       '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">INTENSITÉ GLOBALE</span><span id="sonic-mi-val" class="font-mono text-label-sm accent-text">100 %</span></div>' +
       '<input id="sonic-mi-range" data-sonic-slider="masterIntensity" type="range" min="0" max="150" step="5" value="100" class="w-full">';
     list.parentNode.insertBefore(box, list);
@@ -1283,6 +1406,27 @@
     if (sb) sb.className = 'min-h-10 rounded-md border font-mono text-mono-sm cursor-pointer ' + (auto === 'SMART' ? 'sober-pill-active' : 'sober-panel');
     var mb = $('sonic-mix-toggle');
     if (mb) mb.className = 'min-h-10 rounded-md border font-mono text-mono-sm cursor-pointer ' + (auto === 'MIX' ? 'sober-pill-active' : 'sober-panel');
+    var pers = s.smartPersonality || 'BALANCED';
+    ['BALANCED', 'IMMERSIVE'].forEach(function (k) {
+      var btn = $('sonic-perso-' + k.toLowerCase());
+      if (btn) btn.className = 'min-h-9 rounded-md border font-mono text-label-sm cursor-pointer ' + (pers === k ? 'sober-pill-active' : 'sober-panel');
+    });
+    var pl = $('sonic-perso');
+    if (pl) pl.textContent = pers;
+    var info = $('sonic-smart-info');
+    if (info) {
+      if (auto === 'SMART') {
+        var bits = [];
+        if (s.smartSection) bits.push('Section estimée : ' + s.smartSection + (s.smartSectionConfidence ? ' (' + Math.round(s.smartSectionConfidence * 100) + ' %)' : ''));
+        if (s.smartDominant) bits.push('Élément : ' + s.smartDominant);
+        bits.push(s.smartIntervene === false ? 'Aucune nouvelle intervention' : 'Intervention active');
+        info.textContent = bits.join(' · ');
+      } else {
+        info.textContent = pers === 'IMMERSIVE'
+          ? 'Directeur spectaculaire : 360/8D selon la section, ambiance discrète en montée et climax.'
+          : 'Directeur discret : profils calmes, intensité plafonnée, aucune nouvelle intervention si rien ne le justifie.';
+      }
+    }
     var mi = s.masterIntensity == null ? 1 : s.masterIntensity;
     var r = $('sonic-mi-range');
     if (r && document.activeElement !== r) r.value = String(Math.round(mi * 100));
@@ -1344,6 +1488,7 @@
     box.innerHTML =
       '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase tracking-wider">OVERLAY FLOTTANT</span><span id="sonic-ov-state" class="font-mono text-label-sm muted-text uppercase">INACTIF</span></div>' +
       '<p class="font-body text-body-sm text-dark-on-surface-variant">Contrôles au-dessus des autres applications : bulle déplaçable et panneau (lecture, modes 3D/4D/8D/16D/360, intensité, bypass, favoris). Service de premier plan avec notification discrète. Certaines applications sensibles (banque, paiement) masquent volontairement les overlays.</p>' +
+      '<p id="sonic-ov-hint" class="font-body text-body-sm text-dark-on-surface-variant">L\'overlay est facultatif : l\'application reste entièrement utilisable sans lui. Sous Android 16, une application installée hors magasin peut voir ce réglage bloqué par les « paramètres sensibles » : il faut alors autoriser les paramètres sensibles depuis les informations de l\'application, ou installer via un magasin. Aucun contournement n\'est tenté ; l\'état « actif » n\'est affiché qu\'après confirmation réelle du service.</p>' +
       '<button type="button" id="sonic-ov-perm" data-sonic-act="overlayPermission" class="min-h-9 rounded-md sober-panel border font-mono text-label-sm px-gutter-sm cursor-pointer">AUTORISER « AFFICHER PAR-DESSUS »</button>' +
       '<button type="button" id="sonic-ov-toggle" data-sonic-act="overlayToggle" class="min-h-9 rounded-md sober-panel border font-mono text-label-sm px-gutter-sm cursor-pointer">ACTIVER L\'OVERLAY</button>';
     main.appendChild(box);
@@ -1359,12 +1504,12 @@
       if (perm) perm.style.display = '';
       if (tog) tog.textContent = 'ACTIVER (AUTORISATION D\'ABORD)';
     } else {
-      st.textContent = s.overlayEnabled ? 'ACTIF' : 'INACTIF';
-      st.className = 'font-mono text-label-sm uppercase ' + (s.overlayEnabled ? 'accent-text' : 'muted-text');
+      st.textContent = s.overlayEnabled ? 'ACTIF' : (s.overlayStarting ? 'DÉMARRAGE…' : 'INACTIF');
+      st.className = 'font-mono text-label-sm uppercase ' + (s.overlayEnabled ? 'accent-text' : (s.overlayStarting ? 'accent-rose' : 'muted-text'));
       if (perm) perm.style.display = 'none';
-      if (tog) tog.textContent = s.overlayEnabled ? 'DÉSACTIVER L\'OVERLAY' : 'ACTIVER L\'OVERLAY';
+      if (tog) tog.textContent = (s.overlayEnabled || s.overlayStarting) ? 'DÉSACTIVER L\'OVERLAY' : 'ACTIVER L\'OVERLAY';
     }
-    if (tog) tog.className = 'min-h-9 rounded-md border font-mono text-label-sm px-gutter-sm cursor-pointer ' + (s.overlayEnabled ? 'sober-pill-active' : 'sober-panel');
+    if (tog) tog.className = 'min-h-9 rounded-md border font-mono text-label-sm px-gutter-sm cursor-pointer ' + ((s.overlayEnabled || s.overlayStarting) ? 'sober-pill-active' : 'sober-panel');
   }
 
   if (NB && NB.ready) { try { NB.ready(page); } catch (e) {} }

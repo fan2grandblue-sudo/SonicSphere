@@ -338,7 +338,7 @@ class ProfilesTest {
         val store = ProfileStore(null, nowMs = { 1_000L }, random = Random(1))
         val all = store.all()
         assertEquals(Modes.all.size + ProfileStore.audioProfiles().size + ProfileStore.demoProfiles().size + ProfileStore.headphoneProfiles().size, all.size)
-        assertEquals(49, all.size) // 30 modes + 10 profils audio + 4 démos + 5 profils casques
+        assertEquals(51, all.size) // 32 modes + 10 profils audio + 4 démos + 5 profils casques
 
         // v0.3: ten audio profiles (Music, Cinema, Gaming, Podcast, Classical, Electronic, Rock, Acoustic, Night, Neutral).
         val audio = all.filter { it.id.startsWith("ap_") }
