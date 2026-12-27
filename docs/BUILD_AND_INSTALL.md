@@ -64,7 +64,7 @@ Notes :
 - `lint` a `abortOnError = false` en alpha (les avertissements sont produits mais ne bloquent pas la génération de l'APK) ; la CI exécute quand même `lintDebug` et publie le rapport.
 - `assembleRelease` produit un APK **non signé** (`app-release-unsigned.apk`) si aucune clé n'est configurée ; aucune clé de signature n'est versionnée. Avec une clé (voir §4), il produit `app-release.apk` **signé** (schéma APK v2).
 - Aucune variante d'ABI : l'application est 100 % Kotlin/Java (aucun `.so`), donc un seul APK universel.
-- R8/ProGuard n'est pas activé (`isMinifyEnabled = false`) : l'APK release fait environ 19 Mo.
+- R8/ProGuard n'est pas activé (`isMinifyEnabled = false`) : l'APK release fait environ 27,5 Mo (v0.7.4-alpha01 : 27 524 705 octets).
 
 ## 4. Signature de la release
 
@@ -155,3 +155,18 @@ Le workflow `.github/workflows/android-ci.yml` exécute sur `ubuntu-latest` (pus
 - Version `0.2.0-alpha01` : le workflow étendu (tests, lint, APK debug, APK release, artefacts) est exécuté sur `main` — run [`51856202874`](https://github.com/fan2grandblue-sudo/SonicSphere/actions/runs/51856202874) vert sur `5c793b3`, puis dernier run vert sur le commit de tête après les correctifs de la revue finale (onglet [Actions](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)).
 
 Le workflow `.github/workflows/android-release.yml` prépare la publication automatique d'une release signée à partir d'un tag `v*` (voir §4). Pour publier une version depuis l'environnement de développement sans jeton Git dans le terminal, l'APK est signé localement, joint à la release créée via l'API GitHub, puis vérifié (téléchargement réel + SHA-256).
+
+### 7.1 Synchronisation du README et des liens de téléchargement (règle permanente)
+
+Règle permanente détaillée et checklist : [docs/RELEASE_MAINTENANCE.md](RELEASE_MAINTENANCE.md).
+**Aucune release (alpha, bêta ou stable) n'est considérée comme correctement documentée tant que le README de `main` et tous les liens de téléchargement principaux ne correspondent pas à la dernière version effectivement publiée sur GitHub, avec un APK présent et vérifié.**
+
+À chaque publication :
+
+1. identifier la dernière release publiée sur GitHub (pré-release incluse, `draft=false`, tri par `published_at`) et vérifier ses assets `SonicSphere.apk` + `SonicSphere.apk.sha256` (SHA-256 du `.sha256` = `digest` GitHub = APK téléchargé) ;
+2. mettre à jour le README : bloc entre `<!-- RELEASE-CURRENT-START -->` et `<!-- RELEASE-CURRENT-END -->` (version, date UTC, `versionCode`, lien APK, SHA-256, taille, release GitHub, notes), section « Installer sur Android », nouveautés, interface/UX, moteur audio/DSP, limites et fonctionnalités non vérifiées ;
+3. mettre à jour les autres documents courants (`CHANGELOG.md`, `docs/SESSION_HANDOFF.md`, `docs/releases/<tag>.md`) sans modifier les liens historiques (`docs/releases/*`, anciennes sections « Nouveautés » / « Validation ») ;
+4. publier les modifications documentaires sur la branche de release **et sur `main`** (sans fusionner le code si la branche n'est pas fusionnée) ;
+5. vérifier avec `python3 scripts/check_readme_release.py --repo fan2grandblue-sudo/SonicSphere --download-apk` ou le workflow `.github/workflows/readme-release-check.yml` (`README Release Check`), puis relire le README distant sur `main`.
+
+En cas d'échec ou d'APK absent : conserver le dernier lien fonctionnel, ne pas publier de lien cassé et signaler clairement le problème.

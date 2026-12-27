@@ -1,5 +1,16 @@
 # Passation de session — Sonic Sphere
 
+> **Mise à jour 27/12/2026 — version `0.7.4-alpha01` (versionCode 14), branche/tag `v0.7.4-alpha01` (non fusionnée dans `main`)** :
+> spatialisation réécrite, modes retunés, SMART stabilisé, visualiseurs réparés, presets gérables, accueil épuré,
+> page Modes (30 modes), overlay en service de premier plan `specialUse`, 13 projets open source étudiés.
+> **366 tests JVM, 0 échec** ; lint 0 erreur / 15 avertissements ; APK Release signé `27 524 705` octets, SHA-256
+> `137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd`, versionCode 14 ; release GitHub publiée le
+> 27/12/2026 01:40 UTC. **Validation appareil et écoute réelle : non réalisées** (rapport :
+> **[docs/TEST_REPORT_V074.md](TEST_REPORT_V074.md)** · notes : [docs/RELEASE_NOTES_V074.md](RELEASE_NOTES_V074.md) ·
+> fiche : [docs/releases/v0.7.4-alpha01.md](releases/v0.7.4-alpha01.md)). README de `main` et de la branche synchronisé
+> sur la dernière release publiée ; règle permanente et checklist : [docs/RELEASE_MAINTENANCE.md](RELEASE_MAINTENANCE.md)
+> (contrôle automatique `README Release Check`). Les sections ci-dessous restent l'historique des versions précédentes.
+
 > **Mise à jour 26/12/2026 — version `0.6.0-alpha01` (versionCode 8), branche `v0.6.0-alpha01` depuis
 > `v0.5.1.1-alpha01` (`42e66a5`)** : mission « product completion » (P0/P1). Corrections : A/B et
 > couches rapides actifs en SMART/MIX (`core/engine/AutomationStack.kt`), reset SMART sûr pour le

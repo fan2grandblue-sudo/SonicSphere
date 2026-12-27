@@ -10,6 +10,7 @@ Merci de votre intérêt. Ce projet est une alpha : la priorité est la **fiabil
 4. Aucun code copié sans audit de licence (voir `docs/OPEN_SOURCE_AUDIT.md`). Toute nouvelle dépendance doit être justifiée et compatible Apache-2.0.
 5. Ne supprimez jamais un test pour masquer un échec. Documentez les échecs et les tests non exécutés.
 6. Toute fonctionnalité non validée sur appareil doit être marquée « IMPLÉMENTÉE MAIS NON VALIDÉE » (ou le statut exact prévu).
+7. **Release et README** : à chaque version publiée (alpha, bêta, stable), le README de `main` doit pointer vers l'APK de la dernière release réellement publiée (asset vérifié), avec la date de publication, le `versionCode`, le SHA-256, les nouveautés et un lien vers les notes de version. Ne jamais annoncer une version non publiée ni remplacer le dernier lien fonctionnel par un lien cassé. Ne pas modifier les liens historiques. Règle et checklist : `docs/RELEASE_MAINTENANCE.md` ; contrôle : `scripts/check_readme_release.py` et workflow `README Release Check`.
 
 ## Environnement
 

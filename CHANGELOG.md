@@ -3,6 +3,125 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.4-alpha01] - 2026-12-27
+
+Version sur branche `v0.7.4-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 524 705 octets, SHA-256 `137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd`, versionCode 14. **366 tests JVM, 0 échec** ; lint 0 erreur / 15 avertissements. Validation appareil et écoute réelle : **non réalisées**. Docs : `docs/AUDIT_V074.md`, `docs/RELEASE_NOTES_V074.md`, `docs/TEST_REPORT_V074.md`, `docs/OPEN_SOURCE_RESEARCH_V074.md`, `docs/releases/v0.7.4-alpha01.md`.
+
+### Corrigé
+- **Spatialisation 3D/4D/8D/16D/360/BINAURAL** : `SpatialUnit` réécrit — pan à puissance constante borné + lit constant (l'oreille opposée garde ≥ ~28 % du centre, plus de canal muet à ±90°), side original conservé à 70–75 % et non filtré, distance `1/(1+0,5·d)` (≤ −4,5 dB), air 18 → 7,5 kHz, ombre 18 → 6 kHz, ITD ≤ 0,45 ms, lissage par blocs. `EngineCore` lit `stereoKeep` pour SPATIAL_3D et BINAURAL (suppression du ×0,35). Immersive 360 : réflexions précoces découplées L/R sans copie anti-phase du mid.
+- **Modes retunés** : 3D = placement statique (`focus 0,25`, aucun mouvement) ; 4D/8D/16D mixes et rayons rééquilibrés, réverbérations 10 % / 8 % / 6 %, crossfeed discret ; HORIZON adouci ; textes `howItWorks`/`limits` mis à jour.
+- **SMART** : hold 1,5 s / dwell 6 s (défauts 1,2 s / 4,5 s) ; le silence maintient le profil, gèle le mouvement et baisse l'intensité (au lieu de revenir au neutre) ; intensité lissée ≤ 0,08/tick ; `stableForMs` et `recentSwitches` ajoutés ; raison silence corrigée.
+- **Visualiseurs** : `PlasmaControl.visualKey` accepte les clés `sonic_core` / `spectrum` / `orbital` (Harmonic Plasma, Radial Spectrum, Sonar Rings réparés).
+- **Presets** : renommage inline, duplication, suppression confirmée, création nommée via la page HTML ; presets système `ap_*` protégés et listés séparément ; `EngineHub` met à jour `activeProfileName`/`activeProfileId` et republie l'état.
+- **Overlay** : service de premier plan `specialUse` (permission + sous-type + notification), vérification `Settings.canDrawOverlays` avant démarrage et ouverture de `ACTION_MANAGE_OVERLAY_PERMISSION`, carte Overlay dans Paramètres, `stopService`/`stopForeground` à la désactivation.
+- **Accueil** : suppression des jauges/valeurs factices et du panneau SPATIAL MATRIX ; carte « Contrôle du son » vers Studio ; volume compact seulement sur Home.
+
+### Ajouté
+- Page Modes : catalogue des 30 modes réels groupé par catégorie (description, fonctionnement, limites), activation réelle (`modeId`), panneau Automatisation SMART/MIX, intensité globale 0–150 %.
+- Panneau « Contrôle du son » dans Studio (volume, basses, clarté, spatialisation, intensité).
+- JSON d'état : `modes`, `builtInPresets`, `masterIntensity`, `automation`, `overlayEnabled`, `overlayPermitted`, `description` des presets.
+- `V074RegressionTest` (5 tests : oreille jamais muette, plafond/niveau, clés visualiseurs + `modeIdFor`, SMART silence, lissage intensité).
+- `docs/OPEN_SOURCE_RESEARCH_V074.md` (13 projets, licences, activité, Android) ; aucune dépendance ajoutée.
+
+### Documentation
+- README resynchronisé sur la dernière release publiée (`v0.7.4-alpha01`) : bloc « Dernière version publiée » (date UTC, versionCode, lien APK, SHA-256, taille, release GitHub, notes), statuts et limites mis à jour. Règle permanente de maintenance README / liens de téléchargement : `docs/RELEASE_MAINTENANCE.md` (référencée dans `CONTRIBUTING.md` et `docs/BUILD_AND_INSTALL.md`). Contrôle automatique : `scripts/check_readme_release.py` et workflow `README Release Check` (`.github/workflows/readme-release-check.yml`).
+
+### Limites
+- Écoute réelle, rendu WebView, overlay sur appareil, capture externe réelle, latence/CPU : **non vérifiés** (aucun appareil). Voir `docs/TEST_REPORT_V074.md`.
+- HRTF-lite paramétrique uniquement ; pas de HRTF mesurée ni de décodage/certification Dolby Atmos (le profil « Atmos-inspired » reste non certifié).
+
+## [0.7.3.1-alpha01] - 2026-12-26
+
+Version de stabilisation sur branche `v0.7.3.1-alpha01`. APK Release signé localement : `SonicSphere.apk`, 27 520 773 octets, SHA-256 `044a6595a0dc077f69e1ed113f0e9c8af56c59e9809e5916f6e87983146ebe3a`, versionCode 13. **361 tests JVM, 0 échec** ; lint 0 erreur / 14 avertissements. Validation appareil : non réalisée.
+
+### Corrigé
+- Voice Anchor : source de vérité unique (`decorate()`) sur tous les chemins de décision SMART (analyse invalide, première décision, verrou, profil identique, candidat, changement accepté/différé).
+- Capture externe : machine à états réelle (session ouverte / PCM reçu / silence / DSP actif / aucun flux / erreur) ; télémétrie RMS, crête, overruns, occupation du ring, trames consommées, horodatages. « DSP actif » exige une consommation réelle par le moteur.
+- Dynamic Environment : cibles lissées profondeur/largeur/diffusion pilotant une couche `SPATIAL_3D` discrète (`smart_dynamic_env`), atténuées sous Voice Anchor.
+- Visualisations : envoi audio 15 Hz → ~30 Hz, horodatages `sentAtMs`/`recvAtMs`.
+- Tests spatiaux renforcés (360° mono/stéréo/voix/basses/dense, HORIZON, AMBIENT, FOCUS).
+
+## [0.7.3-alpha01] - 2026-12-26
+
+Version préliminaire sur branche `v0.7.3-alpha01` (non fusionnée dans `main`). APK **Release signé localement** : `SonicSphere.apk`, 27 487 961 octets, SHA-256 `b14b94949da9442e748a960eb47b0bffb86dc8c119071dd4e0506ddae201ac13`, versionCode 12. **352 tests JVM, 0 échec** ; lint 0 erreur / 14 avertissements. Validation appareil : **non réalisée**. Notes : `docs/RELEASE_NOTES_V073.md` · `docs/releases/v0.7.3-alpha01.md`.
+
+### Ajouté
+- **Audio externe** : `CaptureTelemetry` (trames, underruns, latence estimée), écran **Compatibilité audio externe** (état réel, motif, diagnostic, règle stricte DSP actif uniquement si capture active et sélectionnée ; app source non identifiable, jamais inventée).
+- **HORIZON** (30e mode) : distance/absorption dans l'air, réverbération sombre discrète, diffusion Haas, sans mouvement.
+- **SMART** : Voice Anchor (stabilité vocale, gel du mouvement, blocage des profils en mouvement), Dynamic Environment, explicabilité (`previousProfile`, `lastChangeReason`, `voiceConfidence`).
+- **Analyseur musical** : BPM/confiance, RMS, crête, énergie, dynamique, densité spectrale, Voice Anchor, Dynamic Environment, mode, preset, normalisation, limiteur, bypass, spectre 48 bandes, dernière décision SMART.
+- **Documentation** : 14 documents V0.7.3 + notes de release.
+
+### Corrigé
+- **Saturation 360°** : compensation de gain des composantes latérales/air/réflexions dans `ImmersiveUnit`, centre intact, largeur/aigus/lift/réverbration/crossfeed réduits ; élargissement stéréo conservé.
+- **AMBIENT** refondu sans orbite permanente ni réverbération excessive ; **FOCUS** refondu en approche mid/side (centre préservé, pas de séparation revendiquée).
+- Politique de plafond clarifiée (crête 0,97 ; true peak estimé 0,975 ; bypass bit-exact).
+
+### Non inclus
+- Réduction de la latence des visualisations (audit seulement), presets à champs dédiés, égaliseur 5/15 bandes avec préamplification, transitions paramétrables, comparaison A/B dédiée, validation Pixel 6a.
+
+## [0.7.2-alpha01] - 2026-12-26
+
+**MISSION « AUDIO ENHANCEMENT — LOUDNESS NORMALIZATION — VOLUME CONTROL — UI FIXES ».** APK **Release signé** : `SonicSphere.apk`, 27 438 809 octets, SHA-256 `f5529122547effef54a0abecce18ddbe4d8f57e571727920e6eefc195ae89320` (fichier `SonicSphere.apk.sha256` joint ; build Release local signé des mêmes sources que la branche/tag `v0.7.2-alpha01`, les secrets de signature n'étant pas configurés dans GitHub Actions), versionCode 11. **346 tests JVM réussis, 0 échec, 0 ignoré** (40 suites ; +50) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (checklist Pixel 6a livrée). Rapport : `docs/PRODUCT_AUDIT_V072.md` · notes : `docs/releases/v0.7.2-alpha01.md`.
+
+### Ajouté
+
+- **Normalisation de loudness** (`core/dsp/Loudness.kt`) : modes OFF / TRACK / SMART, mesure EBU R128 / BS.1770 (K-weighting, blocs 400 ms gated −70 LUFS / −10 LU, short-term 3 s), true peak estimé 4×, cible −16 LUFS (−24…−12), intensité, transition 100…5000 ms, protection des crêtes (plafond 0,97), boost max 12 dB / cut max 18 dB. Pas de mode ALBUM (limite SAF documentée). Seeds ReplayGain / R128 (`core/music/ReplayGain.kt` + `MusicMetadataReader`), cache local `sonic_sphere_loudness`, mesure progressive. Codec `OutputSettingsCodec` (`sonicsphere.output-state` v1).
+- **Volume logiciel indépendant** : 0…150 % en amplitude linéaire (150 % = +3,52 dB), −/+/curseur/mute, lissage 30 ms, limiteur final après gain, persistance avec restauration sans lecture automatique, synchronisation accueil HTML, Paramètres HTML, accueil Compose et Paramètres Compose.
+- **Navigation réelle** : `core/navigation/NavigationHistory.kt` (pile sans doublon, retour précédent, Retour Android, sauvegarde d'état) en HTML et en Compose ; `SonicBridge.back()` ; bouton Paramètres dans la barre supérieure Compose.
+- **Visualisations** : Waveform PCM et Neural Field en HTML (6 styles), réaction au flux en bypass, waveform réelle dans les trames audio, états vides, buffers vidés en pause, tampons neuronaux préalloués, `EngineCore.visualizerActive` pour sauter FFT/waveform hors écran.
+- **Documentation** : 8 documents v0.7.2 + notes de release ; README/CHANGELOG actualisés.
+
+### Corrigé
+
+- **Bouton Paramètres mort** sur Modes/Studio/Presets/Visualiseur/Widget : liens `<a href="settings.html">` réels et gestion du pont avant le garde `if (!S) return;`.
+- **Retour** : flèche Settings → écran précédent (et non plus toujours l'accueil) ; Retour Android dépile la pile réelle.
+- **Visualisations synthétiques** : scripts `requestAnimationFrame` supprimés de `home`, `modes`, `visualizer`, `widget` ; animations gelées en bypass corrigées ; données périmées en pause Compose corrigées ; allocations Neural/Orbital supprimées.
+- **Transitions de normalisation** : plus aucun saut de gain au changement de mode (OFF↔TRACK/SMART) ni au changement de seed en cours de lecture ; lissage par échantillon conservé jusqu'à l'unité (étage de sortie maintenu pendant la descente, y compris en bypass).
+- **Visualisations** : l'accueil Compose (SonicCoreView) garde FFT/waveform actives (`visualizerActive` inclut HOME) ; le curseur HTML de volume répond en direct (`input` + `change`) et ne bloque plus la synchronisation externe ; aucune waveform périmée n'est redessinée en pause.
+- **Bypass** : chemin neutre historique conservé bit-exact ; `PcmDspStage` n'ajoute pas un second retard de 64 frames quand le limiteur traite déjà le bypass ; verrou anti-saut de latence.
+
+### Tests
+
+- `LoudnessNormalizationTest` 14, `VolumeControlTest` 9, `NavigationHistoryTest` 9, `ReplayGainTest` 6, `VisualizationDataTest` 6, `NavigationAssetsTest` 6 ; les 296 tests v0.7.1 restent verts (346 au total, 40 suites).
+
+## [0.7.1-alpha01] - 2026-12-26
+
+**MISSION « CONSOLIDATION — STABILITÉ — VALIDATION AUDIO RÉELLE ».** APK **Release signé** : `SonicSphere.apk`, 27 358 209 octets, SHA-256 `4ea1bcaa0c97a4b9153566c5b625dd8cbc00869bfd4d393b68898c4a4e20770d` (fichier `SonicSphere.apk.sha256` joint ; build Release signé local des mêmes sources que le tag `v0.7.1-alpha01`, les secrets de signature n'étant pas configurés dans GitHub Actions), versionCode 10. **296 tests JVM réussis, 0 échec, 0 ignoré** (34 suites) ; lint 0 erreur (14 avertissements). Validation physique : **non réalisée** (protocole livré). Rapport : `docs/PRODUCT_AUDIT_V071.md` · notes : `docs/releases/v0.7.1-alpha01.md`.
+
+### Corrigé
+
+- **P0 — perte de l'automation au changement de mode spatial** : `EngineHub.selectMode` remettait `automation = NONE` (widget, overlay, Modes) et arrêtait donc MIX/SMART. Nouveau helper pur `core/engine/SpatialSelection.kt` (`State`, `select`, `cycle`, `startAutomation`, `stopAutomation`, `restore`, `normalizeAutomation`) ; `selectMode` et `setCustomLayers` ne modifient que le mode de base ; signature MIX = `"MIX"`, signature SMART = décision SMART → aucune recompilation du moteur ni redémarrage de transition sous MIX/SMART.
+- **P0 — persistance MIX incomplète** : nouvel état runtime `sonicsphere.automation-state` v1 (`AutomationRuntimeState(sceneIndex, paused, locked)`) dans `ProfileCodec` ; écrit sur changement réel (scène stable, pause, verrou) ; MIX redémarre sur la scène persistée avec pause/verrou restaurés ; aucune lecture audio relancée automatiquement.
+- **P0 — profil verrouillé SMART** : `lockSmart(true, null)` résout le profil réellement appliqué (`smartDecision?.profile ?: smart.current().profile`) et le persiste dans `smart_config` (format v1 inchangé) ; la décision de contenu est recalculée après redémarrage.
+- **UI sous automation** : surbrillance des puces overlay et de la liste Modes sur `activeMode` ; textes `ow_overlay_mode_automation` / `ow_widget_mode_automation` (« SMART · base 8D ») ; bannière Modes indiquant que MIX/SMART continue.
+- **README** : hash v0.6 affiché par erreur sous la version 0.7.0, corrigé.
+
+### Validation
+
+- `DspValidationTest` (10) : bypass bit-exact (≤ 4 blocs), gain master, +12 dB peak 0,970, faible niveau, THD ≤ 0,088 %, bruit blanc, impulsion, basses/mono, transitoires, réponse 3D, perf JVM 0,03–0,15 ms/bloc.
+- `SpatialValidationTest` (6) : modes distincts (0,021–0,127), largeur/balance, centre, mono, transitions (saut 0,0219), stabilité.
+- `SpatialSelectionTest` (9), `AutomationPersistenceTest` (9).
+- HRTF : Steam Audio, libmysofa, libspatialaudio, Resonance Audio évalués ; aucune dépendance ajoutée.
+- `versionCode` 9 → **10**, `versionName` **`0.7.1-alpha01`**.
+
+### Non vérifié / bloqué
+
+- Pas d'écoute réelle, pas de Pixel 6a / casque / Bluetooth / appel réel ; protocole dans `docs/AUDIO_DEVICE_COMPATIBILITY_V071.md` §6.
+- Émulateur non relancé pour v0.7.1 ; rendu overlay/widget/Modes non revu visuellement.
+- Audio externe (Musicolet) : **BLOCKED**. MIX sans contrôle sur les pages HTML.
+
+## [0.7.0-alpha01] - 2026-12-26
+
+**MISSION « SOUND OPEN SOURCE — DÉVELOPPEMENT COMPLET V0.7 » — PERSISTANCE DE L'AUTOMATION, CONTRÔLES RAPIDES WIDGET/OVERLAY, DOCUMENTATION.** APK **Release signé** : `SonicSphere.apk`, SHA-256 `1a7a218927c2b99cb315d528ec1433bfacadc6270583c7b87390b57b2d79cc16`, versionCode 9. **262 tests JVM réussis, 0 échec, 0 ignoré** (30 suites) ; lint 0 erreur (14 avertissements). Smoke test émulateur OK. Rapport : `docs/PRODUCT_AUDIT_V07.md` · notes : `docs/releases/v0.7.0-alpha01.md`.
+
+- Persistance du mode automation (NONE/MIX/SMART) + redémarrage des moteurs MIX/SMART dans `init()`.
+- Widget 4×2 : cycle de mode spatial + intensité +/−.
+- Overlay : puces de mode spatial (3D/4D/8D/16D/360).
+- `QuickControls` (pur, testable) + `QuickControlsTest` (3).
+- Documentation v0.7 complète (audit, architecture, moteur audio, SMART, MIX, compatibilité Android, rapport de tests).
+- `EngineHub.kt`, `OverlayService.kt`, `SonicWidgetProvider.kt`, `widget_wide.xml`, `overlay_widget_strings.xml`, `QuickControls.kt`.
+
 ## [0.6.0-alpha01] - 2026-12-26
 
 **MISSION « PRODUCT COMPLETION » — CORRECTIONS FONCTIONNELLES P0/P1, AUDIT COMPLET ET VALIDATION.** APK **Release signé** : `SonicSphere.apk`, `27 339 117` octets, SHA-256 `f285900bb85a58d3ea1a3384513462e7bc1f0ad424d18a65f7bb1a62ad2ec5c3` (fichier `SonicSphere.apk.sha256` joint), versionCode 8. **259 tests JVM réussis, 0 échec, 0 ignoré** (29 suites) ; lint 0 erreur (14 avertissements, 5 informations). Validation sur émulateur Android 15 sans sortie audio (installation neuve + mise à jour depuis v0.5.1.1) ; **aucun appareil physique ni écoute réelle : non vérifiés**. Rapport complet : `docs/PRODUCT_AUDIT_V06.md` · notes : `docs/releases/v0.6.0-alpha01.md`.
@@ -169,7 +288,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; ve
 
 ## [0.2.0-alpha01] - 2026-12-25
 
-**Alpha non validée sur appareil.** APK **Release signé** (schéma v2, non debuggable) : `SonicSphere.apk`, 19 084 498 octets, SHA-256 `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968`. **148 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local) ; `assembleDebug` et `assembleRelease` OK. Aucun test sur téléphone ou émulateur Android : le test physique d'installation et de lancement reste à faire. Détails : `docs/FEATURE_AUDIT.md`, `docs/releases/v0.2.0-alpha01.md`.
+**Alpha non validée sur appareil.** APK **Release signé** (schéma v2, non debuggable) : `SonicSphere.apk`, 19 084 498 octets, SHA-256 `5ac3b14622dfe032fc5a3ed9544d3ffb873ba5f09eb0c30e918ddd29e3eaf968`. **150 tests JVM exécutés, 148 réussis, 0 échec, 0 ignoré** ; lint 0 erreur (11 avertissements en local) ; `assembleDebug` et `assembleRelease` OK. Aucun test sur téléphone ou émulateur Android : le test physique d'installation et de lancement reste à faire. Détails : `docs/FEATURE_AUDIT.md`, `docs/releases/v0.2.0-alpha01.md`.
 
 ### Ajouté
 
