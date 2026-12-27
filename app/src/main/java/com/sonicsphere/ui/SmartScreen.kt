@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
+import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.musicai.MusicAiState
 import com.sonicsphere.core.smart.SectionType
 import com.sonicsphere.core.smart.SmartConfig
@@ -370,7 +371,8 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                                 style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary,
                             )
                             Text(
-                                "Mode ${plan.style.label} · prévisualisation uniquement : ce plan n'est PAS appliqué au son (validation d'écoute requise avant activation).",
+                                if (cfg.atmosphereEnabled) "Mode ${plan.style.label} · ${if (plan.appliedToAudio) "appliqué au bus d'ambiance" else "prévisualisation (aucune intervention pertinente)"}."
+                                else "Mode ${plan.style.label} · prévisualisation uniquement : bus d'ambiance désactivé (opt-in).",
                                 style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary,
                             )
                         }
@@ -388,6 +390,37 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                             if (snap.lastSkipReason.isNotBlank()) " · en attente : ${snap.lastSkipReason}" else "",
                         style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary,
                     )
+                }
+            }
+
+            // ------------------------------------------------------------ Artistic Atmosphere (v0.17)
+            SectionCard(title = "Artistic Atmosphere — bus d'ambiance indépendant", subtitle = "Textures synthétisées mixées sur la musique (opt-in, désactivé par défaut)", accent = SonicColors.Violet) {
+                InfoBanner(
+                    "Bus audio indépendant ajouté par-dessus la musique. Le signal original reste intact quand il est désactivé ou en bypass A/B. Trois styles : Director (subtil), Cinematic (profondeur), Dreamscape (liberté).",
+                    color = SonicColors.TextSecondary,
+                )
+                ToggleRow(
+                    title = "Activer l'ambiance artistique",
+                    subtitle = "Désactivé par défaut. L'ambiance ne s'active que si SMART tourne et si l'IA propose une intervention pertinente.",
+                    checked = cfg.atmosphereEnabled,
+                    onCheckedChange = { enabled ->
+                        push(cfg.copy(atmosphereEnabled = enabled))
+                        notify(if (enabled) "Ambiance artistique : activée (opt-in)" else "Ambiance artistique : désactivée")
+                    },
+                )
+                Text("Style", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (s in AtmosphereStyle.entries) {
+                        val selected = cfg.atmosphereStyle == s
+                        OutlinedButton(
+                            onClick = {
+                                push(cfg.copy(atmosphereStyle = s))
+                                notify("Style d'ambiance : ${s.label}")
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected) SonicColors.Violet else SonicColors.TextSecondary),
+                        ) { Text(s.label) }
+                    }
                 }
             }
 

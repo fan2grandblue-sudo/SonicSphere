@@ -61,6 +61,9 @@ class AtmosphereConductor(
     /** Current smoothed level of texture [index] (0..1 linear, before style ceiling). */
     fun level(index: Int): Float = current.getOrElse(index) { 0f }
 
+    /** Copy of the smoothed levels (control thread only). */
+    fun levels(): FloatArray = current.copyOf()
+
     fun reset() {
         director.reset()
         current.fill(0f)

@@ -1,5 +1,7 @@
 package com.sonicsphere.core.profiles
 
+import com.sonicsphere.core.atmosphere.AtmosphereStyle
+
 import com.sonicsphere.core.engine.EffectSpecs
 import com.sonicsphere.core.engine.EffectType
 import com.sonicsphere.core.engine.LayerConfig
@@ -169,6 +171,8 @@ object ProfileCodec {
         // v0.10 optional local AI preferences (backward compatible: defaults when absent).
         o.put("aiEnabled", s.aiEnabled)
         o.put("aiEconomyMode", s.aiEconomyMode)
+        o.put("atmosphereEnabled", s.atmosphereEnabled)
+        o.put("atmosphereStyle", s.atmosphereStyle.name)
         return o
     }
 
@@ -356,6 +360,8 @@ object ProfileCodec {
             personality = SmartPersonality.parse(o.optString("personality", defaults.personality.name)),
             aiEnabled = o.optBoolean("aiEnabled", defaults.aiEnabled),
             aiEconomyMode = o.optBoolean("aiEconomyMode", defaults.aiEconomyMode),
+            atmosphereEnabled = o.optBoolean("atmosphereEnabled", defaults.atmosphereEnabled),
+            atmosphereStyle = AtmosphereStyle.entries.firstOrNull { it.name == o.optString("atmosphereStyle", defaults.atmosphereStyle.name) } ?: defaults.atmosphereStyle,
         )
     }
 

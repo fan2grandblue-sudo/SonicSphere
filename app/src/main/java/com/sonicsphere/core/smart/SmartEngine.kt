@@ -585,6 +585,10 @@ data class SmartConfig(
     val aiEnabled: Boolean = true,
     /** V0.10: resource-saving mode: inference spaced further apart (no model attached today). */
     val aiEconomyMode: Boolean = false,
+    /** v0.17: enables the real Artistic Atmosphere bus in audio (independent, opt-in, off by default). */
+    val atmosphereEnabled: Boolean = false,
+    /** v0.17: style of the Artistic Atmosphere bus (Director / Cinematic / Dreamscape). */
+    val atmosphereStyle: AtmosphereStyle = AtmosphereStyle.DIRECTOR,
 ) {
     companion object {
         val DEFAULT_PROFILES: Set<ModeId> = setOf(
@@ -712,6 +716,12 @@ class SmartEngine(val sampleRate: Int = 48000) {
 
     /** Latest artistic intention (Level C) with its smoothed targets and layers. */
     val artistic: ArtisticIntent get() = artisticState.value
+
+    /** v0.17: smoothed levels of the independent atmosphere bus (copy, control thread only). */
+    fun atmosphereLevels(): FloatArray = atmosphereConductor.levels()
+
+    /** v0.17: whether the atmosphere bus is enabled by the user settings. */
+    val atmosphereEnabled: Boolean get() = config.atmosphereEnabled
 
     /** Estimated structure segments since the last reset (bounded to 16). */
     val structureHistory: List<SectionSegment> get() = structure.history
@@ -954,11 +964,15 @@ class SmartEngine(val sampleRate: Int = 48000) {
         } else {
             artisticState.hold("Compréhension musicale indisponible : intention précédente conservée")
         }
-        // v0.16: Artistic Atmosphere preview — valence, arousal and confidence come ONLY from the
+        // v0.16/v0.17: Artistic Atmosphere — valence, arousal and confidence come ONLY from the
         // real model result; DSP only supplies energy, silence/clipping and the voice anchor. The
-        // plan is exposed for review and is NOT wired to the audio mixer (no listening validation yet).
+        // plan is sent to the independent atmosphere bus of EngineCore only when the user enabled
+        // it in SMART settings (opt-in, off by default); otherwise it stays a preview.
         val cue = EmotionAtmosphereBridge.cue(m, emotion, voiceAnchorActive, section.name, nowMs)
-        lastAtmospherePlan = atmosphereConductor.update(cue, AtmosphereStyle.DIRECTOR)
+        val atmoStyle = config.atmosphereStyle
+        val plan = atmosphereConductor.update(cue, atmoStyle)
+        val atmoApplied = config.atmosphereEnabled && plan.targets.isNotEmpty() && !cue.silence && !cue.clipping
+        lastAtmospherePlan = if (plan.appliedToAudio == atmoApplied) plan else plan.copy(appliedToAudio = atmoApplied)
         val candidate = baseCandidate.copy(
             profile = advice.profile,
             intensity = advice.intensity,
