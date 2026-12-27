@@ -180,7 +180,8 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     accent = SonicColors.Violet,
                 ) {
                     InfoBanner(
-                        "Analyse IA : aucun modèle ML embarqué. ${art.estimator}. Les atmosphères sont des hypothèses probabilistes avec confiance et incertitude ; le directeur peut choisir de ne rien modifier.",
+                        if (art.aiAvailable) "Analyse IA locale active (${art.estimator}). Les atmosphères restent des hypothèses probabilistes avec confiance et incertitude ; le directeur peut choisir de ne rien modifier."
+                        else "Analyse IA : aucun modèle ML embarqué. ${art.estimator}. Les atmosphères sont des hypothèses probabilistes avec confiance et incertitude ; le directeur peut choisir de ne rien modifier.",
                         color = SonicColors.TextSecondary,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -217,6 +218,7 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     StatRow("Réverbération (cible, plafond 10 % de mix)", "${(art.ambience * 100).roundToInt()} %")
                     StatRow("Texture aérienne / chaleur", "${(art.textureAir * 100).roundToInt()} % / ${(art.textureWarmth * 100).roundToInt()} %")
                     StatRow("Relief / dynamique préservée", "${(art.relief * 100).roundToInt()} % / ${(art.dynamics * 100).roundToInt()} %")
+                    StatRow("Anticipation de la montée", "${(art.anticipation * 100).roundToInt()} %")
                     StatRow(
                         "Mouvement spatial",
                         if (art.motion > 0.01f) "actif — vitesse cible %.3f Hz, cible ${(art.motion * 100).roundToInt()} %".format(art.motionSpeedHz)
@@ -243,11 +245,31 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     }
                     if (state.smartConfig.personality == SmartPersonality.BALANCED) {
                         Text(
-                            "SMART Balanced reste volontairement sur un plan discret (profil + environnement subtil) : cette intention détaillée décrit surtout le directeur immersif.",
+                            "SMART Balanced poursuit un objectif propre : fidélité, naturel, stabilité stéréo, dynamique préservée. L'espace proposé est un sous-produit discret du calme et de la dynamique ; aucun mouvement, aucun relief, aucune coloration.",
                             style = MaterialTheme.typography.bodySmall,
                             color = SonicColors.TextSecondary,
                         )
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text("Modèle IA local (option)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
+                    ToggleRow(
+                        title = "Autoriser un modèle IA local",
+                        subtitle = "Aucun modèle ML n'est intégré dans cette version : l'analyse reste DSP. Ce réglage contrôle l'appel éventuel à un modèle local compatible lorsqu'il sera disponible ; il ne bloque jamais le thread audio.",
+                        checked = cfg.aiEnabled,
+                        onCheckedChange = { enabled ->
+                            push(cfg.copy(aiEnabled = enabled))
+                            notify(if (enabled) "Modèle IA local : autorisé (aucun modèle intégré)" else "Modèle IA local : désactivé")
+                        },
+                    )
+                    ToggleRow(
+                        title = "Mode économie de ressources",
+                        subtitle = "Espace les inférences IA (sans effet tant qu'aucun modèle n'est intégré).",
+                        checked = cfg.aiEconomyMode,
+                        onCheckedChange = { eco ->
+                            push(cfg.copy(aiEconomyMode = eco))
+                            notify(if (eco) "IA locale : mode économie" else "IA locale : mode normal")
+                        },
+                    )
                 }
             }
 

@@ -64,6 +64,9 @@ class AnalysisMetrics {
     /** Energy share of ten octave bands (31 Hz .. 16 kHz) in dB relative to total power; -90 when silent. */
     val bandShareDb: FloatArray = FloatArray(10) { -90f }
 
+    /** Detached snapshot for asynchronous inference (v0.10): never shares mutable state. */
+    fun copy(): AnalysisMetrics = AnalysisMetrics().also { it.copyFrom(this) }
+
     fun copyFrom(o: AnalysisMetrics) {
         valid = o.valid; rmsDb = o.rmsDb; peak = o.peak; crestDb = o.crestDb
         dynamicSpreadDb = o.dynamicSpreadDb; spectralCentroidHz = o.spectralCentroidHz
@@ -572,6 +575,10 @@ data class SmartConfig(
     val historyLimit: Int = 40,
     /** V0.8: SMART personality (Balanced = discreet and faithful, Immersive = wider and more theatrical). */
     val personality: SmartPersonality = SmartPersonality.BALANCED,
+    /** V0.10: user may disable the optional local AI model (no effect while no model is attached). */
+    val aiEnabled: Boolean = true,
+    /** V0.10: resource-saving mode: inference spaced further apart (no model attached today). */
+    val aiEconomyMode: Boolean = false,
 ) {
     companion object {
         val DEFAULT_PROFILES: Set<ModeId> = setOf(
@@ -669,6 +676,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
     private val structure = StructureTracker()
     // v0.9 independent artistic director state (control thread only).
     private val artisticState = ArtisticState()
+    // v0.10 asynchronous host for an optional local ML model (no model is bundled).
+    val aiHost = AiAnalysisHost()
     private val switchTimes = ArrayDeque<Long>()
     // Guarded because the UI reads the history while the control thread writes it.
     private val historyLock = Any()
@@ -718,6 +727,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         envDepth = 0f; envWidth = 0f; envDiffusion = 0f; envAmbience = 0f
         memory.clear(); structure.reset()
         artisticState.reset()
+        aiHost.reset()
         switchTimes.clear()
         synchronized(historyLock) { _history.clear() }
     }
@@ -792,8 +802,16 @@ class SmartEngine(val sampleRate: Int = 48000) {
         // ---- v0.9 Levels B/C/D: probabilistic understanding -> artistic intention -> smoothing.
         // Pure computation; any failure falls back to the previous intention (never crashes the tick
         // and never touches the audio thread).
+        // v0.10: optional ML model runs asynchronously on a worker; this call never blocks and only
+        // reads a fresh cached result. Without a model (the shipped state) nothing changes.
+        aiHost.submit(m, mem, section, nowMs, config.aiEnabled, config.aiEconomyMode)
+        val ai = if (config.aiEnabled) aiHost.fresh(nowMs) else null
         val understanding = try {
-            MusicalUnderstandingEngine.estimate(m, mem, section)
+            MusicalUnderstandingEngine.estimate(
+                m, mem, section,
+                aiHypotheses = ai?.hypotheses ?: emptyList(),
+                aiLabel = ai?.modelLabel,
+            )
         } catch (t: Throwable) {
             MusicalUnderstanding.INVALID
         }
