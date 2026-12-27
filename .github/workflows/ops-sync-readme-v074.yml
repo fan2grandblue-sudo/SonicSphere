@@ -25,11 +25,11 @@ jobs:
           tar -tzf /tmp/payload.tar.gz
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main v0.7.4-alpha01
+          git fetch origin refs/heads/main:refs/remotes/origin/main refs/heads/v0.7.4-alpha01:refs/remotes/origin/v0.7.4-alpha01
 
       - name: Appliquer la documentation sur v0.7.4-alpha01
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           git checkout -B v0.7.4-alpha01 origin/v0.7.4-alpha01
           tar -xzf /tmp/payload.tar.gz -C .
           git add -A
@@ -38,11 +38,11 @@ jobs:
           BAD="$(git diff --cached --name-only | grep -vE '^(README\.md|CHANGELOG\.md|CONTRIBUTING\.md|docs/|scripts/check_readme_release\.py$)' || true)"
           if [ -n "$BAD" ]; then echo "::error::Fichiers inattendus : $BAD"; exit 1; fi
           git commit -m "docs(v0.7.4): sync README with published release and add README release check"
-          git push origin HEAD:v0.7.4-alpha01
+          git push origin HEAD:refs/heads/v0.7.4-alpha01
 
       - name: Synchroniser la documentation sur main (sans code applicatif)
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           git checkout -B main origin/main
           git checkout v0.7.4-alpha01 -- README.md CHANGELOG.md CONTRIBUTING.md docs scripts/check_readme_release.py
           git status --short
@@ -50,4 +50,4 @@ jobs:
           BAD="$(git diff --cached --name-only | grep -vE '^(README\.md|CHANGELOG\.md|CONTRIBUTING\.md|docs/|scripts/check_readme_release\.py$)' || true)"
           if [ -n "$BAD" ]; then echo "::error::Fichiers inattendus : $BAD"; exit 1; fi
           git commit -m "docs: sync README, changelog and v0.7.x documentation with published release v0.7.4-alpha01"
-          git push origin main
+          git push origin HEAD:refs/heads/main
