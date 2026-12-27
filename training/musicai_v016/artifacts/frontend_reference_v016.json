@@ -1,0 +1,116 @@
+{
+  "clips": {
+    "electronic_48k.wav": {
+      "patches_sha256": "d986a3b32dcaa97f4b849b731847fbcfe80c0c039afd806759707d49841640fe",
+      "embedding_sha256": "97d2a9a43a02ced17a9af62b54912880394b466d63984253fbdd3f4bd6abf65d",
+      "heads_sha256": "b5c776b2a0106b77339bddf27343c85bfb9944fe63c0d82db16b18094ef9389d",
+      "embedding_norm": 15.498960494995117,
+      "valence": 0.4893048107624054,
+      "arousal": 2.734290838241577,
+      "top5": [
+        [
+          "Concentration",
+          2.797
+        ],
+        [
+          "Interest",
+          1.319
+        ],
+        [
+          "Amusement",
+          1.312
+        ],
+        [
+          "Pleasure / Ecstasy",
+          0.924
+        ],
+        [
+          "Doubt",
+          0.547
+        ]
+      ]
+    },
+    "dynamic_48k.wav": {
+      "patches_sha256": "5b5fb09890bc57d06c6594cb73d18ce95f363af944e785e6e9841f4bd3d7c301",
+      "embedding_sha256": "913683c5de347db2fede9e4d1853dbbc7761a6a610baab5865b5b79fb5b0f969",
+      "heads_sha256": "a657cde903c7d4d1f8406fc99bef5e68d1b8ab02f2a2ada60a761b3cc19e0a79",
+      "embedding_norm": 14.823160171508789,
+      "valence": 0.22467251121997833,
+      "arousal": 1.8628402948379517,
+      "top5": [
+        [
+          "Altered States",
+          2.817
+        ],
+        [
+          "Concentration",
+          2.382
+        ],
+        [
+          "Contemplation",
+          2.159
+        ],
+        [
+          "Contentment",
+          1.611
+        ],
+        [
+          "Interest",
+          1.138
+        ]
+      ]
+    }
+  },
+  "heads_names": [
+    "Affection",
+    "Amusement",
+    "Anger",
+    "Astonishment / Surprise",
+    "Awe",
+    "Bitterness",
+    "Concentration",
+    "Confusion",
+    "Contemplation",
+    "Contempt",
+    "Contentment",
+    "Disappointment",
+    "Disgust",
+    "Distress",
+    "Doubt",
+    "Elation",
+    "Embarrassment",
+    "Emotional Numbness",
+    "Fatigue / Exhaustion",
+    "Fear",
+    "Helplessness",
+    "Hope / Enthusiasm",
+    "Impatience / Irritability",
+    "Infatuation",
+    "Interest",
+    "Altered States",
+    "Jealousy / Envy",
+    "Longing",
+    "Malevolence / Malice",
+    "Pain",
+    "Pleasure / Ecstasy",
+    "Pride",
+    "Relief",
+    "Sadness",
+    "Sexual Lust",
+    "Shame",
+    "Sourness",
+    "Teasing",
+    "Gratitude",
+    "Triumph",
+    "Arousal",
+    "Valence"
+  ],
+  "random_embeddings_sha256": "898fa0ccd68bf2f05ef3093316a6844f3e9770124d5a2da9768f23a3c5518a6e",
+  "random_heads_sha256": "ec1a2ea528409902f7ad467ac636d0ca3f2549f8bb424f58fa3021d4468f3a62",
+  "assets": {
+    "clap2m_audio_10s_int8.onnx_sha256": "0c0559b71232b5dd0a289858b4dc3dda6e35f5f43971e680cbd56dcf2d0adbfb",
+    "emotion42_heads_int8.bin_sha256": "1cae8efb335615564fc6e3557d0285d27acaaa2528e9a83f3bf3aef75b2d5424",
+    "clap2m_audio_10s_int8.onnx_bytes": 68614608,
+    "emotion42_heads_int8.bin_bytes": 3884371
+  }
+}

@@ -1,0 +1,19 @@
+Sonic Sphere v0.16.0-alpha01 — model files in this directory
+
+clap2m_audio_10s_int8.onnx (68,614,608 bytes)
+  Source: audio tower of "laion/clap2-medium-audioxl-s1B" (LAION).
+  Weights licence: Apache License 2.0.
+  Conversion: PyTorch -> ONNX (opset 18), dynamic int8 quantization for Sonic Sphere.
+
+emotion42_heads_int8.bin (3,884,371 bytes, format SSA1)
+  Source: "laion/clap2m-music-emotion40-arousal-valence" (LAION), 42 heads
+  (40 emotions, arousal, valence, z-score heads).
+  Weights licence: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+  https://creativecommons.org/licenses/by/4.0/
+  Attribution: LAION, "clap2m-music-emotion40-arousal-valence".
+  Conversion and int8 quantization for Sonic Sphere; no change to prediction meaning.
+
+Runtime: ONNX Runtime Android 1.32.0 (MIT), com.microsoft.onnxruntime.
+YAMNet (yamnet.tflite) is Apache-2.0 (TensorFlow Models, AudioSet ontology CC-BY 4.0).
+
+Full attributions: NOTICE file at the repository root and docs/AI_LICENSES_V016.md.

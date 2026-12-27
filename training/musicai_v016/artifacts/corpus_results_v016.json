@@ -1,0 +1,1653 @@
+{
+ "version": "v0.16.0-alpha01",
+ "note": "PC evaluation (Linux x86_64, 4 threads, ONNX Runtime 1.32.0 CPU). Corpus: 20 Kevin MacLeod tracks CC BY 4.0 (3 windows of 10 s each at 20/50/80 % of the track = 60 clips). Audio files are not committed; see corpus_manifest_v016.json for SHA-256.",
+ "corpus": {
+  "tracks": 20,
+  "clips": 60,
+  "licence": "CC BY 4.0 (Kevin MacLeod, incompetech.com)"
+ },
+ "models": {
+  "fp32": {
+   "load_s": 0.38,
+   "median_ms": 449.8,
+   "p95_ms": 600.2,
+   "max_ms": 638.0,
+   "rss_mb": 2213.0
+  },
+  "fp16": {
+   "load_s": 0.59,
+   "median_ms": 496.7,
+   "p95_ms": 698.7,
+   "max_ms": 786.4,
+   "rss_mb": 2537.3,
+   "emb_cos_min": 1.0,
+   "emb_cos_mean": 1.0,
+   "va_mae": 0.0003,
+   "va_max": 0.0016,
+   "emo_mae": 0.0002,
+   "emo_max": 0.0045
+  },
+  "int8": {
+   "load_s": 0.3,
+   "median_ms": 244.2,
+   "p95_ms": 309.1,
+   "max_ms": 432.2,
+   "rss_mb": 2524.6,
+   "emb_cos_min": 0.99391,
+   "emb_cos_mean": 0.99728,
+   "va_mae": 0.048,
+   "va_max": 0.1926,
+   "emo_mae": 0.036,
+   "emo_max": 0.5915
+  }
+ },
+ "aggregate": {
+  "valence_mean_across_tracks": 0.113,
+  "arousal_mean_across_tracks": 2.618,
+  "tracks_positive_valence_gt_0_3": [
+   "Carefree.mp3",
+   "Cyborg Ninja.mp3",
+   "Electro Cabello.mp3",
+   "Funkorama.mp3",
+   "Hard Boiled.mp3",
+   "Monkeys Spinning Monkeys.mp3",
+   "Neon Laser Horizon.mp3",
+   "Sincerely.mp3"
+  ],
+  "tracks_negative_valence_lt_-0_1": [
+   "Bass Walker.mp3",
+   "Future Gladiator.mp3",
+   "Prelude and Action.mp3",
+   "The Descent.mp3",
+   "Volatile Reaction.mp3"
+  ],
+  "tracks_calm_arousal_lt_1_8": [
+   "Canon in D Major.mp3",
+   "Relaxing Piano Music.mp3",
+   "Sincerely.mp3"
+  ],
+  "tracks_energetic_arousal_gt_2_9": [
+   "Cyborg Ninja.mp3",
+   "Electro Cabello.mp3",
+   "Future Gladiator.mp3",
+   "Neon Laser Horizon.mp3",
+   "Ouroboros.mp3",
+   "Prelude and Action.mp3",
+   "Raving Energy.mp3",
+   "Volatile Reaction.mp3"
+  ],
+  "tracks_with_stable_top_mood_across_3_windows": 8,
+  "tracks_with_inter_window_change_ge_0_08": 11,
+  "median_valence_range_within_track": 0.206,
+  "median_arousal_range_within_track": 0.167
+ },
+ "tracks": [
+  {
+   "track": "Bass Walker.mp3",
+   "style": "funky bass instrumental",
+   "windows": [
+    {
+     "window": 0,
+     "valence": -0.241,
+     "arousal": 2.093,
+     "top": [
+      [
+       "Fear",
+       3.68
+      ],
+      [
+       "Contemplation",
+       2.49
+      ],
+      [
+       "Contentment",
+       1.92
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": -0.29,
+     "arousal": 2.081,
+     "top": [
+      [
+       "Fear",
+       3.52
+      ],
+      [
+       "Contemplation",
+       2.11
+      ],
+      [
+       "Emotional Numbness",
+       1.57
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": -0.196,
+     "arousal": 2.141,
+     "top": [
+      [
+       "Fear",
+       3.62
+      ],
+      [
+       "Contemplation",
+       2.5
+      ],
+      [
+       "Concentration",
+       1.83
+      ]
+     ]
+    }
+   ],
+   "valence_mean": -0.242,
+   "arousal_mean": 2.105,
+   "valence_range": 0.094,
+   "arousal_range": 0.06,
+   "top_mood_windows": [
+    "Fear",
+    "Fear",
+    "Fear"
+   ],
+   "mood_stable": true
+  },
+  {
+   "track": "Canon in D Major.mp3",
+   "style": "classical canon",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.056,
+     "arousal": 1.606,
+     "top": [
+      [
+       "Contemplation",
+       4.02
+      ],
+      [
+       "Sadness",
+       2.66
+      ],
+      [
+       "Contentment",
+       2.52
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.122,
+     "arousal": 1.601,
+     "top": [
+      [
+       "Contemplation",
+       3.8
+      ],
+      [
+       "Contentment",
+       2.46
+      ],
+      [
+       "Sadness",
+       2.29
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": -0.021,
+     "arousal": 1.739,
+     "top": [
+      [
+       "Contemplation",
+       3.91
+      ],
+      [
+       "Sadness",
+       3.16
+      ],
+      [
+       "Awe",
+       2.31
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.052,
+   "arousal_mean": 1.649,
+   "valence_range": 0.143,
+   "arousal_range": 0.138,
+   "top_mood_windows": [
+    "Contemplation",
+    "Contemplation",
+    "Contemplation"
+   ],
+   "mood_stable": true
+  },
+  {
+   "track": "Carefree.mp3",
+   "style": "upbeat pop / ukulele",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.831,
+     "arousal": 2.286,
+     "top": [
+      [
+       "Contentment",
+       3.41
+      ],
+      [
+       "Amusement",
+       1.69
+      ],
+      [
+       "Relief",
+       1.54
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.902,
+     "arousal": 2.227,
+     "top": [
+      [
+       "Contentment",
+       3.43
+      ],
+      [
+       "Amusement",
+       1.78
+      ],
+      [
+       "Relief",
+       1.68
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.802,
+     "arousal": 2.199,
+     "top": [
+      [
+       "Contentment",
+       3.25
+      ],
+      [
+       "Amusement",
+       1.56
+      ],
+      [
+       "Relief",
+       1.49
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.845,
+   "arousal_mean": 2.237,
+   "valence_range": 0.1,
+   "arousal_range": 0.087,
+   "top_mood_windows": [
+    "Contentment",
+    "Contentment",
+    "Contentment"
+   ],
+   "mood_stable": true
+  },
+  {
+   "track": "Cyborg Ninja.mp3",
+   "style": "energetic rock / electronic",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.451,
+     "arousal": 3.277,
+     "top": [
+      [
+       "Elation",
+       2.54
+      ],
+      [
+       "Concentration",
+       2.36
+      ],
+      [
+       "Amusement",
+       1.82
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": -0.249,
+     "arousal": 3.369,
+     "top": [
+      [
+       "Concentration",
+       3.45
+      ],
+      [
+       "Interest",
+       1.92
+      ],
+      [
+       "Impatience / Irritability",
+       1.1
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.764,
+     "arousal": 3.17,
+     "top": [
+      [
+       "Concentration",
+       2.61
+      ],
+      [
+       "Elation",
+       1.99
+      ],
+      [
+       "Amusement",
+       1.43
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.322,
+   "arousal_mean": 3.272,
+   "valence_range": 1.013,
+   "arousal_range": 0.199,
+   "top_mood_windows": [
+    "Elation",
+    "Concentration",
+    "Concentration"
+   ],
+   "mood_stable": false,
+   "inter_window_change": [
+    {
+     "from": 0,
+     "to": 1,
+     "d_va_norm": 0.176
+    },
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.256
+    }
+   ]
+  },
+  {
+   "track": "Electro Cabello.mp3",
+   "style": "electronic",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.673,
+     "arousal": 3.025,
+     "top": [
+      [
+       "Concentration",
+       2.18
+      ],
+      [
+       "Contentment",
+       1.94
+      ],
+      [
+       "Interest",
+       1.83
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.467,
+     "arousal": 2.968,
+     "top": [
+      [
+       "Pleasure / Ecstasy",
+       2.29
+      ],
+      [
+       "Contentment",
+       2.05
+      ],
+      [
+       "Interest",
+       1.61
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.863,
+     "arousal": 2.884,
+     "top": [
+      [
+       "Contentment",
+       3.13
+      ],
+      [
+       "Pleasure / Ecstasy",
+       2.08
+      ],
+      [
+       "Interest",
+       1.98
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.668,
+   "arousal_mean": 2.959,
+   "valence_range": 0.396,
+   "arousal_range": 0.141,
+   "top_mood_windows": [
+    "Concentration",
+    "Pleasure / Ecstasy",
+    "Contentment"
+   ],
+   "mood_stable": false,
+   "inter_window_change": [
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.1
+    }
+   ]
+  },
+  {
+   "track": "Funkorama.mp3",
+   "style": "funk",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.433,
+     "arousal": 2.661,
+     "top": [
+      [
+       "Contentment",
+       3.04
+      ],
+      [
+       "Concentration",
+       2.84
+      ],
+      [
+       "Pleasure / Ecstasy",
+       2.0
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.498,
+     "arousal": 2.649,
+     "top": [
+      [
+       "Concentration",
+       3.02
+      ],
+      [
+       "Contentment",
+       2.37
+      ],
+      [
+       "Pleasure / Ecstasy",
+       1.61
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.44,
+     "arousal": 2.688,
+     "top": [
+      [
+       "Contentment",
+       2.97
+      ],
+      [
+       "Concentration",
+       2.77
+      ],
+      [
+       "Pleasure / Ecstasy",
+       2.0
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.457,
+   "arousal_mean": 2.666,
+   "valence_range": 0.065,
+   "arousal_range": 0.039,
+   "top_mood_windows": [
+    "Contentment",
+    "Concentration",
+    "Contentment"
+   ],
+   "mood_stable": false
+  },
+  {
+   "track": "Future Gladiator.mp3",
+   "style": "energetic electronic / epic",
+   "windows": [
+    {
+     "window": 0,
+     "valence": -0.109,
+     "arousal": 3.496,
+     "top": [
+      [
+       "Fear",
+       2.55
+      ],
+      [
+       "Concentration",
+       2.35
+      ],
+      [
+       "Astonishment / Surprise",
+       1.44
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": -0.864,
+     "arousal": 3.534,
+     "top": [
+      [
+       "Fear",
+       3.24
+      ],
+      [
+       "Concentration",
+       2.8
+      ],
+      [
+       "Anger",
+       2.49
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": -0.617,
+     "arousal": 3.679,
+     "top": [
+      [
+       "Fear",
+       3.21
+      ],
+      [
+       "Anger",
+       2.67
+      ],
+      [
+       "Malevolence / Malice",
+       2.49
+      ]
+     ]
+    }
+   ],
+   "valence_mean": -0.53,
+   "arousal_mean": 3.57,
+   "valence_range": 0.755,
+   "arousal_range": 0.183,
+   "top_mood_windows": [
+    "Fear",
+    "Fear",
+    "Fear"
+   ],
+   "mood_stable": true,
+   "inter_window_change": [
+    {
+     "from": 0,
+     "to": 1,
+     "d_va_norm": 0.189
+    }
+   ]
+  },
+  {
+   "track": "Hall of the Mountain King.mp3",
+   "style": "classical / orchestral drama",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.05,
+     "arousal": 2.117,
+     "top": [
+      [
+       "Interest",
+       2.18
+      ],
+      [
+       "Concentration",
+       2.14
+      ],
+      [
+       "Amusement",
+       1.98
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.183,
+     "arousal": 2.865,
+     "top": [
+      [
+       "Interest",
+       2.62
+      ],
+      [
+       "Amusement",
+       2.16
+      ],
+      [
+       "Doubt",
+       1.38
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": -0.025,
+     "arousal": 3.307,
+     "top": [
+      [
+       "Interest",
+       3.15
+      ],
+      [
+       "Fear",
+       2.02
+      ],
+      [
+       "Concentration",
+       1.55
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.069,
+   "arousal_mean": 2.763,
+   "valence_range": 0.208,
+   "arousal_range": 1.19,
+   "top_mood_windows": [
+    "Interest",
+    "Interest",
+    "Interest"
+   ],
+   "mood_stable": true,
+   "inter_window_change": [
+    {
+     "from": 0,
+     "to": 1,
+     "d_va_norm": 0.153
+    },
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.103
+    }
+   ]
+  },
+  {
+   "track": "Hard Boiled.mp3",
+   "style": "funk / retro",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.576,
+     "arousal": 2.111,
+     "top": [
+      [
+       "Contentment",
+       2.89
+      ],
+      [
+       "Concentration",
+       2.63
+      ],
+      [
+       "Relief",
+       2.18
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.52,
+     "arousal": 2.345,
+     "top": [
+      [
+       "Concentration",
+       3.01
+      ],
+      [
+       "Contentment",
+       2.39
+      ],
+      [
+       "Relief",
+       1.31
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.332,
+     "arousal": 2.366,
+     "top": [
+      [
+       "Concentration",
+       3.01
+      ],
+      [
+       "Contentment",
+       1.82
+      ],
+      [
+       "Sexual Lust",
+       1.55
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.476,
+   "arousal_mean": 2.274,
+   "valence_range": 0.244,
+   "arousal_range": 0.255,
+   "top_mood_windows": [
+    "Contentment",
+    "Concentration",
+    "Concentration"
+   ],
+   "mood_stable": false
+  },
+  {
+   "track": "Impact Moderato.mp3",
+   "style": "cinematic tension",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.178,
+     "arousal": 2.43,
+     "top": [
+      [
+       "Concentration",
+       2.68
+      ],
+      [
+       "Contentment",
+       2.51
+      ],
+      [
+       "Altered States",
+       2.32
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.277,
+     "arousal": 2.318,
+     "top": [
+      [
+       "Contentment",
+       2.61
+      ],
+      [
+       "Concentration",
+       2.48
+      ],
+      [
+       "Altered States",
+       2.31
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.116,
+     "arousal": 2.401,
+     "top": [
+      [
+       "Concentration",
+       2.74
+      ],
+      [
+       "Altered States",
+       2.16
+      ],
+      [
+       "Interest",
+       1.66
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.19,
+   "arousal_mean": 2.383,
+   "valence_range": 0.161,
+   "arousal_range": 0.112,
+   "top_mood_windows": [
+    "Concentration",
+    "Contentment",
+    "Concentration"
+   ],
+   "mood_stable": false
+  },
+  {
+   "track": "Monkeys Spinning Monkeys.mp3",
+   "style": "playful pop",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.416,
+     "arousal": 2.522,
+     "top": [
+      [
+       "Interest",
+       3.23
+      ],
+      [
+       "Amusement",
+       2.43
+      ],
+      [
+       "Contentment",
+       0.8
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.322,
+     "arousal": 2.666,
+     "top": [
+      [
+       "Interest",
+       2.8
+      ],
+      [
+       "Amusement",
+       2.62
+      ],
+      [
+       "Doubt",
+       0.84
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.395,
+     "arousal": 2.64,
+     "top": [
+      [
+       "Interest",
+       3.07
+      ],
+      [
+       "Amusement",
+       2.72
+      ],
+      [
+       "Concentration",
+       0.56
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.378,
+   "arousal_mean": 2.609,
+   "valence_range": 0.094,
+   "arousal_range": 0.144,
+   "top_mood_windows": [
+    "Interest",
+    "Interest",
+    "Interest"
+   ],
+   "mood_stable": true
+  },
+  {
+   "track": "Neon Laser Horizon.mp3",
+   "style": "electronic synthwave",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.591,
+     "arousal": 3.047,
+     "top": [
+      [
+       "Pleasure / Ecstasy",
+       2.12
+      ],
+      [
+       "Concentration",
+       1.49
+      ],
+      [
+       "Interest",
+       1.25
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.386,
+     "arousal": 3.211,
+     "top": [
+      [
+       "Pleasure / Ecstasy",
+       2.24
+      ],
+      [
+       "Altered States",
+       1.76
+      ],
+      [
+       "Concentration",
+       1.71
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.522,
+     "arousal": 2.722,
+     "top": [
+      [
+       "Concentration",
+       2.37
+      ],
+      [
+       "Interest",
+       1.89
+      ],
+      [
+       "Contentment",
+       1.84
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.5,
+   "arousal_mean": 2.993,
+   "valence_range": 0.205,
+   "arousal_range": 0.489,
+   "top_mood_windows": [
+    "Pleasure / Ecstasy",
+    "Pleasure / Ecstasy",
+    "Concentration"
+   ],
+   "mood_stable": false,
+   "inter_window_change": [
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.104
+    }
+   ]
+  },
+  {
+   "track": "Ouroboros.mp3",
+   "style": "atmospheric electronic",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.1,
+     "arousal": 3.801,
+     "top": [
+      [
+       "Altered States",
+       3.16
+      ],
+      [
+       "Concentration",
+       2.82
+      ],
+      [
+       "Pleasure / Ecstasy",
+       1.78
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.197,
+     "arousal": 3.169,
+     "top": [
+      [
+       "Concentration",
+       2.76
+      ],
+      [
+       "Altered States",
+       2.59
+      ],
+      [
+       "Interest",
+       1.85
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.204,
+     "arousal": 3.656,
+     "top": [
+      [
+       "Interest",
+       3.19
+      ],
+      [
+       "Concentration",
+       2.77
+      ],
+      [
+       "Altered States",
+       2.12
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.167,
+   "arousal_mean": 3.542,
+   "valence_range": 0.104,
+   "arousal_range": 0.632,
+   "top_mood_windows": [
+    "Altered States",
+    "Concentration",
+    "Interest"
+   ],
+   "mood_stable": false,
+   "inter_window_change": [
+    {
+     "from": 0,
+     "to": 1,
+     "d_va_norm": 0.129
+    },
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.097
+    }
+   ]
+  },
+  {
+   "track": "Prelude and Action.mp3",
+   "style": "orchestral action / cinematic",
+   "windows": [
+    {
+     "window": 0,
+     "valence": -0.34,
+     "arousal": 3.378,
+     "top": [
+      [
+       "Concentration",
+       3.11
+      ],
+      [
+       "Fear",
+       2.89
+      ],
+      [
+       "Interest",
+       2.24
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": -0.62,
+     "arousal": 3.011,
+     "top": [
+      [
+       "Fear",
+       3.78
+      ],
+      [
+       "Concentration",
+       2.79
+      ],
+      [
+       "Interest",
+       2.17
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": -0.875,
+     "arousal": 3.287,
+     "top": [
+      [
+       "Fear",
+       3.31
+      ],
+      [
+       "Malevolence / Malice",
+       2.46
+      ],
+      [
+       "Impatience / Irritability",
+       2.19
+      ]
+     ]
+    }
+   ],
+   "valence_mean": -0.612,
+   "arousal_mean": 3.225,
+   "valence_range": 0.535,
+   "arousal_range": 0.367,
+   "top_mood_windows": [
+    "Concentration",
+    "Fear",
+    "Fear"
+   ],
+   "mood_stable": false,
+   "inter_window_change": [
+    {
+     "from": 0,
+     "to": 1,
+     "d_va_norm": 0.101
+    },
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.084
+    }
+   ]
+  },
+  {
+   "track": "Raving Energy.mp3",
+   "style": "energetic electronic",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.132,
+     "arousal": 3.417,
+     "top": [
+      [
+       "Concentration",
+       3.28
+      ],
+      [
+       "Interest",
+       2.37
+      ],
+      [
+       "Pleasure / Ecstasy",
+       1.5
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.133,
+     "arousal": 3.383,
+     "top": [
+      [
+       "Concentration",
+       3.25
+      ],
+      [
+       "Interest",
+       2.47
+      ],
+      [
+       "Pleasure / Ecstasy",
+       1.62
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.119,
+     "arousal": 3.534,
+     "top": [
+      [
+       "Concentration",
+       3.36
+      ],
+      [
+       "Interest",
+       2.42
+      ],
+      [
+       "Pleasure / Ecstasy",
+       1.43
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.128,
+   "arousal_mean": 3.445,
+   "valence_range": 0.014,
+   "arousal_range": 0.151,
+   "top_mood_windows": [
+    "Concentration",
+    "Concentration",
+    "Concentration"
+   ],
+   "mood_stable": true
+  },
+  {
+   "track": "Relaxing Piano Music.mp3",
+   "style": "calm instrumental piano",
+   "windows": [
+    {
+     "window": 0,
+     "valence": -0.114,
+     "arousal": 1.492,
+     "top": [
+      [
+       "Contemplation",
+       3.55
+      ],
+      [
+       "Altered States",
+       1.98
+      ],
+      [
+       "Emotional Numbness",
+       1.77
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": -0.041,
+     "arousal": 1.133,
+     "top": [
+      [
+       "Contemplation",
+       3.73
+      ],
+      [
+       "Contentment",
+       2.34
+      ],
+      [
+       "Sadness",
+       1.63
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.376,
+     "arousal": 1.241,
+     "top": [
+      [
+       "Contemplation",
+       2.95
+      ],
+      [
+       "Contentment",
+       2.58
+      ],
+      [
+       "Relief",
+       2.18
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.074,
+   "arousal_mean": 1.289,
+   "valence_range": 0.49,
+   "arousal_range": 0.359,
+   "top_mood_windows": [
+    "Contemplation",
+    "Contemplation",
+    "Contemplation"
+   ],
+   "mood_stable": true,
+   "inter_window_change": [
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.106
+    }
+   ]
+  },
+  {
+   "track": "Scheming Weasel faster.mp3",
+   "style": "quirky / playful",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.186,
+     "arousal": 1.98,
+     "top": [
+      [
+       "Contentment",
+       2.23
+      ],
+      [
+       "Amusement",
+       1.81
+      ],
+      [
+       "Contemplation",
+       1.56
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": -0.296,
+     "arousal": 2.112,
+     "top": [
+      [
+       "Fear",
+       2.11
+      ],
+      [
+       "Amusement",
+       1.75
+      ],
+      [
+       "Interest",
+       1.34
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.405,
+     "arousal": 2.12,
+     "top": [
+      [
+       "Contentment",
+       1.71
+      ],
+      [
+       "Contemplation",
+       1.58
+      ],
+      [
+       "Interest",
+       1.32
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.098,
+   "arousal_mean": 2.071,
+   "valence_range": 0.701,
+   "arousal_range": 0.14,
+   "top_mood_windows": [
+    "Contentment",
+    "Fear",
+    "Contentment"
+   ],
+   "mood_stable": false,
+   "inter_window_change": [
+    {
+     "from": 0,
+     "to": 1,
+     "d_va_norm": 0.123
+    },
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.175
+    }
+   ]
+  },
+  {
+   "track": "Sincerely.mp3",
+   "style": "calm melodic piano",
+   "windows": [
+    {
+     "window": 0,
+     "valence": 0.306,
+     "arousal": 1.623,
+     "top": [
+      [
+       "Contemplation",
+       3.38
+      ],
+      [
+       "Contentment",
+       2.94
+      ],
+      [
+       "Relief",
+       2.01
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": 0.346,
+     "arousal": 1.571,
+     "top": [
+      [
+       "Contentment",
+       3.18
+      ],
+      [
+       "Contemplation",
+       3.15
+      ],
+      [
+       "Relief",
+       1.75
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": 0.374,
+     "arousal": 1.551,
+     "top": [
+      [
+       "Contemplation",
+       3.48
+      ],
+      [
+       "Contentment",
+       3.31
+      ],
+      [
+       "Relief",
+       2.44
+      ]
+     ]
+    }
+   ],
+   "valence_mean": 0.342,
+   "arousal_mean": 1.582,
+   "valence_range": 0.068,
+   "arousal_range": 0.072,
+   "top_mood_windows": [
+    "Contemplation",
+    "Contentment",
+    "Contemplation"
+   ],
+   "mood_stable": false
+  },
+  {
+   "track": "The Descent.mp3",
+   "style": "dark cinematic",
+   "windows": [
+    {
+     "window": 0,
+     "valence": -0.451,
+     "arousal": 2.415,
+     "top": [
+      [
+       "Contemplation",
+       3.38
+      ],
+      [
+       "Awe",
+       2.97
+      ],
+      [
+       "Fear",
+       2.76
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": -0.322,
+     "arousal": 2.458,
+     "top": [
+      [
+       "Contemplation",
+       3.08
+      ],
+      [
+       "Awe",
+       2.89
+      ],
+      [
+       "Fear",
+       2.45
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": -0.841,
+     "arousal": 2.745,
+     "top": [
+      [
+       "Concentration",
+       3.04
+      ],
+      [
+       "Fear",
+       2.72
+      ],
+      [
+       "Contemplation",
+       2.11
+      ]
+     ]
+    }
+   ],
+   "valence_mean": -0.538,
+   "arousal_mean": 2.539,
+   "valence_range": 0.519,
+   "arousal_range": 0.33,
+   "top_mood_windows": [
+    "Contemplation",
+    "Contemplation",
+    "Concentration"
+   ],
+   "mood_stable": false,
+   "inter_window_change": [
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.142
+    }
+   ]
+  },
+  {
+   "track": "Volatile Reaction.mp3",
+   "style": "trailer / tension",
+   "windows": [
+    {
+     "window": 0,
+     "valence": -0.966,
+     "arousal": 3.479,
+     "top": [
+      [
+       "Fear",
+       3.56
+      ],
+      [
+       "Awe",
+       2.3
+      ],
+      [
+       "Astonishment / Surprise",
+       2.14
+      ]
+     ]
+    },
+    {
+     "window": 1,
+     "valence": -0.347,
+     "arousal": 2.575,
+     "top": [
+      [
+       "Awe",
+       2.44
+      ],
+      [
+       "Pain",
+       2.01
+      ],
+      [
+       "Fear",
+       1.76
+      ]
+     ]
+    },
+    {
+     "window": 2,
+     "valence": -0.443,
+     "arousal": 3.504,
+     "top": [
+      [
+       "Astonishment / Surprise",
+       3.12
+      ],
+      [
+       "Interest",
+       2.72
+      ],
+      [
+       "Concentration",
+       2.64
+      ]
+     ]
+    }
+   ],
+   "valence_mean": -0.585,
+   "arousal_mean": 3.186,
+   "valence_range": 0.619,
+   "arousal_range": 0.929,
+   "top_mood_windows": [
+    "Fear",
+    "Awe",
+    "Astonishment / Surprise"
+   ],
+   "mood_stable": false,
+   "inter_window_change": [
+    {
+     "from": 0,
+     "to": 1,
+     "d_va_norm": 0.238
+    },
+    {
+     "from": 1,
+     "to": 2,
+     "d_va_norm": 0.187
+    }
+   ]
+  }
+ ]
+}

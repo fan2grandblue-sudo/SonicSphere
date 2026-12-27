@@ -3,6 +3,42 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.16.0-alpha01] - 2026-12-27
+
+Version alpha non publiée (branche `v0.9.0-alpha01`, versionCode 23, commit local non poussé). **Aucune validation sur Pixel 6a / Android 16 physique, aucune écoute réelle.**
+
+### Ajouté — véritable IA musicale locale exécutée dans Android
+- Encodeur **CLAP2-M** (`laion/clap2-medium-audioxl-s1B`, Apache-2.0) en ONNX int8 (68 614 608 o) et têtes **emotion42** (`laion/clap2m-music-emotion40-arousal-valence`, CC-BY-4.0) en binaire int8 `SSA1` (3 884 371 o) embarqués dans `assets/models/` (total 72 498 979 o).
+- `core/musicai` : `Clap2Frontend` (resample 48k→32k, STFT 1024/320, mel 128 HTK, patches 8×63×16×16), `EmotionHeads` (42 sorties, Kotlin pur), `Clap2EmotionEngine` (ONNX Runtime Android 1.32.0, asset mmapé), `MusicAiAnalyzer` (worker basse priorité, cadence 6/3,5/12 s, cache 20 s, timeout 20 s, annulation par génération, 3 échecs → reset + cooldown 30 s, EMA α 0,45, hystérésis d'humeur, détection de transition, confiance non calibrée explicite).
+- `SmartEngine` : ring 10 s, soumission dans `tick`, `SmartDecision.emotion`/`atmospherePlan` ; `EngineHub` : `HubState.musicAi` ; `SmartScreen` : carte « IA musicale locale — CLAP2-M + emotion42 » (prévisualisation).
+- Preuves émulateur API 35 : cos embedding Android/PC 0,99990, écart têtes max 0,031–0,035, froid 2,25–2,41 s, chaud médian 0,97–1,35 s, 3/3 tests instrumentés (`Clap2AndroidInferenceTest`).
+- Corpus PC : 20 morceaux CC BY 4.0 × 3 fenêtres (60 extraits) ; int8 vs fp32 cos min 0,9939, MAE V/A 0,048, MAE émotions 0,036 ; latence PC médiane 244 ms.
+
+### Ajouté — SMART Artistic Atmosphere liée au modèle (non activée)
+- `EmotionAtmosphereBridge` (40 émotions → 7 atmosphères, heuristique bornée ×0,75, cue uniquement issu du modèle) et `AtmosphereConductor` (montée τ 2,5 s, retrait τ 3,0 s, arrêt immédiat silence/clipping/stop, abstention, styles).
+- `ArtisticDirector` : hypothèses et modulation bornées ±0,05 à partir de l'analyse réelle ; `appliedToAudio=false` toujours (pas de validation d'écoute).
+
+### Ajouté — prototype expérimental capture/remplacement externe (hors APK Sonic Sphere)
+- Modules isolés `capturelab/` et `capturelab-source/` (source `allowAudioPlaybackCapture=true`, `USAGE_MEDIA`) ; MediaProjection + AudioPlaybackCapture → DSP (M/S ×1,35, shelf 160 Hz, limiteur doux) → AudioTrack `USAGE_ALARM`.
+- Résultat émulateur API 35 : capture 48 kHz stéréo 0 erreur ; sourdine `STREAM_MUSIC` (API publique, journalisée) sans effet sur la capture (RMS −14,41 → −14,42 dBFS) ; restitution non recapturée ; restauration exacte du volume (index 5→5), y compris après `am force-stop` (journal disque).
+- Conclusion : **DÉMONTRÉ en laboratoire sur source autorisée ; PARTIEL pour Sonic Sphere** (sourdine globale, pas de remplacement par application, aucune écoute réelle, YouTube/Musicolet non testés, non intégré).
+
+### Consolidé — SMART Immersive
+- Revue des lissages (stereoKeep, HRTF, immersion, reverb, Haas, widener, crossfeed, bass) : aucun correctif DSP nécessaire ; audit thread audio : aucun ajout d'allocation/lock/I/O.
+- `V016SmartStabilityTest` (3 tests) : sauts extrêmes (pas max 0,034 FS), silence ↔ burst (crête 0,815, 0 reset limiteur), entrée écrêtée + impulsions (crête 0,97, 0 non-fini).
+
+### Documentation
+- `docs/AUDIT_V016.md` (dont clarification : le commit v0.15 `123980f` modifiait bien 4 fichiers existants, contrairement à l'affirmation du rapport v0.15), `AI_MUSIC_V016.md`, `AI_LICENSES_V016.md`, `MODEL_COMPARISON_V016.md`, `EXTERNAL_CAPTURE_PROTOTYPE_V016.md`, `SMART_STABILITY_V016.md`, `ARTISTIC_ATMOSPHERE_V016.md`, `TEST_REPORT_V016.md`, `RELEASE_NOTES_V016.md` ; preuves `docs/evidence/v016/` ; `NOTICE` et `assets/models/NOTICE.txt`.
+- `README.md` non modifié (aucune release publiée).
+
+### Build
+- 481 tests JVM, 0 échec (+35 vs 446) ; tests instrumentés émulateur 3/3 ; Debug/Release OK ; lint 0 erreur / 19 avertissements.
+- Debug : 201 883 697 o, SHA-256 `d90dfbde3814fde8fe6ffceaddf0592dfd3efdaf3ac7732f0de931b21f4bb9f9` ; Release locale signée (non publiée) : 144 072 963 o, SHA-256 `0ee8652e25f8ddf9c6e7e6ebf7894200a9b80304f9104c5e3a14315f098d0ab5`.
+
+### Limites
+- Aucun test Pixel 6a / Android 16 physique, aucune écoute, aucune mesure matérielle ARM64 (RAM, énergie, underruns).
+- `targetSdk` 35 conservé ; YouTube/Musicolet non testés ; confiance du modèle non calibrée ; plan d'ambiance en prévisualisation uniquement.
+
 ## [0.15.0-alpha01] - 2026-12-27
 
 Version non publiée, non validée sur appareil (branche `v0.9.0-alpha01`, versionCode 22).

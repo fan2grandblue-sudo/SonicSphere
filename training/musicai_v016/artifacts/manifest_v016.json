@@ -1,0 +1,147 @@
+{
+  "version": "v0.16.0-alpha01",
+  "environment": {
+    "python": "3.12.3",
+    "torch": "2.16.0+cu132",
+    "open_clip": "4.2.1",
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "note": "PC lab measurements (cloud VM, x86_64, CPU only); not Android device measurements."
+  },
+  "licences": {
+    "encoder": {
+      "repo": "laion/clap2-medium-audioxl-s1B",
+      "weights_license": "Apache-2.0",
+      "code_license": "MIT (LAION-AI/clap2) / open_clip_torch (MIT)",
+      "training_data": "LAION-Audio-XL (per-source licences; models released Apache-2.0 by LAION)"
+    },
+    "heads": {
+      "repo": "laion/clap2m-music-emotion40-arousal-valence",
+      "weights_license": "CC-BY-4.0",
+      "training_data": "in-house LAION music dataset (14,972 clips, style-stratified); released as CC-BY-4.0 weights"
+    },
+    "compatibility": "Apache-2.0 (app) + Apache-2.0 (encoder) + CC-BY-4.0 (heads, attribution required): commercial use and redistribution allowed. No non-commercial weights embedded."
+  },
+  "audio_tower": {
+    "fp32": {
+      "bytes": 261195138,
+      "sha256": "80ff0d0ae4c49b899db300d8f05a7b212728eaa130f1e647df36ed15e666e1e2",
+      "max_abs_vs_torch": 2.2649765014648438e-06,
+      "pc_median_ms": 641.4,
+      "export_s": 1.1,
+      "shipped": false
+    },
+    "fp16": {
+      "bytes": 131798022,
+      "max_abs_vs_torch": 0.0017547607421875,
+      "max_abs_vs_fp32": 0.0017557144165039062,
+      "pc_median_ms": 915.7,
+      "shipped": false,
+      "note": "kept out of the APK: +63 MB vs int8, no accuracy need (int8 parity measured on 60 clips)"
+    },
+    "int8": {
+      "bytes": 68614608,
+      "sha256": "0c0559b71232b5dd0a289858b4dc3dda6e35f5f43971e680cbd56dcf2d0adbfb",
+      "max_abs_vs_torch": 0.2878894805908203,
+      "max_abs_vs_fp32": 0.2878885269165039,
+      "cos_vs_fp32": 0.9978299140930176,
+      "pc_median_ms": 277.4,
+      "quantize_s": 11.7,
+      "shipped": true
+    },
+    "inputs": {
+      "patches": [
+        1,
+        504,
+        256
+      ]
+    },
+    "outputs": {
+      "embedding": [
+        1,
+        640
+      ]
+    },
+    "frontend": {
+      "sample_rate": 32000,
+      "window_sec": 10,
+      "window_samples": 320000,
+      "n_fft": 1024,
+      "hop": 320,
+      "mel_bins": 128,
+      "fmin": 50,
+      "fmax": 16000,
+      "patch_freq": 16,
+      "patch_time": 16,
+      "mel_frames": 1001,
+      "freq_tokens": 8,
+      "time_tokens": 63,
+      "tokens": 504,
+      "mel_pad_mode": "floor"
+    }
+  },
+  "heads": {
+    "file": "emotion42_heads_int8.bin",
+    "bytes": 3884371,
+    "sha256": "1cae8efb335615564fc6e3557d0285d27acaaa2528e9a83f3bf3aef75b2d5424",
+    "head_names": [
+      "Affection",
+      "Amusement",
+      "Anger",
+      "Astonishment / Surprise",
+      "Awe",
+      "Bitterness",
+      "Concentration",
+      "Confusion",
+      "Contemplation",
+      "Contempt",
+      "Contentment",
+      "Disappointment",
+      "Disgust",
+      "Distress",
+      "Doubt",
+      "Elation",
+      "Embarrassment",
+      "Emotional Numbness",
+      "Fatigue / Exhaustion",
+      "Fear",
+      "Helplessness",
+      "Hope / Enthusiasm",
+      "Impatience / Irritability",
+      "Infatuation",
+      "Interest",
+      "Altered States",
+      "Jealousy / Envy",
+      "Longing",
+      "Malevolence / Malice",
+      "Pain",
+      "Pleasure / Ecstasy",
+      "Pride",
+      "Relief",
+      "Sadness",
+      "Sexual Lust",
+      "Shame",
+      "Sourness",
+      "Teasing",
+      "Gratitude",
+      "Triumph",
+      "Arousal",
+      "Valence"
+    ],
+    "scales": {
+      "emotions": "0..5",
+      "arousal": "0..5",
+      "valence": "-2..+2",
+      "z": "music-domain z-score"
+    },
+    "parity_int8_bin_vs_torch_fp32": {
+      "embeddings": 8,
+      "va_mae": 0.0017915021162480116,
+      "va_max": 0.005268216133117676,
+      "emotions_mae": 0.0013949970016255975,
+      "emotions_max": 0.012666821479797363
+    }
+  },
+  "total_embedded_bytes": 72498979,
+  "export_total_s": 55.0
+}

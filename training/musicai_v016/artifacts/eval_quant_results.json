@@ -1,0 +1,1765 @@
+{
+ "corpus": 20,
+ "clips": 60,
+ "models": {
+  "fp32": {
+   "load_s": 0.38,
+   "median_ms": 449.8,
+   "p95_ms": 600.2,
+   "max_ms": 638.0,
+   "rss_mb": 2213.0
+  },
+  "fp16": {
+   "load_s": 0.59,
+   "median_ms": 496.7,
+   "p95_ms": 698.7,
+   "max_ms": 786.4,
+   "rss_mb": 2537.3,
+   "emb_cos_min": 1.0,
+   "emb_cos_mean": 1.0,
+   "va_mae": 0.0003,
+   "va_max": 0.0016,
+   "emo_mae": 0.0002,
+   "emo_max": 0.0045
+  },
+  "int8": {
+   "load_s": 0.3,
+   "median_ms": 244.2,
+   "p95_ms": 309.1,
+   "max_ms": 432.2,
+   "rss_mb": 2524.6,
+   "emb_cos_min": 0.99391,
+   "emb_cos_mean": 0.99728,
+   "va_mae": 0.048,
+   "va_max": 0.1926,
+   "emo_mae": 0.036,
+   "emo_max": 0.5915
+  }
+ },
+ "items": [
+  {
+   "track": "Bass Walker.mp3",
+   "window": 0,
+   "arousal": 2.093,
+   "valence": -0.241,
+   "top_emotions": [
+    [
+     "Fear",
+     3.68
+    ],
+    [
+     "Contemplation",
+     2.49
+    ],
+    [
+     "Contentment",
+     1.92
+    ],
+    [
+     "Concentration",
+     1.91
+    ],
+    [
+     "Emotional Numbness",
+     1.22
+    ]
+   ]
+  },
+  {
+   "track": "Bass Walker.mp3",
+   "window": 1,
+   "arousal": 2.081,
+   "valence": -0.29,
+   "top_emotions": [
+    [
+     "Fear",
+     3.52
+    ],
+    [
+     "Contemplation",
+     2.11
+    ],
+    [
+     "Emotional Numbness",
+     1.57
+    ],
+    [
+     "Concentration",
+     1.39
+    ],
+    [
+     "Contentment",
+     1.08
+    ]
+   ]
+  },
+  {
+   "track": "Bass Walker.mp3",
+   "window": 2,
+   "arousal": 2.141,
+   "valence": -0.196,
+   "top_emotions": [
+    [
+     "Fear",
+     3.62
+    ],
+    [
+     "Contemplation",
+     2.5
+    ],
+    [
+     "Concentration",
+     1.83
+    ],
+    [
+     "Contentment",
+     1.52
+    ],
+    [
+     "Emotional Numbness",
+     1.36
+    ]
+   ]
+  },
+  {
+   "track": "Canon in D Major.mp3",
+   "window": 0,
+   "arousal": 1.606,
+   "valence": 0.056,
+   "top_emotions": [
+    [
+     "Contemplation",
+     4.02
+    ],
+    [
+     "Sadness",
+     2.66
+    ],
+    [
+     "Contentment",
+     2.52
+    ],
+    [
+     "Relief",
+     2.04
+    ],
+    [
+     "Awe",
+     1.9
+    ]
+   ]
+  },
+  {
+   "track": "Canon in D Major.mp3",
+   "window": 1,
+   "arousal": 1.601,
+   "valence": 0.122,
+   "top_emotions": [
+    [
+     "Contemplation",
+     3.8
+    ],
+    [
+     "Contentment",
+     2.46
+    ],
+    [
+     "Sadness",
+     2.29
+    ],
+    [
+     "Relief",
+     1.96
+    ],
+    [
+     "Awe",
+     1.51
+    ]
+   ]
+  },
+  {
+   "track": "Canon in D Major.mp3",
+   "window": 2,
+   "arousal": 1.739,
+   "valence": -0.021,
+   "top_emotions": [
+    [
+     "Contemplation",
+     3.91
+    ],
+    [
+     "Sadness",
+     3.16
+    ],
+    [
+     "Awe",
+     2.31
+    ],
+    [
+     "Doubt",
+     1.53
+    ],
+    [
+     "Longing",
+     1.49
+    ]
+   ]
+  },
+  {
+   "track": "Carefree.mp3",
+   "window": 0,
+   "arousal": 2.286,
+   "valence": 0.831,
+   "top_emotions": [
+    [
+     "Contentment",
+     3.41
+    ],
+    [
+     "Amusement",
+     1.69
+    ],
+    [
+     "Relief",
+     1.54
+    ],
+    [
+     "Interest",
+     1.42
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.17
+    ]
+   ]
+  },
+  {
+   "track": "Carefree.mp3",
+   "window": 1,
+   "arousal": 2.227,
+   "valence": 0.902,
+   "top_emotions": [
+    [
+     "Contentment",
+     3.43
+    ],
+    [
+     "Amusement",
+     1.78
+    ],
+    [
+     "Relief",
+     1.68
+    ],
+    [
+     "Elation",
+     1.19
+    ],
+    [
+     "Interest",
+     1.16
+    ]
+   ]
+  },
+  {
+   "track": "Carefree.mp3",
+   "window": 2,
+   "arousal": 2.199,
+   "valence": 0.802,
+   "top_emotions": [
+    [
+     "Contentment",
+     3.25
+    ],
+    [
+     "Amusement",
+     1.56
+    ],
+    [
+     "Relief",
+     1.49
+    ],
+    [
+     "Interest",
+     1.23
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.09
+    ]
+   ]
+  },
+  {
+   "track": "Cyborg Ninja.mp3",
+   "window": 0,
+   "arousal": 3.277,
+   "valence": 0.451,
+   "top_emotions": [
+    [
+     "Elation",
+     2.54
+    ],
+    [
+     "Concentration",
+     2.36
+    ],
+    [
+     "Amusement",
+     1.82
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.32
+    ],
+    [
+     "Triumph",
+     1.16
+    ]
+   ]
+  },
+  {
+   "track": "Cyborg Ninja.mp3",
+   "window": 1,
+   "arousal": 3.369,
+   "valence": -0.249,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.45
+    ],
+    [
+     "Interest",
+     1.92
+    ],
+    [
+     "Impatience / Irritability",
+     1.1
+    ],
+    [
+     "Altered States",
+     1.04
+    ],
+    [
+     "Pleasure / Ecstasy",
+     0.83
+    ]
+   ]
+  },
+  {
+   "track": "Cyborg Ninja.mp3",
+   "window": 2,
+   "arousal": 3.17,
+   "valence": 0.764,
+   "top_emotions": [
+    [
+     "Concentration",
+     2.61
+    ],
+    [
+     "Elation",
+     1.99
+    ],
+    [
+     "Amusement",
+     1.43
+    ],
+    [
+     "Interest",
+     1.02
+    ],
+    [
+     "Pleasure / Ecstasy",
+     0.94
+    ]
+   ]
+  },
+  {
+   "track": "Electro Cabello.mp3",
+   "window": 0,
+   "arousal": 3.025,
+   "valence": 0.673,
+   "top_emotions": [
+    [
+     "Concentration",
+     2.18
+    ],
+    [
+     "Contentment",
+     1.94
+    ],
+    [
+     "Interest",
+     1.83
+    ],
+    [
+     "Amusement",
+     1.73
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.73
+    ]
+   ]
+  },
+  {
+   "track": "Electro Cabello.mp3",
+   "window": 1,
+   "arousal": 2.968,
+   "valence": 0.467,
+   "top_emotions": [
+    [
+     "Pleasure / Ecstasy",
+     2.29
+    ],
+    [
+     "Contentment",
+     2.05
+    ],
+    [
+     "Interest",
+     1.61
+    ],
+    [
+     "Concentration",
+     1.53
+    ],
+    [
+     "Sexual Lust",
+     1.31
+    ]
+   ]
+  },
+  {
+   "track": "Electro Cabello.mp3",
+   "window": 2,
+   "arousal": 2.884,
+   "valence": 0.863,
+   "top_emotions": [
+    [
+     "Contentment",
+     3.13
+    ],
+    [
+     "Pleasure / Ecstasy",
+     2.08
+    ],
+    [
+     "Interest",
+     1.98
+    ],
+    [
+     "Concentration",
+     1.9
+    ],
+    [
+     "Amusement",
+     1.83
+    ]
+   ]
+  },
+  {
+   "track": "Funkorama.mp3",
+   "window": 0,
+   "arousal": 2.661,
+   "valence": 0.433,
+   "top_emotions": [
+    [
+     "Contentment",
+     3.04
+    ],
+    [
+     "Concentration",
+     2.84
+    ],
+    [
+     "Pleasure / Ecstasy",
+     2.0
+    ],
+    [
+     "Interest",
+     1.44
+    ],
+    [
+     "Relief",
+     1.14
+    ]
+   ]
+  },
+  {
+   "track": "Funkorama.mp3",
+   "window": 1,
+   "arousal": 2.649,
+   "valence": 0.498,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.02
+    ],
+    [
+     "Contentment",
+     2.37
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.61
+    ],
+    [
+     "Interest",
+     1.13
+    ],
+    [
+     "Relief",
+     0.43
+    ]
+   ]
+  },
+  {
+   "track": "Funkorama.mp3",
+   "window": 2,
+   "arousal": 2.688,
+   "valence": 0.44,
+   "top_emotions": [
+    [
+     "Contentment",
+     2.97
+    ],
+    [
+     "Concentration",
+     2.77
+    ],
+    [
+     "Pleasure / Ecstasy",
+     2.0
+    ],
+    [
+     "Interest",
+     1.68
+    ],
+    [
+     "Relief",
+     0.88
+    ]
+   ]
+  },
+  {
+   "track": "Future Gladiator.mp3",
+   "window": 0,
+   "arousal": 3.496,
+   "valence": -0.109,
+   "top_emotions": [
+    [
+     "Fear",
+     2.55
+    ],
+    [
+     "Concentration",
+     2.35
+    ],
+    [
+     "Astonishment / Surprise",
+     1.44
+    ],
+    [
+     "Malevolence / Malice",
+     1.31
+    ],
+    [
+     "Interest",
+     1.26
+    ]
+   ]
+  },
+  {
+   "track": "Future Gladiator.mp3",
+   "window": 1,
+   "arousal": 3.534,
+   "valence": -0.864,
+   "top_emotions": [
+    [
+     "Fear",
+     3.24
+    ],
+    [
+     "Concentration",
+     2.8
+    ],
+    [
+     "Anger",
+     2.49
+    ],
+    [
+     "Malevolence / Malice",
+     1.68
+    ],
+    [
+     "Doubt",
+     1.13
+    ]
+   ]
+  },
+  {
+   "track": "Future Gladiator.mp3",
+   "window": 2,
+   "arousal": 3.679,
+   "valence": -0.617,
+   "top_emotions": [
+    [
+     "Fear",
+     3.21
+    ],
+    [
+     "Anger",
+     2.67
+    ],
+    [
+     "Malevolence / Malice",
+     2.49
+    ],
+    [
+     "Concentration",
+     2.24
+    ],
+    [
+     "Impatience / Irritability",
+     1.52
+    ]
+   ]
+  },
+  {
+   "track": "Hall of the Mountain King.mp3",
+   "window": 0,
+   "arousal": 2.117,
+   "valence": 0.05,
+   "top_emotions": [
+    [
+     "Interest",
+     2.18
+    ],
+    [
+     "Concentration",
+     2.14
+    ],
+    [
+     "Amusement",
+     1.98
+    ],
+    [
+     "Contemplation",
+     1.57
+    ],
+    [
+     "Doubt",
+     1.56
+    ]
+   ]
+  },
+  {
+   "track": "Hall of the Mountain King.mp3",
+   "window": 1,
+   "arousal": 2.865,
+   "valence": 0.183,
+   "top_emotions": [
+    [
+     "Interest",
+     2.62
+    ],
+    [
+     "Amusement",
+     2.16
+    ],
+    [
+     "Doubt",
+     1.38
+    ],
+    [
+     "Contentment",
+     1.11
+    ],
+    [
+     "Teasing",
+     1.1
+    ]
+   ]
+  },
+  {
+   "track": "Hall of the Mountain King.mp3",
+   "window": 2,
+   "arousal": 3.307,
+   "valence": -0.025,
+   "top_emotions": [
+    [
+     "Interest",
+     3.15
+    ],
+    [
+     "Fear",
+     2.02
+    ],
+    [
+     "Concentration",
+     1.55
+    ],
+    [
+     "Confusion",
+     1.48
+    ],
+    [
+     "Awe",
+     1.26
+    ]
+   ]
+  },
+  {
+   "track": "Hard Boiled.mp3",
+   "window": 0,
+   "arousal": 2.111,
+   "valence": 0.576,
+   "top_emotions": [
+    [
+     "Contentment",
+     2.89
+    ],
+    [
+     "Concentration",
+     2.63
+    ],
+    [
+     "Relief",
+     2.18
+    ],
+    [
+     "Contemplation",
+     1.38
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.04
+    ]
+   ]
+  },
+  {
+   "track": "Hard Boiled.mp3",
+   "window": 1,
+   "arousal": 2.345,
+   "valence": 0.52,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.01
+    ],
+    [
+     "Contentment",
+     2.39
+    ],
+    [
+     "Relief",
+     1.31
+    ],
+    [
+     "Sexual Lust",
+     1.24
+    ],
+    [
+     "Interest",
+     1.17
+    ]
+   ]
+  },
+  {
+   "track": "Hard Boiled.mp3",
+   "window": 2,
+   "arousal": 2.366,
+   "valence": 0.332,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.01
+    ],
+    [
+     "Contentment",
+     1.82
+    ],
+    [
+     "Sexual Lust",
+     1.55
+    ],
+    [
+     "Interest",
+     1.29
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.21
+    ]
+   ]
+  },
+  {
+   "track": "Impact Moderato.mp3",
+   "window": 0,
+   "arousal": 2.43,
+   "valence": 0.178,
+   "top_emotions": [
+    [
+     "Concentration",
+     2.68
+    ],
+    [
+     "Contentment",
+     2.51
+    ],
+    [
+     "Altered States",
+     2.32
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.31
+    ],
+    [
+     "Interest",
+     1.16
+    ]
+   ]
+  },
+  {
+   "track": "Impact Moderato.mp3",
+   "window": 1,
+   "arousal": 2.318,
+   "valence": 0.277,
+   "top_emotions": [
+    [
+     "Contentment",
+     2.61
+    ],
+    [
+     "Concentration",
+     2.48
+    ],
+    [
+     "Altered States",
+     2.31
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.27
+    ],
+    [
+     "Interest",
+     0.88
+    ]
+   ]
+  },
+  {
+   "track": "Impact Moderato.mp3",
+   "window": 2,
+   "arousal": 2.401,
+   "valence": 0.116,
+   "top_emotions": [
+    [
+     "Concentration",
+     2.74
+    ],
+    [
+     "Altered States",
+     2.16
+    ],
+    [
+     "Interest",
+     1.66
+    ],
+    [
+     "Contentment",
+     1.24
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.07
+    ]
+   ]
+  },
+  {
+   "track": "Monkeys Spinning Monkeys.mp3",
+   "window": 0,
+   "arousal": 2.522,
+   "valence": 0.416,
+   "top_emotions": [
+    [
+     "Interest",
+     3.23
+    ],
+    [
+     "Amusement",
+     2.43
+    ],
+    [
+     "Contentment",
+     0.8
+    ],
+    [
+     "Doubt",
+     0.74
+    ],
+    [
+     "Concentration",
+     0.57
+    ]
+   ]
+  },
+  {
+   "track": "Monkeys Spinning Monkeys.mp3",
+   "window": 1,
+   "arousal": 2.666,
+   "valence": 0.322,
+   "top_emotions": [
+    [
+     "Interest",
+     2.8
+    ],
+    [
+     "Amusement",
+     2.62
+    ],
+    [
+     "Doubt",
+     0.84
+    ],
+    [
+     "Concentration",
+     0.72
+    ],
+    [
+     "Teasing",
+     0.66
+    ]
+   ]
+  },
+  {
+   "track": "Monkeys Spinning Monkeys.mp3",
+   "window": 2,
+   "arousal": 2.64,
+   "valence": 0.395,
+   "top_emotions": [
+    [
+     "Interest",
+     3.07
+    ],
+    [
+     "Amusement",
+     2.72
+    ],
+    [
+     "Concentration",
+     0.56
+    ],
+    [
+     "Teasing",
+     0.54
+    ],
+    [
+     "Doubt",
+     0.54
+    ]
+   ]
+  },
+  {
+   "track": "Neon Laser Horizon.mp3",
+   "window": 0,
+   "arousal": 3.047,
+   "valence": 0.591,
+   "top_emotions": [
+    [
+     "Pleasure / Ecstasy",
+     2.12
+    ],
+    [
+     "Concentration",
+     1.49
+    ],
+    [
+     "Interest",
+     1.25
+    ],
+    [
+     "Contentment",
+     0.94
+    ],
+    [
+     "Amusement",
+     0.68
+    ]
+   ]
+  },
+  {
+   "track": "Neon Laser Horizon.mp3",
+   "window": 1,
+   "arousal": 3.211,
+   "valence": 0.386,
+   "top_emotions": [
+    [
+     "Pleasure / Ecstasy",
+     2.24
+    ],
+    [
+     "Altered States",
+     1.76
+    ],
+    [
+     "Concentration",
+     1.71
+    ],
+    [
+     "Interest",
+     1.06
+    ],
+    [
+     "Contentment",
+     0.82
+    ]
+   ]
+  },
+  {
+   "track": "Neon Laser Horizon.mp3",
+   "window": 2,
+   "arousal": 2.722,
+   "valence": 0.522,
+   "top_emotions": [
+    [
+     "Concentration",
+     2.37
+    ],
+    [
+     "Interest",
+     1.89
+    ],
+    [
+     "Contentment",
+     1.84
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.76
+    ],
+    [
+     "Altered States",
+     1.35
+    ]
+   ]
+  },
+  {
+   "track": "Ouroboros.mp3",
+   "window": 0,
+   "arousal": 3.801,
+   "valence": 0.1,
+   "top_emotions": [
+    [
+     "Altered States",
+     3.16
+    ],
+    [
+     "Concentration",
+     2.82
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.78
+    ],
+    [
+     "Interest",
+     1.69
+    ],
+    [
+     "Astonishment / Surprise",
+     1.21
+    ]
+   ]
+  },
+  {
+   "track": "Ouroboros.mp3",
+   "window": 1,
+   "arousal": 3.169,
+   "valence": 0.197,
+   "top_emotions": [
+    [
+     "Concentration",
+     2.76
+    ],
+    [
+     "Altered States",
+     2.59
+    ],
+    [
+     "Interest",
+     1.85
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.62
+    ],
+    [
+     "Relief",
+     0.49
+    ]
+   ]
+  },
+  {
+   "track": "Ouroboros.mp3",
+   "window": 2,
+   "arousal": 3.656,
+   "valence": 0.204,
+   "top_emotions": [
+    [
+     "Interest",
+     3.19
+    ],
+    [
+     "Concentration",
+     2.77
+    ],
+    [
+     "Altered States",
+     2.12
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.8
+    ],
+    [
+     "Anger",
+     1.54
+    ]
+   ]
+  },
+  {
+   "track": "Prelude and Action.mp3",
+   "window": 0,
+   "arousal": 3.378,
+   "valence": -0.34,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.11
+    ],
+    [
+     "Fear",
+     2.89
+    ],
+    [
+     "Interest",
+     2.24
+    ],
+    [
+     "Impatience / Irritability",
+     1.91
+    ],
+    [
+     "Anger",
+     1.68
+    ]
+   ]
+  },
+  {
+   "track": "Prelude and Action.mp3",
+   "window": 1,
+   "arousal": 3.011,
+   "valence": -0.62,
+   "top_emotions": [
+    [
+     "Fear",
+     3.78
+    ],
+    [
+     "Concentration",
+     2.79
+    ],
+    [
+     "Interest",
+     2.17
+    ],
+    [
+     "Doubt",
+     2.16
+    ],
+    [
+     "Malevolence / Malice",
+     1.3
+    ]
+   ]
+  },
+  {
+   "track": "Prelude and Action.mp3",
+   "window": 2,
+   "arousal": 3.287,
+   "valence": -0.875,
+   "top_emotions": [
+    [
+     "Fear",
+     3.31
+    ],
+    [
+     "Malevolence / Malice",
+     2.46
+    ],
+    [
+     "Impatience / Irritability",
+     2.19
+    ],
+    [
+     "Concentration",
+     2.07
+    ],
+    [
+     "Awe",
+     1.94
+    ]
+   ]
+  },
+  {
+   "track": "Raving Energy.mp3",
+   "window": 0,
+   "arousal": 3.417,
+   "valence": 0.132,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.28
+    ],
+    [
+     "Interest",
+     2.37
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.5
+    ],
+    [
+     "Altered States",
+     0.86
+    ],
+    [
+     "Emotional Numbness",
+     0.23
+    ]
+   ]
+  },
+  {
+   "track": "Raving Energy.mp3",
+   "window": 1,
+   "arousal": 3.383,
+   "valence": 0.133,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.25
+    ],
+    [
+     "Interest",
+     2.47
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.62
+    ],
+    [
+     "Altered States",
+     0.79
+    ],
+    [
+     "Contempt",
+     0.27
+    ]
+   ]
+  },
+  {
+   "track": "Raving Energy.mp3",
+   "window": 2,
+   "arousal": 3.534,
+   "valence": 0.119,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.36
+    ],
+    [
+     "Interest",
+     2.42
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.43
+    ],
+    [
+     "Altered States",
+     0.97
+    ],
+    [
+     "Malevolence / Malice",
+     0.24
+    ]
+   ]
+  },
+  {
+   "track": "Relaxing Piano Music.mp3",
+   "window": 0,
+   "arousal": 1.492,
+   "valence": -0.114,
+   "top_emotions": [
+    [
+     "Contemplation",
+     3.55
+    ],
+    [
+     "Altered States",
+     1.98
+    ],
+    [
+     "Emotional Numbness",
+     1.77
+    ],
+    [
+     "Sadness",
+     1.48
+    ],
+    [
+     "Awe",
+     1.43
+    ]
+   ]
+  },
+  {
+   "track": "Relaxing Piano Music.mp3",
+   "window": 1,
+   "arousal": 1.133,
+   "valence": -0.041,
+   "top_emotions": [
+    [
+     "Contemplation",
+     3.73
+    ],
+    [
+     "Contentment",
+     2.34
+    ],
+    [
+     "Sadness",
+     1.63
+    ],
+    [
+     "Relief",
+     1.49
+    ],
+    [
+     "Awe",
+     1.38
+    ]
+   ]
+  },
+  {
+   "track": "Relaxing Piano Music.mp3",
+   "window": 2,
+   "arousal": 1.241,
+   "valence": 0.376,
+   "top_emotions": [
+    [
+     "Contemplation",
+     2.95
+    ],
+    [
+     "Contentment",
+     2.58
+    ],
+    [
+     "Relief",
+     2.18
+    ],
+    [
+     "Awe",
+     1.95
+    ],
+    [
+     "Altered States",
+     1.89
+    ]
+   ]
+  },
+  {
+   "track": "Scheming Weasel faster.mp3",
+   "window": 0,
+   "arousal": 1.98,
+   "valence": 0.186,
+   "top_emotions": [
+    [
+     "Contentment",
+     2.23
+    ],
+    [
+     "Amusement",
+     1.81
+    ],
+    [
+     "Contemplation",
+     1.56
+    ],
+    [
+     "Interest",
+     1.14
+    ],
+    [
+     "Pleasure / Ecstasy",
+     1.01
+    ]
+   ]
+  },
+  {
+   "track": "Scheming Weasel faster.mp3",
+   "window": 1,
+   "arousal": 2.112,
+   "valence": -0.296,
+   "top_emotions": [
+    [
+     "Fear",
+     2.11
+    ],
+    [
+     "Amusement",
+     1.75
+    ],
+    [
+     "Interest",
+     1.34
+    ],
+    [
+     "Concentration",
+     1.2
+    ],
+    [
+     "Emotional Numbness",
+     0.9
+    ]
+   ]
+  },
+  {
+   "track": "Scheming Weasel faster.mp3",
+   "window": 2,
+   "arousal": 2.12,
+   "valence": 0.405,
+   "top_emotions": [
+    [
+     "Contentment",
+     1.71
+    ],
+    [
+     "Contemplation",
+     1.58
+    ],
+    [
+     "Interest",
+     1.32
+    ],
+    [
+     "Amusement",
+     1.32
+    ],
+    [
+     "Concentration",
+     0.86
+    ]
+   ]
+  },
+  {
+   "track": "Sincerely.mp3",
+   "window": 0,
+   "arousal": 1.623,
+   "valence": 0.306,
+   "top_emotions": [
+    [
+     "Contemplation",
+     3.38
+    ],
+    [
+     "Contentment",
+     2.94
+    ],
+    [
+     "Relief",
+     2.01
+    ],
+    [
+     "Altered States",
+     1.56
+    ],
+    [
+     "Fear",
+     1.4
+    ]
+   ]
+  },
+  {
+   "track": "Sincerely.mp3",
+   "window": 1,
+   "arousal": 1.571,
+   "valence": 0.346,
+   "top_emotions": [
+    [
+     "Contentment",
+     3.18
+    ],
+    [
+     "Contemplation",
+     3.15
+    ],
+    [
+     "Relief",
+     1.75
+    ],
+    [
+     "Altered States",
+     1.42
+    ],
+    [
+     "Awe",
+     1.22
+    ]
+   ]
+  },
+  {
+   "track": "Sincerely.mp3",
+   "window": 2,
+   "arousal": 1.551,
+   "valence": 0.374,
+   "top_emotions": [
+    [
+     "Contemplation",
+     3.48
+    ],
+    [
+     "Contentment",
+     3.31
+    ],
+    [
+     "Relief",
+     2.44
+    ],
+    [
+     "Altered States",
+     1.68
+    ],
+    [
+     "Awe",
+     1.04
+    ]
+   ]
+  },
+  {
+   "track": "The Descent.mp3",
+   "window": 0,
+   "arousal": 2.415,
+   "valence": -0.451,
+   "top_emotions": [
+    [
+     "Contemplation",
+     3.38
+    ],
+    [
+     "Awe",
+     2.97
+    ],
+    [
+     "Fear",
+     2.76
+    ],
+    [
+     "Concentration",
+     1.02
+    ],
+    [
+     "Relief",
+     0.95
+    ]
+   ]
+  },
+  {
+   "track": "The Descent.mp3",
+   "window": 1,
+   "arousal": 2.458,
+   "valence": -0.322,
+   "top_emotions": [
+    [
+     "Contemplation",
+     3.08
+    ],
+    [
+     "Awe",
+     2.89
+    ],
+    [
+     "Fear",
+     2.45
+    ],
+    [
+     "Concentration",
+     1.58
+    ],
+    [
+     "Doubt",
+     1.35
+    ]
+   ]
+  },
+  {
+   "track": "The Descent.mp3",
+   "window": 2,
+   "arousal": 2.745,
+   "valence": -0.841,
+   "top_emotions": [
+    [
+     "Concentration",
+     3.04
+    ],
+    [
+     "Fear",
+     2.72
+    ],
+    [
+     "Contemplation",
+     2.11
+    ],
+    [
+     "Awe",
+     2.11
+    ],
+    [
+     "Malevolence / Malice",
+     1.73
+    ]
+   ]
+  },
+  {
+   "track": "Volatile Reaction.mp3",
+   "window": 0,
+   "arousal": 3.479,
+   "valence": -0.966,
+   "top_emotions": [
+    [
+     "Fear",
+     3.56
+    ],
+    [
+     "Awe",
+     2.3
+    ],
+    [
+     "Astonishment / Surprise",
+     2.14
+    ],
+    [
+     "Concentration",
+     1.77
+    ],
+    [
+     "Malevolence / Malice",
+     1.74
+    ]
+   ]
+  },
+  {
+   "track": "Volatile Reaction.mp3",
+   "window": 1,
+   "arousal": 2.575,
+   "valence": -0.347,
+   "top_emotions": [
+    [
+     "Awe",
+     2.44
+    ],
+    [
+     "Pain",
+     2.01
+    ],
+    [
+     "Fear",
+     1.76
+    ],
+    [
+     "Contemplation",
+     1.61
+    ],
+    [
+     "Astonishment / Surprise",
+     1.34
+    ]
+   ]
+  },
+  {
+   "track": "Volatile Reaction.mp3",
+   "window": 2,
+   "arousal": 3.504,
+   "valence": -0.443,
+   "top_emotions": [
+    [
+     "Astonishment / Surprise",
+     3.12
+    ],
+    [
+     "Interest",
+     2.72
+    ],
+    [
+     "Concentration",
+     2.64
+    ],
+    [
+     "Awe",
+     1.59
+    ],
+    [
+     "Malevolence / Malice",
+     1.45
+    ]
+   ]
+  }
+ ],
+ "head_names": [
+  "Affection",
+  "Amusement",
+  "Anger",
+  "Astonishment / Surprise",
+  "Awe",
+  "Bitterness",
+  "Concentration",
+  "Confusion",
+  "Contemplation",
+  "Contempt",
+  "Contentment",
+  "Disappointment",
+  "Disgust",
+  "Distress",
+  "Doubt",
+  "Elation",
+  "Embarrassment",
+  "Emotional Numbness",
+  "Fatigue / Exhaustion",
+  "Fear",
+  "Helplessness",
+  "Hope / Enthusiasm",
+  "Impatience / Irritability",
+  "Infatuation",
+  "Interest",
+  "Altered States",
+  "Jealousy / Envy",
+  "Longing",
+  "Malevolence / Malice",
+  "Pain",
+  "Pleasure / Ecstasy",
+  "Pride",
+  "Relief",
+  "Sadness",
+  "Sexual Lust",
+  "Shame",
+  "Sourness",
+  "Teasing",
+  "Gratitude",
+  "Triumph",
+  "Arousal",
+  "Valence"
+ ]
+}

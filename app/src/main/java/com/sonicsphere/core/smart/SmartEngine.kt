@@ -1,9 +1,15 @@
 package com.sonicsphere.core.smart
 
+import com.sonicsphere.core.atmosphere.AtmosphereConductor
+import com.sonicsphere.core.atmosphere.AtmospherePlanSummary
+import com.sonicsphere.core.atmosphere.AtmosphereStyle
+import com.sonicsphere.core.atmosphere.EmotionAtmosphereBridge
 import com.sonicsphere.core.dsp.DspMath
 import com.sonicsphere.core.dsp.Fft
 import com.sonicsphere.core.dsp.OnePole
 import com.sonicsphere.core.modes.ModeId
+import com.sonicsphere.core.musicai.MusicAiAnalyzer
+import com.sonicsphere.core.musicai.MusicEmotionAnalysis
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.log10
@@ -635,6 +641,10 @@ data class SmartDecision(
     val environmentAmbience: Float = 0f,
     /** v0.9: smoothed intention and effect layers built by the independent ArtisticDirector. */
     val artistic: ArtisticIntent = ArtisticIntent.NEUTRAL,
+    /** v0.16: real local music-emotion result (CLAP2-M int8 + emotion42), null when absent or stale. */
+    val emotion: MusicEmotionAnalysis? = null,
+    /** v0.16: Artistic Atmosphere preview computed from the model result; never applied to audio. */
+    val atmospherePlan: AtmospherePlanSummary? = null,
 )
 
 /** Entry of the local SMART history. */
@@ -680,8 +690,14 @@ class SmartEngine(val sampleRate: Int = 48000) {
     val musicStructure = MusicStructureAnalyzer()
     // v0.9 independent artistic director state (control thread only).
     private val artisticState = ArtisticState()
-    // v0.10 asynchronous host for an optional local ML model (no model is bundled).
+    // v0.10 asynchronous host for YAMNet (acoustic AudioSet tags).
     val aiHost = AiAnalysisHost()
+    // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), attached by EngineHub.
+    val musicAi = MusicAiAnalyzer()
+    // v0.16: Artistic Atmosphere preview conductor (control thread only, NEVER applied to audio).
+    private val atmosphereConductor = AtmosphereConductor()
+    private var lastEmotion: MusicEmotionAnalysis? = null
+    private var lastAtmospherePlan: AtmospherePlanSummary? = null
     private val switchTimes = ArrayDeque<Long>()
     // Guarded because the UI reads the history while the control thread writes it.
     private val historyLock = Any()
@@ -706,6 +722,10 @@ class SmartEngine(val sampleRate: Int = 48000) {
     private val audioRing = FloatArray(if (yamnetSourceSamples > 0) yamnetSourceSamples else 1)
     private var audioRingPos = 0
     private var audioRingFilled = 0
+    // v0.16: 10 s mono ring at 48 kHz feeding the CLAP2-M audio tower (written on the audio thread).
+    private val musicAiRing = FloatArray(if (sampleRate == 48000) MusicAiAnalyzer.WINDOW_SAMPLES else 0)
+    private var musicAiRingPos = 0
+    private var musicAiRingFilled = 0
 
     /** Audio thread: feed the signal that is actually being processed. */
     fun analyze(l: FloatArray, r: FloatArray, frames: Int) {
@@ -719,8 +739,27 @@ class SmartEngine(val sampleRate: Int = 48000) {
             audioRingPos++
             if (audioRingPos >= audioRing.size) audioRingPos = 0
             if (audioRingFilled < audioRing.size) audioRingFilled++
+            if (musicAiRing.isNotEmpty()) {
+                musicAiRing[musicAiRingPos] = mono
+                musicAiRingPos++
+                if (musicAiRingPos >= musicAiRing.size) musicAiRingPos = 0
+                if (musicAiRingFilled < musicAiRing.size) musicAiRingFilled++
+            }
         }
         analyzer.analyze(l, r, frames)
+    }
+
+    /** True once the 10 s ring at 48 kHz is full (control-thread read, monotone counter). */
+    val musicAiWindowReady: Boolean get() = musicAiRing.isNotEmpty() && musicAiRingFilled >= musicAiRing.size
+
+    /** Control thread: the last 10 s of mono audio at 48 kHz in chronological order (fresh copy). */
+    fun audioSnapshot48k(): FloatArray {
+        if (musicAiRing.isEmpty()) return FloatArray(0)
+        val out = FloatArray(musicAiRing.size)
+        val first = musicAiRing.size - musicAiRingPos
+        System.arraycopy(musicAiRing, musicAiRingPos, out, 0, first)
+        System.arraycopy(musicAiRing, 0, out, first, musicAiRingPos)
+        return out
     }
 
     /** Control thread: latest ~0.975 s of audio downsampled to 16 kHz, or empty if not enough yet. */
@@ -759,6 +798,13 @@ class SmartEngine(val sampleRate: Int = 48000) {
         audioRingPos = 0
         audioRingFilled = 0
         java.util.Arrays.fill(audioRing, 0f)
+        musicAiRingPos = 0
+        musicAiRingFilled = 0
+        java.util.Arrays.fill(musicAiRing, 0f)
+        musicAi.reset()
+        atmosphereConductor.reset()
+        lastEmotion = null
+        lastAtmospherePlan = null
         currentDecision = null
         candidateProfile = null
         candidateSinceMs = 0L
@@ -829,6 +875,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
             memory.clear(); structure.reset()
             // Level D safe fallback: keep the previous artistic intention and its layers.
             artisticState.hold("Analyse indisponible : intention artistique précédente conservée")
+            lastEmotion = null
+            lastAtmospherePlan = atmosphereConductor.stop(nowMs, "Analyse indisponible")
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
             )
@@ -852,6 +900,19 @@ class SmartEngine(val sampleRate: Int = 48000) {
         // reads a fresh cached result. Without a model (the shipped state) nothing changes.
         aiHost.submit(m, mem, section, nowMs, config.aiEnabled, config.aiEconomyMode, audioSnapshot16k())
         val ai = if (config.aiEnabled) aiHost.fresh(nowMs) else null
+        // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42). Submission is
+        // non-blocking; the ONNX inference runs on a low-priority daemon worker. Skipped while the
+        // 10 s window is filling and on silence/clipping (no inference, no guess).
+        val musicAiWindow = musicAiWindowReady
+        val musicAiSignalOk = musicAiWindow && m.silenceMs < 1500L && m.rmsDb >= -55f && !(m.clipping || m.peak >= 0.999f)
+        val musicAiQuality = DspMath.clamp((m.rmsDb + 50f) / 26f, 0f, 1f) * (if (m.clipping || m.peak >= 0.999f) 0.3f else 1f)
+        musicAi.submit(
+            nowMs = nowMs, enabled = config.aiEnabled, economy = config.aiEconomyMode,
+            signalOk = musicAiSignalOk, quality = musicAiQuality,
+            skipReason = if (!musicAiWindow) "fenêtre de 10 s en cours (${musicAiRingFilled / 4800} %)" else "silence ou saturation",
+        ) { audioSnapshot48k() }
+        val emotion = if (config.aiEnabled && musicAiSignalOk) musicAi.fresh(nowMs) else null
+        lastEmotion = emotion
         // v0.12: temporal fusion stabilises the (acoustic or ML) hypotheses over multiple scales.
         val temporal = temporalFusion.update(
             TemporalSnapshot(
@@ -869,13 +930,15 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 m, mem, section,
                 aiHypotheses = temporal.hypotheses,
                 aiLabel = ai?.modelLabel,
+                emotionHypotheses = EmotionAtmosphereBridge.hypotheses(emotion),
+                emotionLabel = if (emotion != null) "CLAP2-M + emotion42" else null,
             )
         } catch (t: Throwable) {
             MusicalUnderstanding.INVALID
         }
         if (understanding.valid || (m.silenceMs >= 1500L || m.rmsDb < -55f)) {
             val rawArt = try {
-                ArtisticDirector.compose(m, mem, section, understanding, config.personality, voiceAnchorActive, advice.intervene)
+                ArtisticDirector.compose(m, mem, section, understanding, config.personality, voiceAnchorActive, advice.intervene, emotion)
             } catch (t: Throwable) {
                 null
             }
@@ -891,6 +954,11 @@ class SmartEngine(val sampleRate: Int = 48000) {
         } else {
             artisticState.hold("Compréhension musicale indisponible : intention précédente conservée")
         }
+        // v0.16: Artistic Atmosphere preview — valence, arousal and confidence come ONLY from the
+        // real model result; DSP only supplies energy, silence/clipping and the voice anchor. The
+        // plan is exposed for review and is NOT wired to the audio mixer (no listening validation yet).
+        val cue = EmotionAtmosphereBridge.cue(m, emotion, voiceAnchorActive, section.name, nowMs)
+        lastAtmospherePlan = atmosphereConductor.update(cue, AtmosphereStyle.DIRECTOR)
         val candidate = baseCandidate.copy(
             profile = advice.profile,
             intensity = advice.intensity,
@@ -1075,6 +1143,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
         tension = advice?.tension ?: 0f,
         novelty = advice?.novelty ?: 0f,
         artistic = artisticState.value,
+        emotion = lastEmotion,
+        atmospherePlan = lastAtmospherePlan,
     )
 
     private fun commit(candidate: SmartDecision, nowMs: Long, label: String, advice: DirectorAdvice? = null): SmartDecision {
