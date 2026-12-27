@@ -20,6 +20,24 @@ APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29�
 SHA-256 : `43ddb3caf3e204a66055cd69052fdec1b6071ef038666215e8e93c112e13d7d4` (fichier `SonicSphere.apk.sha256` joint à la release)
 <!-- RELEASE-CURRENT-END -->
 
+<!-- TEST-VERSION-START (non publiée) -->
+## Version de test — v0.17.0-alpha01 (non publiée, non validée sur appareil)
+
+> ⚠️ **Cette version est une pré-version de test.** Elle n'est **pas** une release officielle GitHub et aucun artefact GitHub Actions n'est disponible pour le moment. Le téléchargement s'effectue uniquement via l'archive fournie séparément (voir `SonicSphere_v0.17.0-alpha01_test.zip`).
+
+- **Version :** `0.17.0-alpha01` · **versionCode :** `24`
+- **applicationId :** `com.sonicsphere` · **minSdk :** 29 · **targetSdk :** 35 · **Architecture :** `arm64-v8a`
+- **Commit local :** `b6ed48db8324ae887da22fae1d24afe8305dbba6` (branche locale `v0.17.0-alpha01`)
+- **Taille APK :** 144 089 347 octets (≈ 137,4 Mo)
+- **SHA-256 :** `d8aece803905564b301144ba79fc9da2c4eafe730f0ccd71627bf35ed55a7916`
+- **Signature :** APK Signature Scheme v2, RSA 4096, `CN=Sonic Sphere` (vérifiée localement)
+- **Modèles IA embarqués :** `clap2m_audio_10s_int8.onnx` (65,4 Mo), `emotion42_heads_int8.bin` (3,7 Mo), `yamnet.tflite` (3,9 Mo)
+- **Validation :** `testDebugUnitTest`, `assembleDebug`, `assembleRelease`, `lintDebug` → BUILD SUCCESSFUL (JVM uniquement). **Pixel 6a / Android 16 : non testé sur appareil physique.**
+- **Nouveauté principale :** bus Artistic Atmosphere indépendant (`AtmosphereMixer`) câblé dans le chemin audio, opt-in (désactivé par défaut), styles Director/Cinematic/Dreamscape. `appliedToAudio` reflète l'application réelle.
+- **Limitations connues :** `libtensorflowlite_jni.so` aligné sur 4 Ko (non compatible pages de 16 Ko) ; aucun artefact GitHub Actions disponible tant que la branche n'est pas poussée.
+- **Installation :** voir `INSTALL.txt` dans l'archive. Vérifier le SHA-256 avant installation.
+<!-- TEST-VERSION-END -->
+
 L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.10.0-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : [docs/releases/v0.10.0-alpha01.md](docs/releases/v0.10.0-alpha01.md) et [docs/TEST_REPORT_V010.md](docs/TEST_REPORT_V010.md)).
 
 > **Pré-release alpha.** Les releases v0.5.1+ sont marquées **pré-release** sur GitHub : l'API « latest release » ne retient que les versions stables et pointe encore sur v0.5.0-alpha01. Le lien ci-dessus pointe directement sur le tag `v0.10.0-alpha01`, **dernière version effectivement publiée** (assets vérifiés). Règle et contrôle automatique : [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md).
