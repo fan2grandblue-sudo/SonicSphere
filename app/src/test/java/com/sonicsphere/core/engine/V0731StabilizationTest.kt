@@ -40,8 +40,9 @@ class V0731StabilizationTest {
         assertFalse(CaptureReliability.isDspReallyActive(CaptureStage.PCM_RECEIVING))
         assertFalse(CaptureReliability.isDspReallyActive(CaptureStage.PCM_SILENT))
         assertFalse(CaptureReliability.isDspReallyActive(CaptureStage.SESSION_STARTED))
-        // Silence consumed by the DSP is still a real DSP stream.
-        assertEquals(CaptureStage.DSP_PROCESSING, CaptureReliability.evaluate(dsp.copy(rmsDb = -120f)))
+        // Silence consumed by the DSP is reported separately: the stream is consumed but nothing audible is processed.
+        assertEquals(CaptureStage.DSP_SILENT, CaptureReliability.evaluate(dsp.copy(rmsDb = -120f)))
+        assertFalse(CaptureReliability.isDspReallyActive(CaptureStage.DSP_SILENT))
         // Session open, PCM stopped arriving: no audio even if frames were consumed before.
         assertEquals(CaptureStage.NO_AUDIO, CaptureReliability.evaluate(dsp.copy(nowMs = 15_000L, lastConsumedAtMs = 9_900)))
     }

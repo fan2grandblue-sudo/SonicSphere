@@ -626,6 +626,8 @@ data class SmartDecision(
     val tension: Float = 0f,
     val novelty: Float = 0f,
     val environmentAmbience: Float = 0f,
+    /** v0.9: smoothed intention and effect layers built by the independent ArtisticDirector. */
+    val artistic: ArtisticIntent = ArtisticIntent.NEUTRAL,
 )
 
 /** Entry of the local SMART history. */
@@ -665,6 +667,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
     // v0.8 temporal memory (~30 s) and heuristic structure tracker (control thread only).
     private val memory = TemporalMemory()
     private val structure = StructureTracker()
+    // v0.9 independent artistic director state (control thread only).
+    private val artisticState = ArtisticState()
     private val switchTimes = ArrayDeque<Long>()
     // Guarded because the UI reads the history while the control thread writes it.
     private val historyLock = Any()
@@ -676,6 +680,9 @@ class SmartEngine(val sampleRate: Int = 48000) {
 
     /** Snapshot of the multi-window temporal memory (control thread / tests). */
     val memorySnapshot: MemorySnapshot get() = memory.snapshot()
+
+    /** Latest artistic intention (Level C) with its smoothed targets and layers. */
+    val artistic: ArtisticIntent get() = artisticState.value
 
     /** Estimated structure segments since the last reset (bounded to 16). */
     val structureHistory: List<SectionSegment> get() = structure.history
@@ -710,6 +717,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         pendingCandidate = null
         envDepth = 0f; envWidth = 0f; envDiffusion = 0f; envAmbience = 0f
         memory.clear(); structure.reset()
+        artisticState.reset()
         switchTimes.clear()
         synchronized(historyLock) { _history.clear() }
     }
@@ -729,6 +737,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         weakSignal = false,
         timestampMs = 0L,
         metrics = analyzer.current(),
+        artistic = artisticState.value,
     )
 
     /**
@@ -762,6 +771,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
             pendingCandidate = null
             envDepth = 0f; envWidth = 0f; envDiffusion = 0f; envAmbience = 0f
             memory.clear(); structure.reset()
+            // Level D safe fallback: keep the previous artistic intention and its layers.
+            artisticState.hold("Analyse indisponible : intention artistique précédente conservée")
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
             )
@@ -778,6 +789,32 @@ class SmartEngine(val sampleRate: Int = 48000) {
             personality = config.personality, config = config, previous = prev, voiceAnchor = voiceAnchorActive,
         )
         updateEnvironmentTargets(m, advice)
+        // ---- v0.9 Levels B/C/D: probabilistic understanding -> artistic intention -> smoothing.
+        // Pure computation; any failure falls back to the previous intention (never crashes the tick
+        // and never touches the audio thread).
+        val understanding = try {
+            MusicalUnderstandingEngine.estimate(m, mem, section)
+        } catch (t: Throwable) {
+            MusicalUnderstanding.INVALID
+        }
+        if (understanding.valid || (m.silenceMs >= 1500L || m.rmsDb < -55f)) {
+            val rawArt = try {
+                ArtisticDirector.compose(m, mem, section, understanding, config.personality, voiceAnchorActive, advice.intervene)
+            } catch (t: Throwable) {
+                null
+            }
+            if (rawArt != null) {
+                try {
+                    artisticState.step(rawArt, nowMs, config.personality, m.lowRatio)
+                } catch (t: Throwable) {
+                    artisticState.hold("Erreur de lissage artistique : intention précédente conservée")
+                }
+            } else {
+                artisticState.hold("Erreur du directeur artistique : intention précédente conservée")
+            }
+        } else {
+            artisticState.hold("Compréhension musicale indisponible : intention précédente conservée")
+        }
         val candidate = baseCandidate.copy(
             profile = advice.profile,
             intensity = advice.intensity,
@@ -961,6 +998,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         energyTrendDb = advice?.energyTrendDb ?: 0f,
         tension = advice?.tension ?: 0f,
         novelty = advice?.novelty ?: 0f,
+        artistic = artisticState.value,
     )
 
     private fun commit(candidate: SmartDecision, nowMs: Long, label: String, advice: DirectorAdvice? = null): SmartDecision {

@@ -1419,12 +1419,15 @@
         var bits = [];
         if (s.smartSection) bits.push('Section estimée : ' + s.smartSection + (s.smartSectionConfidence ? ' (' + Math.round(s.smartSectionConfidence * 100) + ' %)' : ''));
         if (s.smartDominant) bits.push('Élément : ' + s.smartDominant);
-        bits.push(s.smartIntervene === false ? 'Aucune nouvelle intervention' : 'Intervention active');
+        if (s.smartAtmosphere) bits.push('Atmosphère : ' + s.smartAtmosphere + ' (hypothèse ' + Math.round((s.smartAtmosphereConfidence || 0) * 100) + ' %)');
+        bits.push(s.smartArtisticActive ? 'Intervention artistique en cours' : 'Le directeur ne modifie rien');
+        if (s.smartArtisticLayers) bits.push(s.smartArtisticLayers);
+        bits.push(s.smartAiAvailable ? 'Modèle IA actif' : 'IA : aucun modèle embarqué (analyse DSP probabiliste)');
         info.textContent = bits.join(' · ');
       } else {
         info.textContent = pers === 'IMMERSIVE'
-          ? 'Directeur spectaculaire : 360/8D selon la section, ambiance discrète en montée et climax.'
-          : 'Directeur discret : profils calmes, intensité plafonnée, aucune nouvelle intervention si rien ne le justifie.';
+          ? 'Directeur artistique continu : combine profondeur, largeur, diffusion et relief (réverbération ≤ 10 %, mouvement ≤ 0,10 Hz), sans preset imposé.'
+          : 'Directeur discret : profils calmes, intensité plafonnée, amélioration fidèle et naturelle.';
       }
     }
     var mi = s.masterIntensity == null ? 1 : s.masterIntensity;

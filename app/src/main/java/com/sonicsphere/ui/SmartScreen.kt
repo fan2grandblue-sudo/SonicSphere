@@ -110,8 +110,8 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     }
                 }
                 Text(
-                    if (state.smartConfig.personality == SmartPersonality.IMMERSIVE) "Directeur immersif : profils 360/8D selon la section, espace élargi, ambiance discrète en montée et climax."
-                    else "Directeur discret : profils calmes, intensité plafonnée, aucune nouvelle intervention si rien ne le justifie.",
+                    if (state.smartConfig.personality == SmartPersonality.IMMERSIVE) "Directeur artistique continu : construit lui-même une combinaison d'effets (profondeur, largeur, diffusion, relief, mouvement lent ; réverbération ≤ 10 %, mouvement ≤ 0,10 Hz). Aucun preset n'est imposé."
+                    else "Directeur discret : profils calmes, intensité plafonnée, amélioration fidèle et naturelle ; aucune nouvelle intervention si rien ne le justifie.",
                     style = MaterialTheme.typography.bodySmall,
                     color = SonicColors.TextSecondary,
                 )
@@ -167,6 +167,86 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     }
                     if (state.smartLocked) {
                         InfoBanner("Profil verrouillé : SMART continue de mesurer et d'expliquer, mais ne change plus de profil.", color = SonicColors.Blue)
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------ Artistic direction (v0.9)
+            if (decision != null && running) {
+                val art = decision.artistic
+                SectionCard(
+                    title = "Direction artistique",
+                    subtitle = "Compréhension probabiliste locale — hypothèses, jamais des vérités",
+                    accent = SonicColors.Violet,
+                ) {
+                    InfoBanner(
+                        "Analyse IA : aucun modèle ML embarqué. ${art.estimator}. Les atmosphères sont des hypothèses probabilistes avec confiance et incertitude ; le directeur peut choisir de ne rien modifier.",
+                        color = SonicColors.TextSecondary,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillBadge("Atmosphère : ${art.atmosphere.label}", SonicColors.Violet)
+                        PillBadge("Confiance ${(art.confidence * 100).roundToInt()} %", confidenceColor(art.confidence))
+                        PillBadge("Incertitude ${(art.uncertainty * 100).roundToInt()} %", SonicColors.TextSecondary)
+                    }
+                    if (art.hypotheses.size > 1) {
+                        Text(
+                            "Hypothèses : " + art.hypotheses.joinToString(" · ") { "${it.atmosphere.label} ${(it.probability * 100).roundToInt()} %" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SonicColors.TextSecondary,
+                        )
+                    }
+                    PillBadge(
+                        when {
+                            art.held -> "Intention précédente conservée"
+                            art.silent -> "Silence : le directeur se retire"
+                            art.active -> "Intervention artistique en cours (${art.layers.size} couche${if (art.layers.size > 1) "s" else ""})"
+                            else -> "Le directeur choisit de ne pas intervenir"
+                        },
+                        when {
+                            art.held -> SonicColors.Warning
+                            art.active -> SonicColors.Success
+                            else -> SonicColors.TextSecondary
+                        },
+                    )
+                    Text(art.reason, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary)
+                    if (art.silent) {
+                        InfoBanner("Silence ou pause : les cibles reviennent progressivement au neutre et le mouvement est gelé.", color = SonicColors.Warning)
+                    }
+                    StatRow("Profondeur / largeur", "${(art.depth * 100).roundToInt()} % / ${(art.width * 100).roundToInt()} %")
+                    StatRow("Proximité / diffusion / enveloppement", "${(art.proximity * 100).roundToInt()} % / ${(art.diffusion * 100).roundToInt()} % / ${(art.envelopment * 100).roundToInt()} %")
+                    StatRow("Réverbération (cible, plafond 10 % de mix)", "${(art.ambience * 100).roundToInt()} %")
+                    StatRow("Texture aérienne / chaleur", "${(art.textureAir * 100).roundToInt()} % / ${(art.textureWarmth * 100).roundToInt()} %")
+                    StatRow("Relief / dynamique préservée", "${(art.relief * 100).roundToInt()} % / ${(art.dynamics * 100).roundToInt()} %")
+                    StatRow(
+                        "Mouvement spatial",
+                        if (art.motion > 0.01f) "actif — vitesse cible %.3f Hz, cible ${(art.motion * 100).roundToInt()} %".format(art.motionSpeedHz)
+                        else if (art.voiceAnchor) "suspendu (Voice Anchor)"
+                        else "aucun",
+                        valueColor = if (art.motion > 0.01f) SonicColors.Blue else SonicColors.TextSecondary,
+                    )
+                    StatRow("Voix protégée (Voice Anchor)", if (art.voiceAnchor) "Oui — proximité et clarté, espace contenu" else "Non")
+                    StatRow("Lissage / transitions", "lissé avec limite de vitesse (transition indicative ${art.transitionMs} ms)")
+                    if (art.layers.isNotEmpty()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text("Combinaison d'effets construite par le directeur", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            art.layers.joinToString(" · ") { l ->
+                                val wet = if (l.type == com.sonicsphere.core.engine.EffectType.REVERB || l.type == com.sonicsphere.core.engine.EffectType.IMMERSIVE ||
+                                    l.type == com.sonicsphere.core.engine.EffectType.SPATIAL_3D || l.type == com.sonicsphere.core.engine.EffectType.ORBIT_4D ||
+                                    l.type == com.sonicsphere.core.engine.EffectType.HAAS_SPACE || l.type == com.sonicsphere.core.engine.EffectType.CROSSFEED)
+                                    " (mix ${"%.0f".format(l.mix * 100)} %)" else ""
+                                l.type.label + wet
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SonicColors.TextPrimary,
+                        )
+                    }
+                    if (state.smartConfig.personality == SmartPersonality.BALANCED) {
+                        Text(
+                            "SMART Balanced reste volontairement sur un plan discret (profil + environnement subtil) : cette intention détaillée décrit surtout le directeur immersif.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SonicColors.TextSecondary,
+                        )
                     }
                 }
             }

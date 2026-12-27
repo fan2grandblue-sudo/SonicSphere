@@ -1,5 +1,6 @@
 package com.sonicsphere.service
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -20,6 +21,11 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.sonicsphere.audio.CaptureStatus
 import com.sonicsphere.audio.CaptureTelemetry
+import com.sonicsphere.audio.PlaybackMonitor
+import com.sonicsphere.core.audio.CaptureDiagInput
+import com.sonicsphere.core.audio.CaptureDiagnostics
+import com.sonicsphere.core.audio.CaptureDiagnosticsEngine
+import com.sonicsphere.core.audio.CaptureJournal
 import com.sonicsphere.core.audio.CaptureReliability
 import com.sonicsphere.core.audio.CaptureSnapshot
 import com.sonicsphere.core.audio.CaptureStage
@@ -65,6 +71,7 @@ import com.sonicsphere.core.profiles.ProfileCodec
 import com.sonicsphere.core.profiles.ProfilePersistence
 import com.sonicsphere.core.profiles.ProfileStore
 import org.json.JSONObject
+import com.sonicsphere.core.smart.Atmosphere
 import com.sonicsphere.core.smart.ContentClass
 import com.sonicsphere.core.smart.SmartConfig
 import com.sonicsphere.core.smart.SmartDecision
@@ -411,6 +418,19 @@ class EngineHub private constructor(private val appContext: Context) {
     @Volatile private var capture: ExternalCapture? = null
     @Volatile private var captureStatus: CaptureStatus = CaptureStatus.NOT_STARTED
     @Volatile private var captureMessage: String = ""
+    // v0.9 capture diagnostic: each stage of the pipeline is tracked separately.
+    @Volatile private var captureRequested: Boolean = false
+    @Volatile private var captureConsentGranted: Boolean = false
+    @Volatile private var captureServiceForeground: Boolean = false
+    @Volatile private var captureServiceError: String = ""
+    @Volatile private var captureInitAttempted: Boolean = false
+    @Volatile private var captureRecordInitError: String = ""
+    @Volatile private var captureStartMs: Long = 0L
+    @Volatile private var captureInterrupted: Boolean = false
+    @Volatile private var lastCaptureTelemetry: CaptureTelemetry = CaptureTelemetry()
+    @Volatile private var lastCaptureDspRenderAtMs: Long = 0L
+    @Volatile private var lastCaptureOutputWriteAtMs: Long = 0L
+    @Volatile private var captureDspPeak: Float = 0f
     @Volatile private var serviceRunning: Boolean = false
     @Volatile private var trackFormatLabel: String = "—"
     @Volatile private var trackLatencyMs: Float = 0f
@@ -427,6 +447,7 @@ class EngineHub private constructor(private val appContext: Context) {
 
     private var audioFocusRequest: AudioFocusRequest? = null
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val playbackMonitor = PlaybackMonitor(appContext)
     private val deviceMonitor = DeviceMonitor(appContext) { route, label ->
         val previous = currentRoute
         currentRoute = route
@@ -660,6 +681,20 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
+    /** Quantised signature of an artistic plan: the engine is only recompiled on meaningful steps. */
+    private fun artisticSignature(key: String, layers: List<LayerConfig>, b: Boolean): String {
+        val sb = StringBuilder(96 + layers.size * 64)
+        sb.append(key).append('|').append(b).append('|').append((masterIntensity * 10).toInt()).append('|').append(effectiveRoute())
+        for (l in layers) {
+            sb.append('|').append(l.id).append(',').append(l.type).append(',').append(l.enabled)
+                .append(',').append((l.mix * 200).toInt()).append(',').append((l.gainDb * 10).toInt())
+            if (l.params.isNotEmpty()) {
+                for ((k, v) in l.params.toSortedMap()) sb.append(',').append(k).append('=').append(Math.round(v * 50f))
+            }
+        }
+        return sb.toString()
+    }
+
     // ------------------------------------------------------------------ main tick (control thread)
     private fun tick() {
         syncHeadSensorLocked()
@@ -705,15 +740,32 @@ class EngineHub private constructor(private val appContext: Context) {
             "SMART" -> {
                 val decision = smart.tick(now)
                 val profileSpec = Modes.spec(decision.profile)
-                val base = if (decision.profile == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(profileSpec, route)
-                // Quick layers and the A/B bypass stay effective while SMART adapts the profile.
-                val plan = AutomationStack.smartPlan(
-                    base, profileSpec.name, decision.freezeMotion, bypass,
-                    quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
-                    decision.environmentDepth, decision.environmentWidth, decision.environmentDiffusion,
-                    decision.environmentAmbience,
-                )
-                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${(decision.environmentDepth * 50).toInt()}|${(decision.environmentWidth * 50).toInt()}|${(decision.environmentDiffusion * 50).toInt()}|${(decision.environmentAmbience * 50).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile.name, plan.layers, plan.bypass)}"
+                val art = decision.artistic
+                // v0.9 personalities:
+                //  - SMART Immersive = continuous artistic director: the layers built by ArtisticDirector
+                //    are rendered directly (no preset profile stack);
+                //  - SMART Balanced = discreet profile-based plan (preserved v0.8 behaviour).
+                val immersive = smartConfig.personality == SmartPersonality.IMMERSIVE
+                val plan: AutomationStack.Plan
+                val sig: String
+                if (immersive) {
+                    val label = if (art.atmosphere != Atmosphere.UNKNOWN) "SMART Immersive · ${art.atmosphere.label}" else "SMART Immersive"
+                    plan = AutomationStack.artisticPlan(
+                        art.layers, label, decision.freezeMotion || art.silent, bypass,
+                        quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
+                    )
+                    sig = "ART|${art.atmosphere}|${art.active}|${art.held}|${art.silent}|${art.voiceAnchor}|${decision.freezeMotion}|${decision.clippingWarning}|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${artisticSignature(label, plan.layers, plan.bypass)}"
+                } else {
+                    val base = if (decision.profile == ModeId.CUSTOM) customLayers else Modes.adaptForRoute(profileSpec, route)
+                    // Quick layers and the A/B bypass stay effective while SMART adapts the profile.
+                    plan = AutomationStack.smartPlan(
+                        base, profileSpec.name, decision.freezeMotion, bypass,
+                        quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
+                        decision.environmentDepth, decision.environmentWidth, decision.environmentDiffusion,
+                        decision.environmentAmbience,
+                    )
+                    sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${(decision.environmentDepth * 50).toInt()}|${(decision.environmentWidth * 50).toInt()}|${(decision.environmentDiffusion * 50).toInt()}|${(decision.environmentAmbience * 50).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile.name, plan.layers, plan.bypass)}"
+                }
                 if (sig != lastSmartSig) {
                     lastSmartSig = sig
                     // Decision intensity scales every layer (quick layers included) in engineLayers.
@@ -1129,7 +1181,8 @@ class EngineHub private constructor(private val appContext: Context) {
             return
         }
         playing = true
-        requestAudioFocus()
+        // Capture mode never takes the audio focus: doing so would pause the very app we capture.
+        if (sourceKind != SourceKind.EXTERNAL_CAPTURE) requestAudioFocus()
         startPlaybackThread()
         tick()
     }
@@ -1576,7 +1629,7 @@ class EngineHub private constructor(private val appContext: Context) {
                 message = "La capture externe demande un consentement (bouton Démarrer la capture)."
                 tick(); return@post
             }
-            if (sourceKind == SourceKind.EXTERNAL_CAPTURE) stopExternalCapture()
+            if (sourceKind == SourceKind.EXTERNAL_CAPTURE) resetCaptureSessionState("Capture arrêtée (changement de source).")
             sourceKind = kind
             captureStatus = if (capture == null) initialCaptureStatus() else captureStatus
             buildInternalSource()
@@ -1627,7 +1680,7 @@ class EngineHub private constructor(private val appContext: Context) {
                             val res = if (data.sampleRate == SAMPLE_RATE) data else WavLoader.resample(data, SAMPLE_RATE)
                             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "audio.wav"
                             post {
-                                if (capture != null) stopExternalCapture()
+                                if (capture != null) resetCaptureSessionState("Capture arrêtée (chargement WAV).")
                                 wavResampled = WavSource(res, loop = true)
                                 wavName = name
                                 sourceKind = SourceKind.WAV_FILE
@@ -1660,8 +1713,29 @@ class EngineHub private constructor(private val appContext: Context) {
      * [beginCaptureInternal] is invoked from the service.
      */
     fun requestExternalCapture(resultCode: Int, data: Intent) {
+        if (resultCode != Activity.RESULT_OK) {
+            captureStatus = CaptureStatus.ERROR
+            captureMessage = "Consentement MediaProjection refusé ou annulé."
+            post { tick() }
+            return
+        }
+        CaptureJournal.clear()
+        captureRequested = true
+        captureConsentGranted = true
+        captureServiceForeground = false
+        captureServiceError = ""
+        captureInitAttempted = false
+        captureRecordInitError = ""
+        captureInterrupted = false
+        lastCaptureDspRenderAtMs = 0L
+        lastCaptureOutputWriteAtMs = 0L
+        captureDspPeak = 0f
+        lastCaptureTelemetry = CaptureTelemetry()
+        captureStartMs = SystemClock.elapsedRealtime()
         captureStatus = CaptureStatus.STARTING
         captureMessage = "Démarrage de la capture…"
+        val playback = playbackMonitor.snapshot()
+        CaptureJournal.add("Hub", "demande de capture : consentement OK (resultCode=$resultCode, écran entier) ; ${playback.summary()}")
         val intent = Intent(appContext, AudioService::class.java)
             .setAction(AudioService.ACTION_START_CAPTURE)
             .putExtra(AudioService.EXTRA_RESULT_CODE, resultCode)
@@ -1670,6 +1744,8 @@ class EngineHub private constructor(private val appContext: Context) {
             ContextCompat.startForegroundService(appContext, intent)
         } catch (t: Throwable) {
             Log.w(TAG, "capture service start refused", t)
+            captureServiceError = "startForegroundService refusé : ${t.javaClass.simpleName}: ${t.message?.take(160) ?: ""}"
+            CaptureJournal.add("Hub", captureServiceError)
             captureStatus = CaptureStatus.ERROR
             captureMessage = "Android a refusé de démarrer la capture (service en arrière-plan bloqué)."
             post { tick() }
@@ -1678,33 +1754,34 @@ class EngineHub private constructor(private val appContext: Context) {
 
     /** Called on the main thread by [AudioService] once the FGS is foreground with mediaProjection type. */
     fun beginCaptureInternal(resultCode: Int, data: Intent) {
+        captureServiceForeground = true
+        captureInitAttempted = true
+        captureStartMs = SystemClock.elapsedRealtime()
+        CaptureJournal.add("Hub", "service de capture au premier plan (types mediaPlayback + mediaProjection) prêt")
         try {
             val mpm = appContext.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            CaptureJournal.add("Hub", "getMediaProjection(resultCode=$resultCode)")
             val projection = mpm.getMediaProjection(resultCode, data)
             if (projection == null) {
+                captureServiceForeground = false
+                captureInterrupted = true
                 captureStatus = CaptureStatus.ERROR
                 captureMessage = "Consentement refusé ou projection indisponible."
+                CaptureJournal.add("Hub", "getMediaProjection a renvoyé null : consentement refusé ou expiré")
                 post { tick() }
                 return
             }
             stopCaptureInternal()
             mediaProjection = projection
             val cap = ExternalCapture(appContext)
-            val started = cap.start(projection, SAMPLE_RATE) { status, msg ->
-                captureStatus = status
-                captureMessage = msg
-                post {
-                    if (status == CaptureStatus.STOPPED && sourceKind == SourceKind.EXTERNAL_CAPTURE) {
-                        sourceKind = SourceKind.DEMO_SYNTH
-                        buildInternalSource()
-                    }
-                    tick()
-                }
-            }
+            lastCaptureTelemetry = CaptureTelemetry()
+            val started = cap.start(projection, SAMPLE_RATE) { status, msg -> onCaptureStatus(status, msg) }
             if (!started) {
-                captureStatus = CaptureStatus.ERROR
-                captureMessage = "AudioRecord n'a pas pu démarrer (capture indisponible sur cet appareil)."
-                projection.stop()
+                lastCaptureTelemetry = cap.telemetry
+                if (captureRecordInitError.isBlank()) captureRecordInitError = cap.telemetry.lastError.ifBlank { captureMessage }
+                captureServiceForeground = false
+                CaptureJournal.add("Hub", "AudioRecord n'a pas démarré : ${captureRecordInitError.ifBlank { captureMessage }}")
+                try { projection.stop() } catch (_: Throwable) {}
                 mediaProjection = null
                 post { tick() }
                 return
@@ -1712,21 +1789,76 @@ class EngineHub private constructor(private val appContext: Context) {
             capture = cap
             captureStatus = CaptureStatus.ACTIVE
             captureMessage = "Capture active (bêta) : le son des applications compatibles est traité, le son original continue d'être joué par la source."
+            val playback = playbackMonitor.snapshot()
+            CaptureJournal.add("Hub", "AudioRecord en cours d'enregistrement ; ${playback.summary()}")
             post {
                 sourceKind = SourceKind.EXTERNAL_CAPTURE
                 sourceKindVolatile = sourceKind
-                if (!playing && ensureService()) {
-                    playing = true
-                    requestAudioFocus()
-                    startPlaybackThread()
+                if (music.snapshot.playing || music.snapshot.playWhenReady) music.pause()
+                // Never request the audio focus here: it would pause YouTube / Musicolet.
+                abandonAudioFocus()
+                if (!playing) {
+                    if (ensureService()) {
+                        playing = true
+                        startPlaybackThread()
+                    }
                 }
                 tick()
             }
         } catch (t: Throwable) {
             Log.e(TAG, "capture start failed", t)
+            captureServiceForeground = false
+            captureServiceError = "getMediaProjection : ${t.javaClass.simpleName}: ${t.message?.take(160) ?: ""}"
             captureStatus = CaptureStatus.ERROR
             captureMessage = "Capture impossible : ${t.javaClass.simpleName} — ${t.message?.take(90) ?: ""}"
+            CaptureJournal.add("Hub", captureServiceError)
             post { tick() }
+        }
+    }
+
+    /**
+     * Status callback of [ExternalCapture]. Never lets a stopped capture fall back silently to a
+     * playing demo: stopping sets playing=false and closes the playback thread.
+     */
+    private fun onCaptureStatus(status: CaptureStatus, msg: String) {
+        captureMessage = msg
+        when (status) {
+            CaptureStatus.STOPPED -> {
+                lastCaptureTelemetry = capture?.telemetry ?: lastCaptureTelemetry
+                captureStatus = status
+                captureInterrupted = true
+                captureServiceForeground = false
+                CaptureJournal.add("Hub", "capture arrêtée : $msg")
+                post {
+                    if (sourceKind == SourceKind.EXTERNAL_CAPTURE) {
+                        sourceKind = SourceKind.DEMO_SYNTH
+                        buildInternalSource()
+                    }
+                    capture = null
+                    if (playing) {
+                        playing = false
+                        stopPlaybackThread()
+                        abandonAudioFocus()
+                        message = "Capture arrêtée : lecture mise en pause."
+                    }
+                    tick()
+                }
+            }
+            CaptureStatus.ACTIVE -> {
+                captureStatus = status
+                post { tick() }
+            }
+            CaptureStatus.ERROR, CaptureStatus.UNSUPPORTED, CaptureStatus.NEEDS_PERMISSION -> {
+                captureStatus = status
+                if (!captureInitAttempted || capture == null) captureRecordInitError = msg
+                captureServiceForeground = false
+                CaptureJournal.add("Hub", "échec de capture ($status) : $msg")
+                post { tick() }
+            }
+            else -> {
+                captureStatus = status
+                post { tick() }
+            }
         }
     }
 
@@ -1737,15 +1869,42 @@ class EngineHub private constructor(private val appContext: Context) {
         mediaProjection = null
     }
 
+    /** Closes the capture session immediately (control thread) and resets its diagnostic state. */
+    private fun resetCaptureSessionState(idleMessage: String) {
+        lastCaptureTelemetry = capture?.telemetry ?: lastCaptureTelemetry
+        stopCaptureInternal()
+        captureRequested = false
+        captureConsentGranted = false
+        captureServiceForeground = false
+        captureServiceError = ""
+        captureInitAttempted = false
+        captureRecordInitError = ""
+        captureInterrupted = false
+        lastCaptureDspRenderAtMs = 0L
+        lastCaptureOutputWriteAtMs = 0L
+        captureDspPeak = 0f
+        captureStatus = initialCaptureStatus()
+        captureMessage = idleMessage
+        CaptureJournal.add("Hub", "session de capture fermée : $idleMessage")
+    }
+
+    /**
+     * User stop: closes the capture and stops playback. The demo source is never started silently
+     * in place of the stopped capture.
+     */
     fun stopExternalCapture() {
         mainHandler.post {
-            stopCaptureInternal()
-            captureStatus = initialCaptureStatus()
-            captureMessage = "Capture arrêtée."
+            resetCaptureSessionState("Capture arrêtée.")
             post {
                 if (sourceKind == SourceKind.EXTERNAL_CAPTURE) {
                     sourceKind = SourceKind.DEMO_SYNTH
                     buildInternalSource()
+                }
+                if (playing) {
+                    playing = false
+                    stopPlaybackThread()
+                    abandonAudioFocus()
+                    message = "Capture arrêtée — lecture arrêtée."
                 }
                 tick()
             }
@@ -2313,7 +2472,53 @@ class EngineHub private constructor(private val appContext: Context) {
 
     // ------------------------------------------------------------------ visualizer helpers (thread-safe reads)
     /** Snapshot of external capture telemetry (never audio data). */
-    fun captureTelemetry(): CaptureTelemetry = capture?.telemetry ?: CaptureTelemetry()
+    fun captureTelemetry(): CaptureTelemetry = capture?.telemetry ?: lastCaptureTelemetry
+
+    private fun recordAudioGranted(): Boolean =
+        appContext.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** Pure inputs of the nine-step capture diagnostic. */
+    fun captureDiagInput(nowMs: Long = SystemClock.elapsedRealtime()): CaptureDiagInput {
+        val t = captureTelemetry()
+        val inCapturePath = sourceKindVolatile == SourceKind.EXTERNAL_CAPTURE && playing
+        return CaptureDiagInput(
+            nowMs = nowMs,
+            requested = captureRequested,
+            recordAudioGranted = recordAudioGranted(),
+            consentGranted = captureConsentGranted,
+            serviceForeground = captureServiceForeground,
+            serviceError = captureServiceError,
+            recordInitialized = t.recording || t.firstFrameAtMs > 0L || captureStatus == CaptureStatus.ACTIVE,
+            recordInitError = captureRecordInitError,
+            recordActive = captureStatus == CaptureStatus.ACTIVE && t.recording,
+            recordError = t.lastError,
+            sessionStartedAtMs = captureStartMs,
+            capturedFrames = t.capturedFrames,
+            lastFrameAtMs = t.lastFrameAtMs,
+            rmsDb = t.rmsDb,
+            peak = t.peak,
+            nonSilentFrames = t.nonSilentFrames,
+            framesConsumed = t.framesConsumed,
+            lastConsumedAtMs = t.lastConsumedAtMs,
+            lastDspRenderAtMs = if (inCapturePath) lastCaptureDspRenderAtMs else 0L,
+            dspOutputPeak = captureDspPeak,
+            lastOutputWriteAtMs = if (inCapturePath) lastCaptureOutputWriteAtMs else 0L,
+            outputTrackReady = inCapturePath,
+            error = captureStatus == CaptureStatus.ERROR || captureStatus == CaptureStatus.NEEDS_PERMISSION || captureStatus == CaptureStatus.UNSUPPORTED,
+            unsupported = captureStatus == CaptureStatus.UNSUPPORTED,
+            interrupted = captureInterrupted,
+            activePlayback = playbackMonitor.snapshot(),
+        )
+    }
+
+    /** Nine-step diagnostic (consent → service → AudioRecord → PCM → signal → DSP → output). */
+    fun captureDiagnostics(): CaptureDiagnostics = CaptureDiagnosticsEngine.assess(captureDiagInput())
+
+    /** Current anonymous playback activity detected by the platform (never app names). */
+    fun playbackActivity() = playbackMonitor.snapshot()
+
+    /** Technical journal of the current/last capture session (no audio content). */
+    fun captureLog(): List<String> = CaptureJournal.snapshot()
 
     /**
      * Pure snapshot of the external pipeline, read by the UI and the state machine.
@@ -2366,9 +2571,12 @@ class EngineHub private constructor(private val appContext: Context) {
     fun onCaptureServiceReady(resultCode: Int, data: Intent) = beginCaptureInternal(resultCode, data)
 
     /** Service calls this when Android refused the capture foreground service or its consent data. */
-    fun onCaptureServiceRefused() {
+    fun onCaptureServiceRefused(reason: String = "") {
+        captureServiceForeground = false
+        captureServiceError = reason.ifBlank { "Android a refusé de démarrer le service de capture (type mediaProjection)." }
         captureStatus = CaptureStatus.ERROR
-        captureMessage = "Android a refusé de démarrer le service de capture."
+        captureMessage = "Android a refusé de démarrer le service de capture : ${captureServiceError.take(140)}"
+        CaptureJournal.add("Hub", "service refusé : $captureServiceError")
         post { tick() }
     }
 
@@ -2383,9 +2591,12 @@ class EngineHub private constructor(private val appContext: Context) {
                 .setAudioAttributes(attrs)
                 .setAcceptsDelayedFocusGain(false)
                 .setOnAudioFocusChangeListener { change ->
+                    // During external capture Sonic Sphere must never react to focus changes: the
+                    // captured app legitimately owns the focus and any pause here would stop the DSP.
+                    if (sourceKindVolatile == SourceKind.EXTERNAL_CAPTURE) return@setOnAudioFocusChangeListener
                     if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                         post {
-                            if (playing) {
+                            if (playing && sourceKindVolatile != SourceKind.EXTERNAL_CAPTURE) {
                                 playing = false
                                 stopPlaybackThread()
                                 message = "Lecture mise en pause (focus audio perdu)"
@@ -2478,6 +2689,8 @@ class EngineHub private constructor(private val appContext: Context) {
                     }
                 }
 
+                val capturePath = sourceKindVolatile == SourceKind.EXTERNAL_CAPTURE
+
                 // 2. Signal analysis of the pre-DSP signal (always on: real tempo, onsets and SMART) --
                 try { smart.analyze(inL, inR, BLOCK_FRAMES) } catch (_: Throwable) {}
 
@@ -2497,9 +2710,21 @@ class EngineHub private constructor(private val appContext: Context) {
                     break
                 }
 
+                if (capturePath) {
+                    // Real DSP-render proof for step 8 (timestamps only, never audio content).
+                    var pk = 0f
+                    for (i in 0 until BLOCK_FRAMES) {
+                        val a = max(kotlin.math.abs(outL[i]), kotlin.math.abs(outR[i]))
+                        if (a > pk) pk = a
+                    }
+                    captureDspPeak = pk
+                    lastCaptureDspRenderAtMs = SystemClock.elapsedRealtime()
+                }
+
                 // 4. Output ------------------------------------------------------
                 try {
                     val written = t.write(outL, outR, BLOCK_FRAMES, pcm)
+                    if (written >= 0 && capturePath) lastCaptureOutputWriteAtMs = SystemClock.elapsedRealtime()
                     if (written < 0 && running) {
                         // Track error (e.g. device removed): rebuild once.
                         Log.w(TAG, "AudioTrack.write error $written, rebuilding track")

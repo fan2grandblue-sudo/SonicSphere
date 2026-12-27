@@ -7,6 +7,7 @@ enum class CaptureStage {
     PCM_RECEIVING,
     PCM_SILENT,
     DSP_PROCESSING,
+    DSP_SILENT,
     NO_AUDIO,
     ERROR,
     UNSUPPORTED,
@@ -32,11 +33,12 @@ data class CaptureSnapshot(
  *  - session open (AudioRecord started),
  *  - PCM really received,
  *  - PCM silent vs PCM with sound,
- *  - DSP really consuming frames,
+ *  - DSP really consuming non-silent frames ([DSP_PROCESSING]) or only a silent stream ([DSP_SILENT]),
  *  - no PCM at all,
  *  - error / unsupported.
  *
- * A silent digital stream is valid PCM: [CaptureStage.PCM_SILENT] is not "no audio".
+ * A silent digital stream is valid PCM: [CaptureStage.PCM_SILENT] / [CaptureStage.DSP_SILENT] are
+ * not "no audio" and never claim an audible processing.
  */
 object CaptureReliability {
     const val SILENCE_DB = -75f
@@ -50,21 +52,24 @@ object CaptureReliability {
         if (!freshRx) return CaptureStage.NO_AUDIO
         val freshConsumed = s.framesConsumed > 0L && s.lastConsumedAtMs > 0L &&
             s.nowMs - s.lastConsumedAtMs <= s.stallTimeoutMs
-        if (freshConsumed) return CaptureStage.DSP_PROCESSING
+        if (freshConsumed) {
+            return if (s.rmsDb <= SILENCE_DB) CaptureStage.DSP_SILENT else CaptureStage.DSP_PROCESSING
+        }
         return if (s.rmsDb <= SILENCE_DB) CaptureStage.PCM_SILENT else CaptureStage.PCM_RECEIVING
     }
 
     fun label(stage: CaptureStage): String = when (stage) {
         CaptureStage.INACTIVE -> "Capture inactive"
         CaptureStage.SESSION_STARTED -> "Session ouverte — aucun PCM reçu"
-        CaptureStage.PCM_RECEIVING -> "Flux reçu"
-        CaptureStage.PCM_SILENT -> "Flux reçu — silence"
-        CaptureStage.DSP_PROCESSING -> "Traitement DSP actif"
+        CaptureStage.PCM_RECEIVING -> "Flux reçu — en attente du moteur"
+        CaptureStage.PCM_SILENT -> "Flux reçu — silence (non traité)"
+        CaptureStage.DSP_PROCESSING -> "Signal traité par le DSP"
+        CaptureStage.DSP_SILENT -> "Flux silencieux traité — aucun signal audible"
         CaptureStage.NO_AUDIO -> "Aucun flux reçu"
         CaptureStage.ERROR -> "Erreur de capture"
         CaptureStage.UNSUPPORTED -> "Capture non prise en charge"
     }
 
-    /** True only when the DSP engine is really consuming fresh external PCM. */
+    /** True only when the DSP engine is really consuming fresh, non-silent external PCM. */
     fun isDspReallyActive(stage: CaptureStage): Boolean = stage == CaptureStage.DSP_PROCESSING
 }
