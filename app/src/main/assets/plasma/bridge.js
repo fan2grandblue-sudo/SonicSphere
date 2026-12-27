@@ -462,7 +462,7 @@
       if (!fg) return; // no audio polling work while hidden
       try {
         var o = typeof json === 'string' ? JSON.parse(json) : json;
-        if (o) A = o;
+        if (o) { A = o; A.recvAtMs = (window.performance && performance.now) ? performance.now() : Date.now(); }
       } catch (e) { /* ignore malformed frame */ }
     },
     // Native lifecycle: stops the animation loop and the audio-frame work in background / when a sheet covers the page.

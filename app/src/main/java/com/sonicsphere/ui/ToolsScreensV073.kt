@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.sonicsphere.audio.CaptureStatus
 import com.sonicsphere.audio.describeAvailability
+import com.sonicsphere.core.audio.CaptureReliability
+import com.sonicsphere.core.audio.CaptureStage
 import com.sonicsphere.core.dsp.DspMath
 import com.sonicsphere.service.EngineHub
 import com.sonicsphere.service.HubState
@@ -77,11 +79,20 @@ fun ExternalAudioScreen(hub: EngineHub, state: HubState, notify: (String) -> Uni
     // Read telemetry on every tick (tick is intentionally read to trigger recomposition).
     @Suppress("UNUSED_VARIABLE") val currentTick = tick
     val telemetry = hub.captureTelemetry()
+    val stage = hub.captureStage()
     val capturing = state.captureStatus == CaptureStatus.ACTIVE
-    val dspActive = capturing && state.sourceKind == SourceKind.EXTERNAL_CAPTURE
-    val dspLabel = if (dspActive) "Actif — le flux capturé passe dans le moteur DSP" else "Inactif — aucun flux externe traité"
+    val dspActive = CaptureReliability.isDspReallyActive(stage)
+    val dspLabel = when {
+        dspActive -> "Actif — le flux capturé est réellement consommé par le moteur DSP"
+        stage == CaptureStage.SESSION_STARTED -> "En attente — session ouverte, aucun PCM reçu"
+        stage == CaptureStage.PCM_RECEIVING -> "En attente — PCM reçu, moteur DSP pas encore alimenté"
+        stage == CaptureStage.PCM_SILENT -> "En attente — flux silencieux reçu, moteur DSP pas encore alimenté"
+        stage == CaptureStage.NO_AUDIO -> "Inactif — aucun flux PCM reçu"
+        else -> "Inactif — aucun flux externe traité"
+    }
     val dspColor = if (dspActive) SonicColors.Success else SonicColors.TextSecondary
-    val sourceLabel = if (dspActive) "Lecture externe capturée (application non identifiable via l'API publique)" else "Aucune source externe active"
+    val sourceLabel = if (capturing) "Session externe ouverte (application non identifiable via l'API publique)" else "Aucune source externe active"
+    val sinceLastFrameMs = if (telemetry.lastFrameAtMs > 0L) (android.os.SystemClock.elapsedRealtime() - telemetry.lastFrameAtMs).coerceAtLeast(0L) else -1L
 
     GradientBackground(Modifier.fillMaxSize()) {
         Column(
@@ -99,9 +110,13 @@ fun ExternalAudioScreen(hub: EngineHub, state: HubState, notify: (String) -> Uni
                         "Aucun contournement des protections n'est tenté.",
                     color = SonicColors.Cyan,
                 )
-                StatRow("État du système de capture", state.captureStatus.label, valueColor = if (capturing) SonicColors.Success else SonicColors.Warning)
+                StatRow("État réel du pipeline", CaptureReliability.label(stage), valueColor = when (stage) {
+                    CaptureStage.DSP_PROCESSING -> SonicColors.Success
+                    CaptureStage.NO_AUDIO, CaptureStage.ERROR, CaptureStage.UNSUPPORTED -> SonicColors.Warning
+                    else -> SonicColors.TextSecondary
+                })
                 StatRow("Application source détectée", sourceLabel, valueColor = SonicColors.TextSecondary)
-                StatRow("État de la capture", if (capturing) "Active" else "Non active", valueColor = if (capturing) SonicColors.Success else SonicColors.TextSecondary)
+                StatRow("Session de capture", if (capturing) "Session ouverte (AudioRecord démarré)" else "Capture inactive", valueColor = if (capturing) SonicColors.Success else SonicColors.TextSecondary)
                 StatRow("État du traitement DSP", dspLabel, valueColor = dspColor)
                 StatRow("Source audio traitée", state.sourceKind.label, valueColor = SonicColors.Cyan)
                 StatRow("Format audio (imposé par Android)", "PCM 16 bits stéréo (48 kHz demandé)", valueColor = SonicColors.TextSecondary)
@@ -110,8 +125,13 @@ fun ExternalAudioScreen(hub: EngineHub, state: HubState, notify: (String) -> Uni
                 StatRow("Latence estimée (tampon capture + 30 ms)", if (capturing) "≈ ${telemetry.estimatedLatencyMs} ms" else "—")
                 StatRow("Permission micro (RECORD_AUDIO)", if (recordingGranted) "Accordée" else "Manquante", valueColor = if (recordingGranted) SonicColors.Success else SonicColors.Warning)
                 StatRow("Consentement MediaProjection", if (capturing) "Accordé pour cette session" else "Non actif", valueColor = if (capturing) SonicColors.Success else SonicColors.TextSecondary)
-                StatRow("Trames capturées", if (capturing) "${telemetry.capturedFrames}" else "0")
+                StatRow("Trames PCM reçues", if (capturing) "${telemetry.capturedFrames}" else "0")
+                StatRow("Trames consommées par le DSP", if (capturing) "${telemetry.framesConsumed}" else "0", valueColor = if (dspActive) SonicColors.Success else SonicColors.TextSecondary)
+                StatRow("Dernière trame PCM", if (sinceLastFrameMs >= 0L) "il y a $sinceLastFrameMs ms" else "aucune", valueColor = if (sinceLastFrameMs in 0..1500) SonicColors.Success else SonicColors.Warning)
+                StatRow("Niveau PCM reçu (RMS / crête)", if (capturing) "${"%.1f".format(telemetry.rmsDb)} dBFS / ${"%.3f".format(telemetry.peak)}" else "—")
+                StatRow("Occupation du ring buffer", if (capturing) "${telemetry.bufferOccupancyFrames} / ${telemetry.bufferCapacityFrames} trames" else "—")
                 StatRow("Échantillons manquants (underruns)", if (capturing) "${telemetry.underrunFrames}" else "0", valueColor = if (telemetry.underrunFrames > 0) SonicColors.Warning else SonicColors.TextSecondary)
+                StatRow("Débordements (overruns, trames anciennes jetées)", if (capturing) "${telemetry.overrunFrames}" else "0", valueColor = if (telemetry.overrunFrames > 0) SonicColors.Warning else SonicColors.TextSecondary)
                 if (state.captureMessage.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(state.captureMessage, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
@@ -155,9 +175,12 @@ fun ExternalAudioScreen(hub: EngineHub, state: HubState, notify: (String) -> Uni
                         sb.append("Diagnostic capture externe — ${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())}\n")
                         sb.append("Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}) — ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n")
                         sb.append("Statut: ${state.captureStatus.name} (${state.captureMessage.ifBlank { "sans message" }})\n")
-                        sb.append("Source active: ${state.sourceKind.name}; DSP externe actif: $dspActive\n")
+                        sb.append("Étape réelle du pipeline: ${stage.name} — ${CaptureReliability.label(stage)}\n")
+                        sb.append("Source active: ${state.sourceKind.name}; DSP externe réellement alimenté: $dspActive\n")
                         sb.append("Format: PCM16 stéréo ${telemetry.sampleRate} Hz; latence estimée: ${telemetry.estimatedLatencyMs} ms; tampon: ${state.output.bufferFrames} trames; sortie: ${state.output.estimatedLatencyMs} ms\n")
-                        sb.append("Trames capturées: ${telemetry.capturedFrames}; underruns: ${telemetry.underrunFrames}\n")
+                        sb.append("PCM reçu: ${telemetry.capturedFrames} trames; consommées DSP: ${telemetry.framesConsumed}; dernière trame: ${if (sinceLastFrameMs >= 0L) "il y a $sinceLastFrameMs ms" else "aucune"}\n")
+                        sb.append("RMS: ${"%.1f".format(telemetry.rmsDb)} dBFS; crête: ${"%.3f".format(telemetry.peak)}; ring: ${telemetry.bufferOccupancyFrames}/${telemetry.bufferCapacityFrames}\n")
+                        sb.append("Underruns: ${telemetry.underrunFrames}; overruns: ${telemetry.overrunFrames}\n")
                         sb.append("Sortie: ${state.output.label}; route: ${state.output.route}; CPU: ${"%.1f".format(state.cpuPercent)} %\n")
                         sb.append("Permission micro: ${if (recordingGranted) "accordée" else "manquante"}; consentement: ${if (capturing) "actif" else "inactif"}\n")
                         sb.append("Limite: l'application source n'est pas identifiable par les API publiques; seules les usages MEDIA/GAME/UNKNOWN et les apps autorisant la capture sont éligibles.\n")
@@ -222,6 +245,8 @@ fun AnalyzerScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                 StatRow("Détection vocale (indicative, stabilité)", if (valid) "${f(m.voiceScore * 100f, 0)} % / ${f((decision?.voiceConfidence ?: 0f) * 100f, 0)} %" else "—")
                 StatRow("Voice Anchor", if (decision?.voiceAnchor == true) "Actif — mouvement spatial restreint" else "Inactif", valueColor = if (decision?.voiceAnchor == true) SonicColors.Success else SonicColors.TextSecondary)
                 StatRow("Dynamic Environment", decision?.dynamicEnvironment ?: "Analyse insuffisante")
+                StatRow("Environnement — profondeur / largeur / diffusion", if (decision != null) "${"%.0f".format(decision.environmentDepth * 100f)} % / ${"%.0f".format(decision.environmentWidth * 100f)} % / ${"%.0f".format(decision.environmentDiffusion * 100f)} %" else "—")
+                StatRow("Prochaine évolution possible", decision?.pendingProfile?.let { com.sonicsphere.core.modes.Modes.spec(it).name } ?: "Aucune")
                 StatRow("Mode spatial", state.activeModeName, valueColor = SonicColors.Blue)
                 StatRow("Intensité", "${f(state.masterIntensity * 100f, 0)} %")
                 StatRow("Preset / profil actif", state.activeProfileName ?: state.activeModeName)

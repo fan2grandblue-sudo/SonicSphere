@@ -488,7 +488,9 @@ fun SonicAppRoot() {
     // Push the engine state to the page whenever it changes (or when a page signals it is ready).
     LaunchedEffect(state, profiles) { pushState() }
 
-    // Real audio measurements: ~15 Hz while audio plays, 2 Hz when paused, 0 when hidden or covered.
+    // Real audio measurements: ~30 Hz while audio plays (aligned with the 30 FPS canvas cap and the
+    // ~43 ms analyzer hop), 2 Hz when paused, 0 when hidden or covered. V0.7.3 sent frames at 15 Hz
+    // (66 ms), which added up to ~66 ms of avoidable latency before the canvas even saw the data.
     LaunchedEffect(Unit) {
         val spectrum = FloatArray(EngineCore.SPECTRUM_BANDS)
         val waveform = FloatArray(EngineCore.WAVE_POINTS)
@@ -498,7 +500,7 @@ fun SonicAppRoot() {
                 continue
             }
             val playing = hub.state.value.playing
-            delay(if (playing) 66 else 500)
+            delay(if (playing) 33 else 500)
             if (!renderActiveNow) continue
             val w = webRef ?: continue
             val s = hub.state.value
@@ -514,6 +516,7 @@ fun SonicAppRoot() {
             val waveArr = JSONArray()
             for (v in waveform) waveArr.put(v.toDouble())
             frame.put("waveform", waveArr)
+            frame.put("sentAtMs", android.os.SystemClock.elapsedRealtime().toDouble())
             val js = "window.Sonic&&window.Sonic.applyAudio($frame)"
             withContext(Dispatchers.Main) {
                 try { w.evaluateJavascript(js, null) } catch (_: Throwable) { }

@@ -3,6 +3,17 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.3.1-alpha01] - 2026-12-26
+
+Version de stabilisation sur branche `v0.7.3.1-alpha01`. APK Release signé localement : `SonicSphere.apk`, 27 520 773 octets, SHA-256 `044a6595a0dc077f69e1ed113f0e9c8af56c59e9809e5916f6e87983146ebe3a`, versionCode 13. **361 tests JVM, 0 échec** ; lint 0 erreur / 14 avertissements. Validation appareil : non réalisée.
+
+### Corrigé
+- Voice Anchor : source de vérité unique (`decorate()`) sur tous les chemins de décision SMART (analyse invalide, première décision, verrou, profil identique, candidat, changement accepté/différé).
+- Capture externe : machine à états réelle (session ouverte / PCM reçu / silence / DSP actif / aucun flux / erreur) ; télémétrie RMS, crête, overruns, occupation du ring, trames consommées, horodatages. « DSP actif » exige une consommation réelle par le moteur.
+- Dynamic Environment : cibles lissées profondeur/largeur/diffusion pilotant une couche `SPATIAL_3D` discrète (`smart_dynamic_env`), atténuées sous Voice Anchor.
+- Visualisations : envoi audio 15 Hz → ~30 Hz, horodatages `sentAtMs`/`recvAtMs`.
+- Tests spatiaux renforcés (360° mono/stéréo/voix/basses/dense, HORIZON, AMBIENT, FOCUS).
+
 ## [0.7.3-alpha01] - 2026-12-26
 
 Version préliminaire sur branche `v0.7.3-alpha01` (non fusionnée dans `main`). APK **Release signé localement** : `SonicSphere.apk`, 27 487 961 octets, SHA-256 `b14b94949da9442e748a960eb47b0bffb86dc8c119071dd4e0506ddae201ac13`, versionCode 12. **352 tests JVM, 0 échec** ; lint 0 erreur / 14 avertissements. Validation appareil : **non réalisée**. Notes : `docs/RELEASE_NOTES_V073.md` · `docs/releases/v0.7.3-alpha01.md`.

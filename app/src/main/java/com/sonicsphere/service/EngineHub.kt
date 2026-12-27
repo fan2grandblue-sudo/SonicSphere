@@ -12,11 +12,16 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Handler
+import android.os.SystemClock
 import android.os.Looper
 import android.os.Process
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.sonicsphere.audio.CaptureStatus
+import com.sonicsphere.audio.CaptureTelemetry
+import com.sonicsphere.core.audio.CaptureReliability
+import com.sonicsphere.core.audio.CaptureSnapshot
+import com.sonicsphere.core.audio.CaptureStage
 import com.sonicsphere.audio.DemoSynthSource
 import com.sonicsphere.audio.DeviceMonitor
 import com.sonicsphere.audio.ExternalCapture
@@ -699,8 +704,9 @@ class EngineHub private constructor(private val appContext: Context) {
                 val plan = AutomationStack.smartPlan(
                     base, profileSpec.name, decision.freezeMotion, bypass,
                     quickBassDb, quickClarity, quickSpace, decision.intensity, masterIntensity,
+                    decision.environmentDepth, decision.environmentWidth, decision.environmentDiffusion,
                 )
-                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile.name, plan.layers, plan.bypass)}"
+                val sig = "${decision.profile}|${(decision.intensity * 100).toInt()}|${(decision.environmentDepth * 50).toInt()}|${(decision.environmentWidth * 50).toInt()}|${(decision.environmentDiffusion * 50).toInt()}|${decision.freezeMotion}|${decision.clippingWarning}|$masterIntensity|$masterGainDb|$route|lm=${musicSnap.loudnessMatch}|${layersSignature(decision.profile.name, plan.layers, plan.bypass)}"
                 if (sig != lastSmartSig) {
                     lastSmartSig = sig
                     // Decision intensity scales every layer (quick layers included) in engineLayers.
@@ -2171,7 +2177,31 @@ class EngineHub private constructor(private val appContext: Context) {
 
     // ------------------------------------------------------------------ visualizer helpers (thread-safe reads)
     /** Snapshot of external capture telemetry (never audio data). */
-    fun captureTelemetry(): com.sonicsphere.audio.CaptureTelemetry = capture?.telemetry ?: com.sonicsphere.audio.CaptureTelemetry()
+    fun captureTelemetry(): CaptureTelemetry = capture?.telemetry ?: CaptureTelemetry()
+
+    /**
+     * Pure snapshot of the external pipeline, read by the UI and the state machine.
+     * framesConsumed is incremented only inside ExternalCapture.read(), which the playback
+     * thread calls only when sourceKind == EXTERNAL_CAPTURE: it therefore proves the DSP path
+     * is really fed, not just that AudioRecord started.
+     */
+    fun captureSnapshot(nowMs: Long = SystemClock.elapsedRealtime()): CaptureSnapshot {
+        val t = captureTelemetry()
+        return CaptureSnapshot(
+            sessionStarted = captureStatus == CaptureStatus.ACTIVE,
+            error = captureStatus == CaptureStatus.ERROR || (captureStatus == CaptureStatus.STOPPED && t.lastFrameAtMs > 0L && sourceKind != SourceKind.DEMO_SYNTH && !playing),
+            unsupported = captureStatus == CaptureStatus.UNSUPPORTED,
+            framesReceived = t.capturedFrames,
+            lastFrameAtMs = t.lastFrameAtMs,
+            framesConsumed = t.framesConsumed,
+            lastConsumedAtMs = t.lastConsumedAtMs,
+            nowMs = nowMs,
+            rmsDb = t.rmsDb,
+        )
+    }
+
+    /** Current real capture stage (never a cosmetic "active" flag). */
+    fun captureStage(): CaptureStage = CaptureReliability.evaluate(captureSnapshot())
     fun copySpectrum(dest: FloatArray) = engine.copySpectrum(dest)
     fun copyWaveform(dest: FloatArray) = engine.copyWaveform(dest)
     fun copySources(dest: Array<LayerVis>): Int = engine.copySources(dest)

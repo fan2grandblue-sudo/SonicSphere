@@ -508,6 +508,12 @@ data class SmartDecision(
     val previousProfile: ModeId? = null,
     /** Cause of the last accepted change, for the explainability panel. */
     val lastChangeReason: String = "",
+    /** Dynamic Environment targets (0..1, already smoothed and attenuated under Voice Anchor). */
+    val environmentDepth: Float = 0f,
+    val environmentWidth: Float = 0f,
+    val environmentDiffusion: Float = 0f,
+    /** Profile currently waiting for hysteresis, if any (for explainability). */
+    val pendingProfile: ModeId? = null,
 )
 
 /** Entry of the local SMART history. */
@@ -539,11 +545,18 @@ class SmartEngine(val sampleRate: Int = 48000) {
     private var lastRmsDb = -90f
     private var lastChangeReason = "Aucun changement accepté"
     private var previousProfile: ModeId? = null
+    private var pendingCandidate: ModeId? = null
+    private var envDepth = 0f
+    private var envWidth = 0f
+    private var envDiffusion = 0f
     private val switchTimes = ArrayDeque<Long>()
     // Guarded because the UI reads the history while the control thread writes it.
     private val historyLock = Any()
     private val _history = ArrayDeque<SmartEvent>()
     val history: List<SmartEvent> get() = synchronized(historyLock) { _history.toList() }
+
+    /** Current Voice Anchor state (control thread). */
+    val isVoiceAnchorActive: Boolean get() = voiceAnchorActive
 
     /** Audio thread: feed the signal that is actually being processed. */
     fun analyze(l: FloatArray, r: FloatArray, frames: Int) = analyzer.analyze(l, r, frames)
@@ -572,6 +585,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
         lastRmsDb = -90f
         lastChangeReason = "Aucun changement accepté"
         previousProfile = null
+        pendingCandidate = null
+        envDepth = 0f; envWidth = 0f; envDiffusion = 0f
         switchTimes.clear()
         synchronized(historyLock) { _history.clear() }
     }
@@ -600,45 +615,53 @@ class SmartEngine(val sampleRate: Int = 48000) {
     fun tick(nowMs: Long): SmartDecision {
         val m = analyzer.current()
         val candidate = evaluate(m, nowMs)
-        // Voice Anchor analysis runs on the control thread: exponential mean/variance of the
-        // vocal-band heuristic. High stability + clear vocal presence restrains spatial motion.
+
+        // Voice Anchor analysis: control thread only. Exponential mean/variance of the vocal-band
+        // heuristic. It is a conservative heuristic, not source separation.
         val v = if (m.valid) DspMath.clamp(m.voiceScore, 0f, 1f) else 0f
         val alpha = 0.12f
         val delta = v - voiceMean
         voiceMean += alpha * delta
         voiceVariance = (1f - alpha) * (voiceVariance + alpha * delta * delta)
         val voiceStability = DspMath.clamp(1f - sqrt(voiceVariance) * 3.5f, 0f, 1f)
-        val instantVoice = v * voiceStability
-        voiceConfidence = if (m.valid) voiceConfidence * 0.8f + instantVoice * 0.2f else 0f
-        voiceAnchorActive = m.valid && (v >= 0.42f && voiceStability >= 0.5f || voiceAnchorActive && v >= 0.3f)
-        val prevAnchor = currentDecision
-        val anchoredPrev = if (prevAnchor != null && voiceAnchorActive) prevAnchor.profile else null
-        val anchor = candidate.copy(
-            voiceAnchor = voiceAnchorActive,
-            voiceConfidence = voiceConfidence,
-            dynamicEnvironment = describeEnvironment(m),
-            previousProfile = previousProfile,
-            lastChangeReason = lastChangeReason,
-        )
+        voiceConfidence = if (m.valid) voiceConfidence * 0.8f + (v * voiceStability) * 0.2f else 0f
+        voiceAnchorActive = m.valid && ((v >= 0.42f && voiceStability >= 0.5f) || (voiceAnchorActive && v >= 0.30f))
+        val env = describeEnvironment(m)
+        val prevRmsForEnv = lastRmsDb
         lastRmsDb = m.rmsDb
-
-        if (!m.valid) {
-            val prev = currentDecision
-            if (prev != null) return prev
-            currentDecision = candidate.copy(reason = "Analyse en cours…", confidence = 0f)
-            return currentDecision!!
-        }
+        updateEnvironmentTargets(m, prevRmsForEnv)
 
         val prev = currentDecision
-        if (prev == null) {
-            return commit(candidate, nowMs, "Première décision")
+
+        // Invalid analysis: no vocal claim, explanation stays honest, previous state is preserved.
+        if (!m.valid) {
+            candidateProfile = null
+            pendingCandidate = null
+            envDepth = 0f; envWidth = 0f; envDiffusion = 0f
+            val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: candidate.copy(
+                reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
+            )
+            val out = decorate(base, m, "Analyse insuffisante", if (prev == null) "Analyse en cours" else lastChangeReason)
+            currentDecision = out
+            return out
         }
 
-        // Locked: keep the profile, keep explaining the signal with reduced intensity on clipping.
+        // First decision ever: commit so previousProfile/lastChangeReason are initialised once.
+        if (prev == null) {
+            return commit(decorate(candidate, m, env, "Première décision"), nowMs, "Première décision")
+        }
+
+        // Locked: keep the chosen profile, keep explaining the signal with reduced intensity on clipping.
         if (config.locked) {
             val manual = config.lockedProfile
             val lockedProfile = manual ?: prev.profile
-            val decided = prev.copy(
+            val profileChanged = lockedProfile != prev.profile
+            if (profileChanged) {
+                previousProfile = prev.profile
+                lastChangeReason = if (manual != null) "Profil verrouillé manuellement : ${manual.name}" else "Profil verrouillé"
+                lastSwitchMs = nowMs
+            }
+            val base = prev.copy(
                 profile = lockedProfile,
                 reason = if (manual != null) "Profil verrouillé manuellement : ${manual.name}" else "Profil verrouillé : ${prev.reason}",
                 content = candidate.content,
@@ -650,16 +673,17 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 timestampMs = nowMs,
                 metrics = m,
             )
+            val decided = decorate(base, m, env, lastChangeReason)
             currentDecision = decided
+            if (profileChanged) addEvent("Verrouillage", decided, nowMs)
             return decided
         }
 
         // Same profile as the current one: update explanation and intensity in place (no history noise).
         if (candidate.profile == prev.profile) {
             candidateProfile = null
-            val changedEnough = abs(candidate.intensity - prev.intensity) > 0.04f ||
-                candidate.content != prev.content || candidate.clippingWarning != prev.clippingWarning
-            val updated = prev.copy(
+            pendingCandidate = null
+            val updatedBase = prev.copy(
                 intensity = candidate.intensity,
                 reason = candidate.reason,
                 confidence = candidate.confidence,
@@ -670,23 +694,29 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 timestampMs = nowMs,
                 metrics = m,
             )
+            val updated = decorate(updatedBase, m, env, lastChangeReason)
             currentDecision = updated
-            if (changedEnough && (updated.content != prev.content || updated.clippingWarning != prev.clippingWarning)) {
+            if (updated.content != prev.content || updated.clippingWarning != prev.clippingWarning) {
                 addEvent("Maintien", updated, nowMs)
             }
             return updated
         }
 
-        // New candidate: hysteresis.
+        // Hysteresis: a new candidate must stay stable before any change is accepted.
         if (candidateProfile != candidate.profile) {
             candidateProfile = candidate.profile
+            pendingCandidate = candidate.profile
             candidateSinceMs = nowMs
-            return prev.copy(timestampMs = nowMs, metrics = m, reason = "${prev.reason} · évolution possible vers ${candidate.profile.name}…", voiceAnchor = voiceAnchorActive, voiceConfidence = voiceConfidence, dynamicEnvironment = anchor.dynamicEnvironment)
+            val pending = prev.copy(
+                timestampMs = nowMs,
+                metrics = m,
+                reason = "${prev.reason} · évolution possible vers ${candidate.profile.name}…",
+            )
+            return decorate(pending, m, env, lastChangeReason).also { currentDecision = it }
         }
 
         // Anti-oscillation: count switches in the last 20 s.
-        val windowMs = 20_000L
-        val recent = switchTimes.count { nowMs - it < windowMs }
+        val recent = switchTimes.count { nowMs - it < 20_000L }
         val extraHold = if (recent >= 3) config.holdMs else 0L
         val extraConfidence = if (recent >= 3) 0.08f * (recent - 2) else 0f
         val stableFor = nowMs - candidateSinceMs
@@ -695,7 +725,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         val confident = candidate.confidence >= config.minConfidence + extraConfidence
         val urgent = candidate.clippingWarning || prev.content == ContentClass.SILENCE || candidate.content == ContentClass.SILENCE
         val motionProfile = candidate.profile == ModeId.MOTION_4D || candidate.profile == ModeId.ORBIT_8D
-        val motionBlocked = voiceAnchorActive && prev.profile != candidate.profile && motionProfile && !urgent
+        val motionBlocked = voiceAnchorActive && motionProfile && !urgent
 
         if (!motionBlocked && (holdOk && dwellOk || (urgent && stableFor >= 250L)) && confident) {
             val cause = when {
@@ -704,39 +734,70 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 candidate.content == ContentClass.SILENCE -> "silence / pause"
                 candidate.content == ContentClass.ENERGETIC -> "montée d'énergie détectée"
                 candidate.content == ContentClass.CALM_MUSIC -> "passage calme détecté"
-                else -> "évolution du contenu (${anchor.dynamicEnvironment})"
+                else -> "évolution du contenu (${env})"
             }
-            return commit(candidate.copy(lastChangeReason = cause, voiceAnchor = voiceAnchorActive, voiceConfidence = voiceConfidence, dynamicEnvironment = anchor.dynamicEnvironment, previousProfile = previousProfile), nowMs, "Changement de profil : $cause")
+            return commit(candidate.copy(lastChangeReason = cause), nowMs, "Changement de profil : $cause")
         }
-        // Not yet: keep the previous profile but expose the live intensity target smoothly.
-        val keep = prev.copy(
+
+        // Deferred or still waiting: keep the profile, expose live intensity and honest reasons.
+        val keepBase = prev.copy(
             intensity = if (config.adaptiveIntensity) lerp(prev.intensity, candidate.intensity, 0.25f) else prev.intensity,
             timestampMs = nowMs,
             metrics = m,
             clippingWarning = candidate.clippingWarning,
             weakSignal = candidate.weakSignal,
-            freezeMotion = prev.freezeMotion || candidate.freezeMotion && candidate.content == ContentClass.SILENCE || voiceAnchorActive,
-            voiceAnchor = voiceAnchorActive,
-            voiceConfidence = voiceConfidence,
-            dynamicEnvironment = if (motionBlocked) "Voice Anchor : mouvement spatial suspendu" else anchor.dynamicEnvironment,
-            previousProfile = previousProfile,
-            lastChangeReason = if (motionBlocked) "Voice Anchor : changement vers un profil en mouvement différé" else lastChangeReason,
+            freezeMotion = prev.freezeMotion || candidate.freezeMotion && candidate.content == ContentClass.SILENCE,
+        )
+        val keep = decorate(
+            keepBase, m,
+            environment = if (motionBlocked) "Voice Anchor : mouvement spatial suspendu" else env,
+            reasonOverride = if (motionBlocked) "Voice Anchor : changement vers un profil en mouvement différé" else lastChangeReason,
         )
         currentDecision = keep
         return keep
     }
 
+    /**
+     * Single source of truth for every SmartDecision returned by [tick]: copies the current
+     * Voice Anchor / Dynamic Environment / history fields and never keeps stale values.
+     */
+    private fun decorate(
+        d: SmartDecision,
+        m: AnalysisMetrics,
+        environment: String,
+        reasonOverride: String? = null,
+    ): SmartDecision = d.copy(
+        voiceAnchor = voiceAnchorActive,
+        voiceConfidence = if (m.valid) voiceConfidence else 0f,
+        dynamicEnvironment = environment,
+        previousProfile = previousProfile,
+        lastChangeReason = reasonOverride ?: lastChangeReason,
+        freezeMotion = d.freezeMotion || voiceAnchorActive,
+        timestampMs = if (d.timestampMs != 0L) d.timestampMs else m.updatedAtMs,
+        metrics = m,
+        environmentDepth = envDepth,
+        environmentWidth = envWidth,
+        environmentDiffusion = envDiffusion,
+        pendingProfile = pendingCandidate,
+    )
+
     private fun commit(candidate: SmartDecision, nowMs: Long, label: String): SmartDecision {
+        pendingCandidate = null
         val prev = currentDecision
         val changed = prev == null || prev.profile != candidate.profile
         if (changed) {
             previousProfile = prev?.profile
-            lastChangeReason = candidate.lastChangeReason
+            lastChangeReason = candidate.lastChangeReason.ifBlank { label }
             lastSwitchMs = nowMs
             switchTimes.addLast(nowMs)
             while (switchTimes.isNotEmpty() && nowMs - switchTimes.first() > 60_000L) switchTimes.removeFirst()
         }
-        val decided = candidate.copy(timestampMs = nowMs, previousProfile = previousProfile, lastChangeReason = candidate.lastChangeReason)
+        val decided = decorate(
+            candidate.copy(timestampMs = nowMs),
+            candidate.metrics,
+            candidate.dynamicEnvironment,
+            if (changed) lastChangeReason else lastChangeReason,
+        )
         currentDecision = decided
         candidateProfile = null
         if (changed || prev?.content != candidate.content || prev?.clippingWarning != candidate.clippingWarning) {
@@ -750,6 +811,32 @@ class SmartEngine(val sampleRate: Int = 48000) {
             _history.addLast(SmartEvent(nowMs, d.profile, d.content, "$label : ${d.reason}", d.confidence))
             while (_history.size > config.historyLimit) _history.removeFirst()
         }
+    }
+
+    /**
+     * Dynamic Environment targets: slow-moving depth/width/diffusion set-points driven by real
+     * energy, dynamics, spectral density and transitions. They are smoothed here and later
+     * rendered as a subtle SPATIAL_3D layer by AutomationStack.smartPlan. Under Voice Anchor,
+     * width is strongly reduced (centre preserved) while a little depth/ambience remains.
+     */
+    private fun updateEnvironmentTargets(m: AnalysisMetrics, previousRmsDb: Float) {
+        if (m.silenceMs >= 1500L || m.rmsDb < -55f) {
+            envDepth *= 0.90f; envWidth *= 0.90f; envDiffusion *= 0.85f
+            return
+        }
+        val energy = DspMath.clamp((m.rmsDb + 42f) / 32f, 0f, 1f)
+        val dynamics = DspMath.clamp(m.dynamicSpreadDb / 14f, 0f, 1f)
+        val density = DspMath.clamp(m.highRatio + 0.5f * m.midRatio, 0f, 1f)
+        val transition = if (abs(m.rmsDb - previousRmsDb) > 6f) 1f else 0f
+        var tDepth = (0.25f + 0.35f * energy + 0.15f * dynamics).coerceIn(0f, 0.80f)
+        var tWidth = (0.22f + 0.28f * energy + 0.22f * density - 0.15f * m.lowRatio).coerceIn(0f, 0.80f)
+        var tDiff = (0.12f + 0.25f * dynamics + 0.18f * transition).coerceIn(0f, 0.70f)
+        if (m.clipping || m.peak >= 0.999f) { tDepth *= 0.5f; tWidth *= 0.4f; tDiff *= 0.5f }
+        if (voiceAnchorActive) { tWidth *= 0.35f; tDepth *= 0.65f; tDiff *= 0.6f }
+        // Lissage: ~15 % per tick (20 Hz tick -> ~1 s time constant), no abrupt DSP change.
+        envDepth += (tDepth - envDepth) * 0.15f
+        envWidth += (tWidth - envWidth) * 0.15f
+        envDiffusion += (tDiff - envDiffusion) * 0.15f
     }
 
     /** Dynamic Environment label: describes energy and dynamics without changing audio directly. */

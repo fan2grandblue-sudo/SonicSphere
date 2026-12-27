@@ -11,6 +11,7 @@ import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 
 /** Status of the external (other-app playback) capture. */
@@ -36,6 +37,14 @@ data class CaptureTelemetry(
     val estimatedLatencyMs: Int = 0,
     val capturedFrames: Long = 0L,
     val underrunFrames: Long = 0L,
+    val overrunFrames: Long = 0L,
+    val framesConsumed: Long = 0L,
+    val bufferOccupancyFrames: Int = 0,
+    val bufferCapacityFrames: Int = 0,
+    val rmsDb: Float = -120f,
+    val peak: Float = 0f,
+    val lastFrameAtMs: Long = 0L,
+    val lastConsumedAtMs: Long = 0L,
     val sourceAppIdentified: Boolean = false,
 )
 
@@ -116,6 +125,27 @@ class ExternalCapture(private val context: Context) {
     @Volatile
     private var underrunFrames: Long = 0L
 
+    @Volatile
+    private var overrunFrames: Long = 0L
+
+    @Volatile
+    private var framesConsumed: Long = 0L
+
+    @Volatile
+    private var lastFrameAtMs: Long = 0L
+
+    @Volatile
+    private var lastConsumedAtMs: Long = 0L
+
+    @Volatile
+    private var recentRmsDb: Float = -120f
+
+    @Volatile
+    private var recentPeak: Float = 0f
+
+    @Volatile
+    private var occupancyFrames: Int = 0
+
     val telemetry: CaptureTelemetry
         get() = CaptureTelemetry(
             active = active,
@@ -124,6 +154,14 @@ class ExternalCapture(private val context: Context) {
             estimatedLatencyMs = if (captureSampleRate > 0) (bufferFrames * 1000 / captureSampleRate) + 30 else 0,
             capturedFrames = capturedFrames,
             underrunFrames = underrunFrames,
+            overrunFrames = overrunFrames,
+            framesConsumed = framesConsumed,
+            bufferOccupancyFrames = occupancyFrames,
+            bufferCapacityFrames = CAPACITY,
+            rmsDb = recentRmsDb,
+            peak = recentPeak,
+            lastFrameAtMs = lastFrameAtMs,
+            lastConsumedAtMs = lastConsumedAtMs,
             sourceAppIdentified = false,
         )
 
@@ -152,6 +190,13 @@ class ExternalCapture(private val context: Context) {
         captureSampleRate = sampleRate.coerceIn(8000, 192000)
         capturedFrames = 0L
         underrunFrames = 0L
+        overrunFrames = 0L
+        framesConsumed = 0L
+        lastFrameAtMs = 0L
+        lastConsumedAtMs = 0L
+        recentRmsDb = -120f
+        recentPeak = 0f
+        occupancyFrames = 0
         synchronized(lock) {
             readPos = 0
             writePos = 0
@@ -315,6 +360,11 @@ class ExternalCapture(private val context: Context) {
             }
             readPos = rp
             count -= copied
+            occupancyFrames = count
+            if (copied > 0) {
+                framesConsumed += copied.toLong()
+                lastConsumedAtMs = SystemClock.elapsedRealtime()
+            }
         }
         if (copied < n) underrunFrames += (n - copied).toLong()
         for (i in copied until n) {
@@ -361,11 +411,21 @@ class ExternalCapture(private val context: Context) {
                     continue
                 }
                 val frames = n / 2
-                capturedFrames += frames.toLong()
+                var sumSq = 0f
+                var pk = 0f
                 for (i in 0 until frames) {
-                    fl[i] = shorts[i * 2] / 32768f
-                    fr[i] = shorts[i * 2 + 1] / 32768f
+                    val lv = shorts[i * 2] / 32768f
+                    val rv = shorts[i * 2 + 1] / 32768f
+                    fl[i] = lv
+                    fr[i] = rv
+                    sumSq += lv * lv + rv * rv
+                    val a = maxOf(kotlin.math.abs(lv), kotlin.math.abs(rv))
+                    if (a > pk) pk = a
                 }
+                capturedFrames += frames.toLong()
+                lastFrameAtMs = SystemClock.elapsedRealtime()
+                recentPeak = pk
+                recentRmsDb = if (frames > 0 && sumSq > 0f) 10f * kotlin.math.log10((sumSq / (frames * 2)).toDouble()).toFloat() else -120f
                 push(fl, fr, frames)
             }
         } catch (t: Throwable) {
@@ -420,6 +480,7 @@ class ExternalCapture(private val context: Context) {
     }
 
     private fun push(l: FloatArray, r: FloatArray, frames: Int) {
+        var dropped = 0L
         synchronized(lock) {
             var wp = writePos
             var rp = readPos
@@ -436,7 +497,8 @@ class ExternalCapture(private val context: Context) {
                 if (c < CAPACITY) {
                     c++
                 } else {
-                    // Overflow: drop the oldest frame.
+                    // Overflow: drop the oldest frame (keeps latency bounded).
+                    dropped++
                     rp++
                     if (rp >= CAPACITY) rp = 0
                 }
@@ -444,7 +506,9 @@ class ExternalCapture(private val context: Context) {
             writePos = wp
             readPos = rp
             count = c
+            occupancyFrames = c
         }
+        if (dropped > 0L) overrunFrames += dropped
     }
 
     private fun unregisterProjectionCallback() {

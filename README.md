@@ -1,40 +1,40 @@
 # Sonic Sphere
 
-## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3-alpha01/SonicSphere.apk)
+## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3.1-alpha01/SonicSphere.apk)
 
-[![Version](https://img.shields.io/badge/version-0.7.2--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.3-alpha01)
+[![Version](https://img.shields.io/badge/version-0.7.2--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.3.1-alpha01)
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
 
 **Téléchargement direct (APK Release signé) :**  
-👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3-alpha01/SonicSphere.apk)** 👈
+👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3.1-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3.1-alpha01/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.3-alpha01`** (versionCode 12)  
-SHA-256 : `b14b94949da9442e748a960eb47b0bffb86dc8c119071dd4e0506ddae201ac13` (27 487 961 octets ; fichier `SonicSphere.apk.sha256` joint à la release)  
-L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.7.3-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : `docs/releases/v0.7.3-alpha01.md` et `docs/PRODUCT_AUDIT_V073.md` §H).
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.3.1-alpha01`** (versionCode 13)  
+SHA-256 : `044a6595a0dc077f69e1ed113f0e9c8af56c59e9809e5916f6e87983146ebe3a` (27 520 773 octets ; fichier `SonicSphere.apk.sha256` joint à la release)  
+L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.7.3.1-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : `docs/releases/v0.7.3.1-alpha01.md` et `docs/TEST_REPORT_V0731.md` §H).
 
-> Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.7.3-alpha01`.
+> Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.7.3.1-alpha01`.
 
 **Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, 29 modes, MIX, SMART, Auto EQ), un **lecteur de musique local** (import sans copie, file d'attente, lecture en arrière-plan avec MediaSession et notification, A/B fiable dans tous les modes, SMART sur PCM réel), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
 
-**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.7.1-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.3-alpha01) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Rapport d'audit v0.7.2 :** [docs/PRODUCT_AUDIT_V073.md](docs/PRODUCT_AUDIT_V073.md).
+**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.7.1-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.3.1-alpha01) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Rapport d'audit v0.7.2 :** [docs/TEST_REPORT_V0731.md](docs/TEST_REPORT_V0731.md).
 
 ## Installer sur Android
 
-1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
+1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3.1-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
 2. Ouvrez le fichier téléchargé. Si Android le demande, autorisez l'installation depuis cette source.
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
 4. Au premier lancement, l'accueil affiche la barre **« Importer de la musique — Appuyer pour importer »** : touchez-la → **+ Importer** → choisissez vos fichiers audio (MP3, M4A/AAC, OGG/Vorbis, FLAC, WAV ; aucune copie). Touchez un morceau pour l'écouter ; autorisez les notifications au premier lancement de la lecture pour voir les commandes média. Sans fichier importé, l'orbe **ON** lance le générateur interne (démo, aucune permission nécessaire). Appui long sur le logo → tiroir **Outils Sonic Sphere** (MIX, SMART détaillé, Appareils, Diagnostic, Guide, overlay, démo).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 12 > 10). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit correspondre au fichier `SonicSphere.apk.sha256` joint à la release.
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 13 > 10). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit correspondre au fichier `SonicSphere.apk.sha256` joint à la release.
 
-## Nouveautés v0.7.3-alpha01 (mission « Audio Enhancement »)
+## Nouveautés v0.7.3.1-alpha01 (mission « Audio Enhancement »)
 
 - **Normalisation de loudness réelle (OFF / TRACK / SMART)** : mesure EBU R128 / ITU-R BS.1770 (K-weighting, blocs 400 ms gated, short-term 3 s), true peak estimé 4×, cible par défaut −16 LUFS, intensité, transition, protection des crêtes, boost max 12 dB / cut max 18 dB. Seeds **ReplayGain / R128** lus dans les tags, cache local de mesure par piste, sinon mesure progressive (2 s). Pas de mode ALBUM (pas de gain album fiable avec SAF). Agit uniquement sur le flux PCM de Sonic Sphere, jamais sur les apps externes.
 - **Volume logiciel indépendant 0…150 %** : loi d'amplitude linéaire (150 % = +3,52 dB), pas de 5 %, curseur, mute, lissage 30 ms, limiteur anti-clipping après le gain, alerte de réduction. Indépendant des effets, de la spatialisation, MIX, SMART, EQ, normalisation et du volume Android. Persisté avec la configuration (`sonicsphere.output-state` v1), restauré sans lecture automatique. Contrôles dans l'accueil HTML, les Paramètres HTML, l'accueil Compose et les Paramètres Compose.
 - **Paramètres accessibles partout** : liens réels sur les 7 pages HTML (dont Widget), pont corrigé (gestion avant le garde d'état), pile `NavigationHistory` sans doublon avec retour réel, bouton Retour Android et restauration d'état en HTML et en Compose ; bouton Paramètres dans la barre supérieure Compose.
 - **Visualisations réparées** : scripts synthétiques supprimés, 6 styles réels en HTML et Compose (Waveform PCM + Neural Field ajoutés), réaction au flux en bypass, waveform réelle envoyée au pont, pause sans données périmées, états vides, allocations par image supprimées, FFT sautée quand l'écran n'est pas visible.
-- **Documentation** : `docs/PRODUCT_AUDIT_V073.md`, `ARCHITECTURE_V072.md`, `LOUDNESS_NORMALIZATION_V072.md`, `VOLUME_CONTROL_V072.md`, `VISUALIZATIONS_V072.md`, `NAVIGATION_VALIDATION_V072.md`, `TEST_REPORT_V072.md`, `PIXEL6A_VALIDATION_CHECKLIST.md`, `docs/releases/v0.7.3-alpha01.md`.
-- **Tests** : **346 tests JVM, 0 échec** (40 suites ; +50) ; lint 0 erreur (14 avertissements) ; builds debug + release OK ; APK Release signé versionCode 12. Validation physique Pixel 6a : **non réalisée** (checklist fournie).
+- **Documentation** : `docs/TEST_REPORT_V0731.md`, `ARCHITECTURE_V072.md`, `LOUDNESS_NORMALIZATION_V072.md`, `VOLUME_CONTROL_V072.md`, `VISUALIZATIONS_V072.md`, `NAVIGATION_VALIDATION_V072.md`, `TEST_REPORT_V072.md`, `PIXEL6A_VALIDATION_CHECKLIST.md`, `docs/releases/v0.7.3.1-alpha01.md`.
+- **Tests** : **346 tests JVM, 0 échec** (40 suites ; +50) ; lint 0 erreur (14 avertissements) ; builds debug + release OK ; APK Release signé versionCode 13. Validation physique Pixel 6a : **non réalisée** (checklist fournie).
 
 ## Nouveautés v0.7.1-alpha01 (mission « consolidation, stabilité, validation audio réelle »)
 
@@ -176,15 +176,15 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 
 - [docs/PRODUCT_AUDIT_V07.md](docs/PRODUCT_AUDIT_V07.md) — audit produit complet v0.7.0 (écarts, corrections, tests, limites, validations restantes)
 - [docs/PRODUCT_AUDIT_V06.md](docs/PRODUCT_AUDIT_V06.md) — audit produit complet v0.6.0
-- [docs/PRODUCT_AUDIT_V073.md](docs/PRODUCT_AUDIT_V073.md) — audit produit et rapport de version v0.7.3-alpha01
+- [docs/TEST_REPORT_V0731.md](docs/TEST_REPORT_V0731.md) — audit produit et rapport de version v0.7.3.1-alpha01
 - [docs/ARCHITECTURE_V072.md](docs/ARCHITECTURE_V072.md) — architecture v0.7.2 (loudness, volume, navigation, visualisations)
 - [docs/LOUDNESS_NORMALIZATION_V072.md](docs/LOUDNESS_NORMALIZATION_V072.md) — normalisation EBU R128 / true peak / tags
 - [docs/VOLUME_CONTROL_V072.md](docs/VOLUME_CONTROL_V072.md) — volume logiciel indépendant 0–150 %
 - [docs/VISUALIZATIONS_V072.md](docs/VISUALIZATIONS_V072.md) — audit et réparation des 6 visualisations
 - [docs/NAVIGATION_VALIDATION_V072.md](docs/NAVIGATION_VALIDATION_V072.md) — navigation et bouton Paramètres
-- [docs/TEST_REPORT_V072.md](docs/TEST_REPORT_V072.md) — rapport de tests v0.7.3-alpha01
+- [docs/TEST_REPORT_V072.md](docs/TEST_REPORT_V072.md) — rapport de tests v0.7.3.1-alpha01
 - [docs/PIXEL6A_VALIDATION_CHECKLIST.md](docs/PIXEL6A_VALIDATION_CHECKLIST.md) — protocole de validation physique
-- [docs/releases/v0.7.3-alpha01.md](docs/releases/v0.7.3-alpha01.md) — notes de release v0.7.3-alpha01
+- [docs/releases/v0.7.3.1-alpha01.md](docs/releases/v0.7.3.1-alpha01.md) — notes de release v0.7.3.1-alpha01
 - [docs/PRODUCT_AUDIT_V071.md](docs/PRODUCT_AUDIT_V071.md) — audit produit et rapport de version v0.7.1-alpha01
 - [docs/ARCHITECTURE_V071.md](docs/ARCHITECTURE_V071.md) — architecture v0.7.1 (séparation spatial/automation, persistance, DSP)
 - [docs/DSP_VALIDATION_V071.md](docs/DSP_VALIDATION_V071.md) — validation DSP chiffrée (48 kHz)
