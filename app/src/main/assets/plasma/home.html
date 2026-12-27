@@ -181,7 +181,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="font-mono text-mono-sm font-medium text-dark-on-surface tracking-widest uppercase whitespace-nowrap" data-design-text-token="mono-sm">SONIC SPHERE</span>
             <span id="live-dot" class="w-2 h-2 rounded-full accent-dot shrink-0"></span>
           </div>
-          <p class="font-mono text-label-sm text-dark-on-surface-variant/75 uppercase tracking-wider whitespace-nowrap" data-design-text-token="label-sm">48 KHZ · BEAT SYNC ACTIVE</p>
+          <p class="font-mono text-label-sm text-dark-on-surface-variant/75 uppercase tracking-wider whitespace-nowrap" data-design-text-token="label-sm">AUDIO IMMERSIF · SORTIE 48 KHZ</p>
         </div>
       </div>
 
@@ -212,58 +212,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <span id="power-label" class="font-mono text-mono-sm font-medium text-dark-on-surface uppercase tracking-widest" data-design-text-token="mono-sm">ON</span>
         </button>
 
-        <div class="absolute top-1 left-0 flex flex-col gap-0.5 pointer-events-none">
-          <span class="font-mono text-label-sm text-dark-on-surface-variant/60 uppercase" data-design-text-token="label-sm">LOW END</span>
-          <span class="font-mono text-mono-sm font-medium accent-text tabular-nums" data-design-text-token="mono-sm">+7.2 dB</span>
-        </div>
-        <div class="absolute top-1 right-0 flex flex-col items-end gap-0.5 pointer-events-none">
-          <span class="font-mono text-label-sm text-dark-on-surface-variant/60 uppercase" data-design-text-token="label-sm">HARMONICS</span>
-          <span class="font-mono text-mono-sm font-medium accent-rose tabular-nums" data-design-text-token="mono-sm">6 WAVES</span>
-        </div>
-      </section>
-
-      <section class="sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-md">
-        <div class="flex items-center justify-between gap-gutter-sm">
-          <span class="font-mono text-label-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">SPATIAL MATRIX</span>
-          <span class="font-mono text-label-sm accent-text uppercase whitespace-nowrap" data-design-text-token="label-sm">FOURIER WAVE RIBBONS</span>
-        </div>
-        <div class="grid grid-cols-5 gap-gutter-xs">
-          <button type="button" data-mode="3D Spatial" class="mode-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">3D</button>
-          <button type="button" data-mode="4D Motion" class="mode-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">4D</button>
-          <button type="button" data-mode="8D Orbit" class="mode-btn min-h-10 rounded-md accent-pill-active border font-mono text-mono-sm font-medium">8D</button>
-          <button type="button" data-mode="16D Multilayer" class="mode-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">16D</button>
-          <button type="button" data-mode="360 Field" class="mode-btn min-h-10 rounded-md sober-panel border font-mono text-mono-sm font-medium text-dark-on-surface-variant">360</button>
-        </div>
-
-        <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-xs border-t border-dark-outline-variant/40">
-          <div class="flex flex-col gap-1">
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-label-sm text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">BASS</span>
-              <span class="font-mono text-label-sm accent-text tabular-nums" data-design-text-token="label-sm">+6dB</span>
-            </div>
-            <div class="h-1.5 rounded-full bg-dark-surface overflow-hidden">
-              <div class="h-full w-4/5 rounded-full accent-fill"></div>
-            </div>
-          </div>
-          <div class="flex flex-col gap-1">
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-label-sm text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">CLARITY</span>
-              <span class="font-mono text-label-sm accent-rose tabular-nums" data-design-text-token="label-sm">78%</span>
-            </div>
-            <div class="h-1.5 rounded-full bg-dark-surface overflow-hidden">
-              <div class="h-full w-3/4 rounded-full accent-fill-soft"></div>
-            </div>
-          </div>
-          <div class="flex flex-col gap-1">
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-label-sm text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">SPACE</span>
-              <span class="font-mono text-label-sm accent-text tabular-nums" data-design-text-token="label-sm">92%</span>
-            </div>
-            <div class="h-1.5 rounded-full bg-dark-surface overflow-hidden">
-              <div class="h-full w-11/12 rounded-full accent-fill"></div>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section class="grid grid-cols-2 gap-gutter-sm">
@@ -275,13 +223,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <span class="material-symbols-outlined accent-text text-[20px] shrink-0">swap_horiz</span>
         </button>
 
-        <button id="smart-btn" type="button" aria-pressed="false" class="sober-panel rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm text-left cursor-pointer">
+        <a id="sound-btn" href="studio.html" class="sober-panel rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm text-left cursor-pointer">
           <div class="min-w-0">
-            <span class="font-mono text-label-sm text-dark-on-surface-variant uppercase block" data-design-text-token="label-sm">SMART AI</span>
-            <span id="smart-state" class="font-display text-title-md text-dark-on-surface-variant block" data-design-text-token="title-md">Standby</span>
+            <span class="font-mono text-label-sm text-dark-on-surface-variant uppercase block" data-design-text-token="label-sm">CONTRÔLE DU SON</span>
+            <span class="font-display text-title-md text-dark-on-surface block" data-design-text-token="title-md">Studio</span>
           </div>
-          <span id="smart-icon" class="material-symbols-outlined text-dark-on-surface-variant text-[20px] shrink-0">auto_awesome</span>
-        </button>
+          <span class="material-symbols-outlined accent-text text-[20px] shrink-0">tune</span>
+        </a>
       </section>
     </main>
 

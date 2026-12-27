@@ -190,7 +190,7 @@ object EffectSpecs {
         ParamSpec("distance", "Distance de base", 0f, 1f, 0.35f),
         ParamSpec("width", "Largeur", 0f, 1f, 0.6f),
         ParamSpec("hrtf", "Effet binaural", 0f, 1f, 0.65f),
-        ParamSpec("stereoKeep", "Stéréo conservée", 0f, 1f, 0.25f),
+        ParamSpec("stereoKeep", "Stéréo conservée", 0f, 1f, 0.7f),
         ParamSpec("phase", "Phase (0–1 tour)", 0f, 1f, 0f),
         ParamSpec("wobble", "Irrégularité", 0f, 1f, 0.15f),
         ParamSpec("rhythm", "Synchro rythmique", 0f, 1f, 0f),
@@ -203,18 +203,17 @@ object EffectSpecs {
             ParamSpec("depth", "Profondeur", 0f, 1f, 0.25f),
             ParamSpec("elevation", "Élévation", -1f, 1f, 0f),
             ParamSpec("hrtf", "Effet binaural", 0f, 1f, 0.45f),
-            ParamSpec("stereoKeep", "Stéréo conservée", 0f, 1f, 0.55f),
+            ParamSpec("stereoKeep", "Stéréo conservée", 0f, 1f, 0.75f),
         ),
         EffectType.ORBIT_4D to spatialPan.map { if (it.key == "speed") it.copy(default = 0.11f) else it },
         EffectType.ORBIT_8D to spatialPan.map {
             when (it.key) {
                 "speed" -> it.copy(default = 0.18f)
                 "rhythm" -> it.copy(default = 0.25f)
-                "stereoKeep" -> it.copy(default = 0.15f)
                 else -> it
             }
         },
-        EffectType.LAYER_16D to spatialPan.map { if (it.key == "stereoKeep") it.copy(default = 0.2f) else it },
+        EffectType.LAYER_16D to spatialPan,
         EffectType.IMMERSIVE to listOf(
             ParamSpec("width", "Largeur", 0f, 1f, 0.75f),
             ParamSpec("air", "Air / hauteur", 0f, 1f, 0.6f),
@@ -223,6 +222,7 @@ object EffectSpecs {
         EffectType.BINAURAL to listOf(
             ParamSpec("hrtf", "Effet binaural", 0f, 1f, 1f),
             ParamSpec("width", "Largeur", 0f, 1f, 0.7f),
+            ParamSpec("stereoKeep", "Stéréo conservée", 0f, 1f, 0.72f),
             ParamSpec("distance", "Distance", 0f, 1f, 0.3f),
             ParamSpec("elevation", "Élévation", -1f, 1f, 0f),
             ParamSpec("focus", "Placement gauche/droite", -1f, 1f, 0f),

@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.SystemClock
 import android.os.Looper
 import android.os.Process
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.sonicsphere.audio.CaptureStatus
@@ -141,6 +142,7 @@ data class HubState(
     val wavName: String = "",
     val energyMode: Boolean = false,
     val overlayEnabled: Boolean = false,
+    val overlayPermitted: Boolean = false,
     val activeProfileId: String? = null,
     val activeProfileName: String? = null,
     val mixConfig: MixConfig = MixConfig(),
@@ -839,6 +841,7 @@ class EngineHub private constructor(private val appContext: Context) {
             wavName = wavName,
             energyMode = energyMode,
             overlayEnabled = overlayEnabled,
+            overlayPermitted = runCatching { Settings.canDrawOverlays(appContext) }.getOrDefault(false),
             activeProfileId = activeProfileId,
             activeProfileName = activeProfileName,
             mixConfig = mixConfig,
@@ -1354,18 +1357,33 @@ class EngineHub private constructor(private val appContext: Context) {
 
     fun deleteProfile(id: String): Boolean {
         val ok = profileStore.delete(id)
-        refreshProfiles()
+        if (ok) {
+            if (activeProfileId == id) {
+                activeProfileId = null
+                activeProfileName = null
+                lastStaticSig = ""
+            }
+            refreshProfiles()
+            saveSettings()
+            post { tick() }
+        }
         return ok
     }
 
     fun duplicateProfile(id: String) {
-        profileStore.duplicate(id)
+        val copy = profileStore.duplicate(id)
         refreshProfiles()
+        if (copy != null) post { message = "Profil dupliqué : ${copy.name}"; tick() }
     }
 
     fun renameProfile(id: String, name: String) {
-        profileStore.rename(id, name)
-        refreshProfiles()
+        val updated = profileStore.rename(id, name)
+        if (updated != null) {
+            if (activeProfileId == id) activeProfileName = updated.name
+            refreshProfiles()
+            saveSettings()
+            post { tick() }
+        }
     }
 
     fun importProfileJson(json: String): ImportResult {
@@ -1690,21 +1708,49 @@ class EngineHub private constructor(private val appContext: Context) {
         post {
             val intent = Intent(appContext, com.sonicsphere.overlay.OverlayService::class.java)
             if (enabled) {
+                // The permission is checked before starting the foreground service; without it
+                // Android would refuse the overlay window. Open the system settings page so the
+                // user can grant it, and explain what happened.
+                if (!runCatching { Settings.canDrawOverlays(appContext) }.getOrDefault(false)) {
+                    overlayEnabled = false
+                    message = "Autorisez « Afficher par-dessus les autres applications » pour Sonic Sphere, puis réactivez l'overlay."
+                    openOverlayPermissionSettings()
+                    tick()
+                    return@post
+                }
                 intent.action = com.sonicsphere.overlay.OverlayService.ACTION_SHOW
                 overlayEnabled = try {
-                    appContext.startService(intent)
+                    // Foreground service (type specialUse): the overlay and its controls stay alive
+                    // while other apps are in front, without relying on the audio service.
+                    ContextCompat.startForegroundService(appContext, intent)
+                    message = "Overlay activé"
                     true
                 } catch (t: Throwable) {
                     Log.w(TAG, "overlay start failed", t)
-                    message = "Android a refusé d'afficher l'overlay."
+                    message = "Android a refusé d'afficher l'overlay : ${t.javaClass.simpleName}"
                     false
                 }
             } else {
                 overlayEnabled = false
-                intent.action = com.sonicsphere.overlay.OverlayService.ACTION_HIDE
-                try { appContext.startService(intent) } catch (_: Throwable) {}
+                try { appContext.stopService(intent) } catch (_: Throwable) {}
+                message = "Overlay désactivé"
             }
             tick()
+        }
+    }
+
+    /** Opens the Android "Display over other apps" settings page for Sonic Sphere. */
+    fun openOverlayPermissionSettings() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + appContext.packageName),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(intent)
+        } catch (t: Throwable) {
+            Log.w(TAG, "overlay permission settings unavailable", t)
+            message = "Réglages d'overlay introuvables sur cet appareil."
+            post { tick() }
         }
     }
 
@@ -2033,13 +2079,22 @@ class EngineHub private constructor(private val appContext: Context) {
         }
     }
 
-    /** "+ NEW PRESET" on the HTML Presets page: saves the current engine state under a unique default name. */
-    fun savePresetQuick() {
+    /**
+     * "+ NEW PRESET" on the HTML Presets page: saves the current engine state. When [name] is
+     * given and not blank it is used (trimmed), otherwise a unique default name is generated.
+     */
+    fun savePresetQuick(name: String? = null) {
         post {
-            val names = profileStore.all().map { it.name }.toSet()
-            var n = 1
-            while ("Preset $n" in names) n++
-            saveCurrentProfile("Preset $n", "Enregistré depuis la page Presets")
+            val chosen = name?.trim()?.take(60)?.ifEmpty { null }
+            val finalName = chosen ?: run {
+                val names = profileStore.all().map { it.name.lowercase() }.toSet()
+                var n = 1
+                while ("preset $n" in names) n++
+                "Preset $n"
+            }
+            val saved = saveCurrentProfile(finalName, "Enregistré depuis la page Presets")
+            message = "Profil « ${saved.name} » enregistré"
+            tick()
         }
     }
 

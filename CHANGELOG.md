@@ -3,6 +3,30 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.4-alpha01] - 2026-12-27
+
+Version sur branche `v0.7.4-alpha01` (non fusionnée dans `main`). APK Release signé localement : `SonicSphere.apk`, 27 524 705 octets, SHA-256 `137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd`, versionCode 14. **366 tests JVM, 0 échec** ; lint 0 erreur / 15 avertissements. Validation appareil et écoute réelle : **non réalisées**. Docs : `docs/AUDIT_V074.md`, `docs/RELEASE_NOTES_V074.md`, `docs/TEST_REPORT_V074.md`, `docs/OPEN_SOURCE_RESEARCH_V074.md`, `docs/releases/v0.7.4-alpha01.md`.
+
+### Corrigé
+- **Spatialisation 3D/4D/8D/16D/360/BINAURAL** : `SpatialUnit` réécrit — pan à puissance constante borné + lit constant (l'oreille opposée garde ≥ ~28 % du centre, plus de canal muet à ±90°), side original conservé à 70–75 % et non filtré, distance `1/(1+0,5·d)` (≤ −4,5 dB), air 18 → 7,5 kHz, ombre 18 → 6 kHz, ITD ≤ 0,45 ms, lissage par blocs. `EngineCore` lit `stereoKeep` pour SPATIAL_3D et BINAURAL (suppression du ×0,35). Immersive 360 : réflexions précoces découplées L/R sans copie anti-phase du mid.
+- **Modes retunés** : 3D = placement statique (`focus 0,25`, aucun mouvement) ; 4D/8D/16D mixes et rayons rééquilibrés, réverbérations 10 % / 8 % / 6 %, crossfeed discret ; HORIZON adouci ; textes `howItWorks`/`limits` mis à jour.
+- **SMART** : hold 1,5 s / dwell 6 s (défauts 1,2 s / 4,5 s) ; le silence maintient le profil, gèle le mouvement et baisse l'intensité (au lieu de revenir au neutre) ; intensité lissée ≤ 0,08/tick ; `stableForMs` et `recentSwitches` ajoutés ; raison silence corrigée.
+- **Visualiseurs** : `PlasmaControl.visualKey` accepte les clés `sonic_core` / `spectrum` / `orbital` (Harmonic Plasma, Radial Spectrum, Sonar Rings réparés).
+- **Presets** : renommage inline, duplication, suppression confirmée, création nommée via la page HTML ; presets système `ap_*` protégés et listés séparément ; `EngineHub` met à jour `activeProfileName`/`activeProfileId` et republie l'état.
+- **Overlay** : service de premier plan `specialUse` (permission + sous-type + notification), vérification `Settings.canDrawOverlays` avant démarrage et ouverture de `ACTION_MANAGE_OVERLAY_PERMISSION`, carte Overlay dans Paramètres, `stopService`/`stopForeground` à la désactivation.
+- **Accueil** : suppression des jauges/valeurs factices et du panneau SPATIAL MATRIX ; carte « Contrôle du son » vers Studio ; volume compact seulement sur Home.
+
+### Ajouté
+- Page Modes : catalogue des 30 modes réels groupé par catégorie (description, fonctionnement, limites), activation réelle (`modeId`), panneau Automatisation SMART/MIX, intensité globale 0–150 %.
+- Panneau « Contrôle du son » dans Studio (volume, basses, clarté, spatialisation, intensité).
+- JSON d'état : `modes`, `builtInPresets`, `masterIntensity`, `automation`, `overlayEnabled`, `overlayPermitted`, `description` des presets.
+- `V074RegressionTest` (5 tests : oreille jamais muette, plafond/niveau, clés visualiseurs + `modeIdFor`, SMART silence, lissage intensité).
+- `docs/OPEN_SOURCE_RESEARCH_V074.md` (13 projets, licences, activité, Android) ; aucune dépendance ajoutée.
+
+### Limites
+- Écoute réelle, rendu WebView, overlay sur appareil, capture externe réelle, latence/CPU : **non vérifiés** (aucun appareil). Voir `docs/TEST_REPORT_V074.md`.
+- HRTF-lite paramétrique uniquement ; pas de HRTF mesurée ni de décodage/certification Dolby Atmos (le profil « Atmos-inspired » reste non certifié).
+
 ## [0.7.3.1-alpha01] - 2026-12-26
 
 Version de stabilisation sur branche `v0.7.3.1-alpha01`. APK Release signé localement : `SonicSphere.apk`, 27 520 773 octets, SHA-256 `044a6595a0dc077f69e1ed113f0e9c8af56c59e9809e5916f6e87983146ebe3a`, versionCode 13. **361 tests JVM, 0 échec** ; lint 0 erreur / 14 avertissements. Validation appareil : non réalisée.

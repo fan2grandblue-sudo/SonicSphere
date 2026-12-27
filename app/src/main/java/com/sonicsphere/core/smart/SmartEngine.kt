@@ -466,9 +466,9 @@ data class SmartConfig(
     /** Confidence below which SMART keeps its current choice. */
     val minConfidence: Float = 0.45f,
     /** How long a new candidate must stay stable before it is applied. */
-    val holdMs: Long = 1200L,
+    val holdMs: Long = 1500L,
     /** Minimum time between two profile switches. */
-    val minDwellMs: Long = 4500L,
+    val minDwellMs: Long = 6000L,
     /** When true, SMART keeps the locked profile and only explains measurements. */
     val locked: Boolean = false,
     /** Manual profile lock (overrides decisions when set and [locked] is true). */
@@ -514,6 +514,10 @@ data class SmartDecision(
     val environmentDiffusion: Float = 0f,
     /** Profile currently waiting for hysteresis, if any (for explainability). */
     val pendingProfile: ModeId? = null,
+    /** How long the pending candidate has been stable (0 when none is pending). */
+    val stableForMs: Long = 0L,
+    /** Number of accepted profile switches during the last 60 s (anti-oscillation indicator). */
+    val recentSwitches: Int = 0,
 )
 
 /** Entry of the local SMART history. */
@@ -679,14 +683,22 @@ class SmartEngine(val sampleRate: Int = 48000) {
             return decided
         }
 
-        // Same profile as the current one: update explanation and intensity in place (no history noise).
+        // Same profile as the current one: update explanation and smooth intensity in place
+        // (no history noise, no abrupt parameter jumps; ~0.08 per 20 Hz tick max).
         if (candidate.profile == prev.profile) {
             candidateProfile = null
             pendingCandidate = null
+            val targetIntensity = if (config.adaptiveIntensity) candidate.intensity else prev.intensity
+            val delta = targetIntensity - prev.intensity
+            val nextIntensity = when {
+                abs(delta) < 0.015f -> prev.intensity
+                delta > 0f -> prev.intensity + minOf(delta, 0.08f)
+                else -> prev.intensity + maxOf(delta, -0.08f)
+            }.coerceIn(0.2f, 1f)
             val updatedBase = prev.copy(
-                intensity = candidate.intensity,
+                intensity = nextIntensity,
                 reason = candidate.reason,
-                confidence = candidate.confidence,
+                confidence = if (abs(nextIntensity - targetIntensity) < 0.08f) candidate.confidence else prev.confidence,
                 content = candidate.content,
                 freezeMotion = candidate.freezeMotion,
                 clippingWarning = candidate.clippingWarning,
@@ -700,6 +712,28 @@ class SmartEngine(val sampleRate: Int = 48000) {
                 addEvent("Maintien", updated, nowMs)
             }
             return updated
+        }
+
+        // Silence / pause: never switch profile just because the signal stopped. Keep the current
+        // processing, freeze motion, lower the intensity gently and explain why.
+        if (candidate.content == ContentClass.SILENCE) {
+            candidateProfile = null
+            pendingCandidate = null
+            val calm = prev.copy(
+                intensity = (prev.intensity - 0.06f).coerceAtLeast(0.35f),
+                reason = "Silence ou pause détecté : profil maintenu, mouvement gelé, intensité réduite",
+                confidence = candidate.confidence,
+                content = candidate.content,
+                freezeMotion = true,
+                clippingWarning = candidate.clippingWarning,
+                weakSignal = candidate.weakSignal,
+                timestampMs = nowMs,
+                metrics = m,
+            )
+            val held = decorate(calm, m, env, lastChangeReason)
+            currentDecision = held
+            if (prev.content != held.content) addEvent("Maintien (silence)", held, nowMs)
+            return held
         }
 
         // Hysteresis: a new candidate must stay stable before any change is accepted.
@@ -779,6 +813,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
         environmentWidth = envWidth,
         environmentDiffusion = envDiffusion,
         pendingProfile = pendingCandidate,
+        stableForMs = if (pendingCandidate != null && d.timestampMs > 0L) (d.timestampMs - candidateSinceMs).coerceAtLeast(0L) else 0L,
+        recentSwitches = switchTimes.count { d.timestampMs > 0L && d.timestampMs - it < 60_000L },
     )
 
     private fun commit(candidate: SmartDecision, nowMs: Long, label: String): SmartDecision {
@@ -895,7 +931,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         // 1. Silence / pause.
         if (m.silenceMs >= 1500L || m.rmsDb < -55f + shift * 0.5f) {
             val conf = DspMath.clamp((m.silenceMs / 3000f).coerceAtLeast(0.3f) + 0.2f, 0.3f, 0.95f)
-            return decision(defaultProfile, 0.35f, "Silence ou pause détecté : mouvement gelé, retour progressif au neutre", conf, ContentClass.SILENCE, freeze = true)
+            return decision(defaultProfile, 0.35f, "Silence ou pause détecté : mouvement gelé, profil maintenu, intensité réduite", conf, ContentClass.SILENCE, freeze = true)
         }
 
         // 2. Clipping: never aggravate, reduce intensity.

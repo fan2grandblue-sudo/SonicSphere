@@ -518,12 +518,16 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             types += l.type
             when (l.type) {
                 EffectType.SPATIAL_3D -> if (spatial.size < MAX_SPATIAL) {
+                    // v0.7.4: static placement (no motion at all). A fixed, gentle lateral offset of
+                    // the image (≈ 0.16 pan, ~2 dB inter-ear level difference) gives 3D a real static
+                    // identity distinct from bypass without any orbiting; the original side signal
+                    // is kept at stereoKeep so the stereo image is not narrowed.
                     spatial += SpatialPlan(
                         slot = spatial.size, type = l.type, mix = m, gain = g, moving = false,
-                        speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
+                        speedHz = 0f, radius = l.param("width", 0.6f) * 0.55f, depth = 0f, elevationAmount = l.param("elevation", 0f),
                         baseDistance = l.param("depth", 0.25f), focus = l.param("focus", 0f),
-                        stereoKeep = l.param("width", 0.6f), hrtf = l.param("hrtf", 0.45f),
-                        phaseRad = 0f, wobble = 0f, rhythm = 0f,
+                        stereoKeep = l.param("stereoKeep", l.param("width", 0.6f)), hrtf = l.param("hrtf", 0.45f),
+                        phaseRad = 0.5f, wobble = 0f, rhythm = 0f,
                     )
                 }
                 EffectType.BINAURAL -> if (spatial.size < MAX_SPATIAL) {
@@ -531,7 +535,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                         slot = spatial.size, type = l.type, mix = m, gain = g, moving = false,
                         speedHz = 0f, radius = 0f, depth = 0f, elevationAmount = l.param("elevation", 0f),
                         baseDistance = l.param("distance", 0.3f), focus = l.param("focus", 0f),
-                        stereoKeep = l.param("width", 0.7f) * 0.35f, hrtf = l.param("hrtf", 1f),
+                        stereoKeep = l.param("stereoKeep", l.param("width", 0.7f)), hrtf = l.param("hrtf", 1f),
                         phaseRad = 0f, wobble = 0f, rhythm = 0f,
                     )
                 }
@@ -541,7 +545,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                         speedHz = l.param("speed", 0.15f), radius = l.param("radius", 0.8f),
                         depth = l.param("depth", 0.35f), elevationAmount = l.param("elevation", 0.25f),
                         baseDistance = l.param("distance", 0.35f), focus = 0f,
-                        stereoKeep = l.param("stereoKeep", 0.25f), hrtf = l.param("hrtf", 0.65f),
+                        stereoKeep = l.param("stereoKeep", 0.7f), hrtf = l.param("hrtf", 0.65f),
                         phaseRad = l.param("phase", 0f) * DspMath.TWO_PI, wobble = l.param("wobble", 0.15f),
                         rhythm = l.param("rhythm", 0f),
                     )

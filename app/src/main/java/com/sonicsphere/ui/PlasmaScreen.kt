@@ -108,16 +108,23 @@ object PlasmaControl {
         else -> null
     }
 
-    /** Maps a visualizer style button (plasma / particles / bars / rings) to a real visualizer key. */
+    /**
+     * Maps a visualizer button label/style OR an engine visualizer key to the real engine key.
+     * v0.7.4 fix: bridge.js sends engine keys (sonic_core, spectrum, orbital); before this fix
+     * they were rejected, so Harmonic Plasma, Radial Spectrum and Sonar Rings never changed.
+     */
     fun visualKey(style: String): String? = when (style.trim().lowercase()) {
-        "plasma" -> "sonic_core"
+        "plasma", "sonic_core" -> "sonic_core"
         "particles" -> "particles"
-        "bars" -> "spectrum"
-        "rings" -> "orbital"
+        "bars", "spectrum" -> "spectrum"
+        "rings", "orbital" -> "orbital"
         "waveform" -> "waveform"
         "neural" -> "neural"
         else -> null
     }
+
+    /** Resolves a modal mode id (enum name sent by the HTML Modes page) to its real mode. */
+    fun modeIdFor(name: String): ModeId? = ModeId.entries.firstOrNull { it.name == name.trim() }
 
     /**
      * Resolves a clicked href / file URL to one of the 7 supplied Plasma pages.
@@ -161,6 +168,9 @@ object PlasmaControl {
         when (kind) {
             "power" -> if (arg == "on") { hub.play(); hub.setBypass(false) } else hub.setBypass(true)
             "mode" -> modeForCode(arg)?.let { hub.selectMode(it) }
+            "modeId" -> modeIdFor(arg)?.let { hub.selectMode(it) }
+            "masterIntensity" -> hub.setMasterIntensity((arg.toFloatOrNull() ?: 100f) / 100f)
+            "mix" -> if (arg == "on") hub.startMix() else hub.stopMix()
             "bass" -> hub.setQuickTone((arg.toFloatOrNull() ?: 0f).coerceIn(0f, 12f), s.quickClarity, s.quickSpace)
             "clarity" -> hub.setQuickTone(s.quickBassDb, (arg.toFloatOrNull() ?: 0f).coerceIn(0f, 1f), s.quickSpace)
             "space" -> hub.setQuickTone(s.quickBassDb, s.quickClarity, (arg.toFloatOrNull() ?: 0f).coerceIn(0f, 1f))
@@ -187,6 +197,15 @@ object PlasmaControl {
             "bt" -> hub.setUiPref("bt", arg)
             "color" -> if (arg in setOf("azure", "nebula", "cyan", "ember")) hub.setAccent(arg)
             "savePreset" -> hub.savePresetQuick()
+            "savePresetNamed" -> hub.savePresetQuick(arg)
+            "renamePreset" -> {
+                val parts = arg.split("|", limit = 2)
+                if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) hub.renameProfile(parts[0], parts[1])
+            }
+            "deletePreset" -> if (arg.isNotBlank()) hub.deleteProfile(arg)
+            "duplicatePreset" -> if (arg.isNotBlank()) hub.duplicateProfile(arg)
+            "overlay" -> hub.setOverlayEnabled(arg == "on")
+            "overlayPermission" -> hub.openOverlayPermissionSettings()
             // v0.5 local music mini-player (bridge.js, home.html)
             "musicPlayPause" -> hub.musicPlayPause()
             "musicNext" -> hub.musicNext()
@@ -264,6 +283,7 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
         val c = JSONObject()
         c.put("id", p.id)
         c.put("name", p.name)
+        c.put("description", p.description)
         val detail = buildString {
             append(p.modeId.name.lowercase().replace('_', ' '))
             if (p.layers.isNotEmpty()) append(" · ").append(p.layers.size).append(if (p.layers.size > 1) " couches" else " couche")
@@ -272,6 +292,37 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
         custom.put(c)
     }
     o.put("customPresets", custom)
+    // Built-in audio presets (protected: can be loaded and duplicated, never renamed/deleted).
+    val builtIns = JSONArray()
+    for (p in profiles) {
+        if (!p.builtIn || !p.id.startsWith("ap_")) continue
+        val b = JSONObject()
+        b.put("id", p.id)
+        b.put("name", p.name)
+        b.put("description", p.description)
+        builtIns.put(b)
+    }
+    o.put("builtInPresets", builtIns)
+    // Complete catalogue of modes (name, category, explanation, limits) for the Modes page.
+    val modesArr = JSONArray()
+    for (spec in com.sonicsphere.core.modes.Modes.all) {
+        val m = JSONObject()
+        m.put("id", spec.id.name)
+        m.put("name", spec.name)
+        m.put("category", spec.category.label)
+        m.put("tagline", spec.tagline)
+        m.put("description", spec.description)
+        m.put("howItWorks", spec.howItWorks)
+        m.put("limits", spec.limits)
+        m.put("disclaimer", spec.disclaimer ?: JSONObject.NULL)
+        m.put("bypass", spec.bypass)
+        modesArr.put(m)
+    }
+    o.put("modes", modesArr)
+    o.put("masterIntensity", state.masterIntensity.toDouble())
+    o.put("automation", state.automation)
+    o.put("overlayEnabled", state.overlayEnabled)
+    o.put("overlayPermitted", state.overlayPermitted)
     // v0.5 local music player (real state only; position rounded to 0.5 s so unchanged pushes stay small)
     o.put("musicAvailable", state.musicAvailable)
     o.put("musicActive", state.musicActive)

@@ -2,10 +2,15 @@ package com.sonicsphere.overlay
 
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.PixelFormat
@@ -27,6 +32,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.sonicsphere.R
 import com.sonicsphere.core.profiles.Profile
 import com.sonicsphere.service.EngineHub
@@ -59,6 +66,8 @@ class OverlayService : Service() {
         const val ACTION_HIDE = "com.sonicsphere.action.OVERLAY_HIDE"
 
         private const val PREFS = "sonic_sphere_prefs"
+        private const val CHANNEL_ID = "sonic_overlay"
+        private const val NOTIF_ID = 4102
         private const val KEY_X = "overlay_x"
         private const val KEY_Y = "overlay_y"
         private const val KEY_COLLAPSED = "overlay_collapsed"
@@ -187,14 +196,47 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
         try {
+            // Foreground service promotion (Android 8+): keeps the overlay alive above other
+            // apps even when no audio service is running. Must happen within 5 s of start.
+            promoteToForeground()
             showOverlay()
             startCollectors()
         } catch (t: Throwable) {
             Log.e(TAG, "overlay could not be displayed", t)
             removeOverlay()
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** v0.7.4: promotes the overlay to a foreground service with a low-importance notification. */
+    private fun promoteToForeground() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL_ID) == null) {
+            val ch = NotificationChannel(CHANNEL_ID, getString(R.string.ow_overlay_title), NotificationManager.IMPORTANCE_LOW)
+            ch.description = "Contrôle flottant Sonic Sphere au-dessus des autres applications"
+            ch.setShowBadge(false)
+            nm.createNotificationChannel(ch)
+        }
+        val openIntent = Intent().setClassName(packageName, "com.sonicsphere.ui.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val open = PendingIntent.getActivity(
+            this, 0, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_sphere)
+            .setContentTitle(getString(R.string.ow_overlay_title))
+            .setContentText("Overlay flottant actif — toucher pour ouvrir Sonic Sphere")
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+        val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        ServiceCompat.startForeground(this, NOTIF_ID, notif, type)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -213,6 +255,7 @@ class OverlayService : Service() {
         collectorsStarted = false
         // Whatever stopped the service (user, missing permission, error), the hub must not keep
         // claiming that the overlay is enabled.
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         if (::hub.isInitialized) runCatching { hub.onOverlayClosedByUser() }
         super.onDestroy()
     }

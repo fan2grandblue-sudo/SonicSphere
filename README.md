@@ -1,31 +1,42 @@
 # Sonic Sphere
 
-## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3.1-alpha01/SonicSphere.apk)
+## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.4-alpha01/SonicSphere.apk)
 
-[![Version](https://img.shields.io/badge/version-0.7.2--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.3.1-alpha01)
+[![Version](https://img.shields.io/badge/version-0.7.4--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.4-alpha01)
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
 
 **Téléchargement direct (APK Release signé) :**  
-👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3.1-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3.1-alpha01/SonicSphere.apk)** 👈
+👉 **[https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.4-alpha01/SonicSphere.apk](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.4-alpha01/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.3.1-alpha01`** (versionCode 13)  
-SHA-256 : `044a6595a0dc077f69e1ed113f0e9c8af56c59e9809e5916f6e87983146ebe3a` (27 520 773 octets ; fichier `SonicSphere.apk.sha256` joint à la release)  
-L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.7.3.1-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : `docs/releases/v0.7.3.1-alpha01.md` et `docs/TEST_REPORT_V0731.md` §H).
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.7.4-alpha01`** (versionCode 14)  
+SHA-256 : `137002dfb7989f9b66f2f9fa4fb39b19c01104f7a60c6c9ec165f9c6d2dd5ecd` (27 524 705 octets ; fichier `SonicSphere.apk.sha256` joint à la release)  
+L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.7.4-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : `docs/releases/v0.7.4-alpha01.md` et `docs/TEST_REPORT_V074.md`).
 
-> Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.7.3.1-alpha01`.
+> Les releases v0.5.1+ sont marquées **pré-release** (alpha) : la « dernière release » GitHub affiche donc v0.5.0-alpha01. Les liens ci-dessus pointent directement sur le tag `v0.7.4-alpha01`.
 
-**Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, 29 modes, MIX, SMART, Auto EQ), un **lecteur de musique local** (import sans copie, file d'attente, lecture en arrière-plan avec MediaSession et notification, A/B fiable dans tous les modes, SMART sur PCM réel), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
+**Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, 30 modes, MIX, SMART, Auto EQ), un **lecteur de musique local** (import sans copie, file d'attente, lecture en arrière-plan avec MediaSession et notification, A/B fiable dans tous les modes, SMART sur PCM réel), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant en service de premier plan (`specialUse`) et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
 
-**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.7.1-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.3.1-alpha01) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Rapport d'audit v0.7.2 :** [docs/TEST_REPORT_V0731.md](docs/TEST_REPORT_V0731.md).
+**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.7.4-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.7.4-alpha01) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Rapport d'audit v0.7.4 :** [docs/TEST_REPORT_V074.md](docs/TEST_REPORT_V074.md).
 
 ## Installer sur Android
 
-1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.3.1-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
+1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.7.4-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
 2. Ouvrez le fichier téléchargé. Si Android le demande, autorisez l'installation depuis cette source.
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
 4. Au premier lancement, l'accueil affiche la barre **« Importer de la musique — Appuyer pour importer »** : touchez-la → **+ Importer** → choisissez vos fichiers audio (MP3, M4A/AAC, OGG/Vorbis, FLAC, WAV ; aucune copie). Touchez un morceau pour l'écouter ; autorisez les notifications au premier lancement de la lecture pour voir les commandes média. Sans fichier importé, l'orbe **ON** lance le générateur interne (démo, aucune permission nécessaire). Appui long sur le logo → tiroir **Outils Sonic Sphere** (MIX, SMART détaillé, Appareils, Diagnostic, Guide, overlay, démo).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 13 > 10). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit correspondre au fichier `SonicSphere.apk.sha256` joint à la release.
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 14 > 13). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit correspondre au fichier `SonicSphere.apk.sha256` joint à la release.
+
+## Nouveautés v0.7.4-alpha01 (restauration audio, régressions, refonte UX)
+
+- **Spatialisation réécrite** : pan à puissance constante **borné** + lit constant (plus aucun canal muet à ±90°), composante latérale d'origine conservée à 70–75 % et non filtrée, distance douce ≤ −4,5 dB (au lieu de −8,6 dB), filtre d'air 18 → 7,5 kHz (au lieu de 3,2 kHz), ITD ≤ 0,45 ms (au lieu de 0,68 ms), lissage par blocs. BINAURAL ne réduit plus la stéréo ×0,35. Immersive 360 : réflexions précoces découplées L/R (12,5 / 21,3 ms) sans copie anti-phase du centre. 3D = placement statique (`focus 0,25`, aucun mouvement) ; 4D/8D/16D retunés avec leurs vraies trajectoires/layers.
+- **SMART stabilisé** : maintien candidat 1,5 s, intervalle minimal 6 s (+ garde si ≥ 3 switches/60 s) ; le silence **maintient le profil**, gèle le mouvement et abaisse doucement l'intensité (plus de retour au neutre) ; intensité lissée ≤ 0,08/tick ; `stableForMs` et `recentSwitches` exposés. Voice Anchor reste une heuristique, MIX et SMART restent distincts.
+- **Visualiseurs réparés** : `PlasmaControl.visualKey` accepte les clés moteur envoyées par `bridge.js` (`sonic_core`, `spectrum`, `orbital`) — Harmonic Plasma, Radial Spectrum et Sonar Rings répondent enfin au clic.
+- **Presets gérables** : création nommée, renommage inline, duplication, suppression avec confirmation ; presets système `ap_*` distingués et protégés ; profil actif mis à jour après renommage/suppression ; persistance conservée.
+- **UX** : accueil épuré (SPATIAL MATRIX et jauges factices supprimés, carte Contrôle du son, volume compact) ; page Modes = catalogue complet des **30 modes réels** groupé par catégorie avec description/fonctionnement/limites, activation réelle, intensité globale et panneau Automatisation SMART/MIX ; panneau « Contrôle du son » dans Studio ; normalisation/limiteur dans Paramètres.
+- **Overlay** : `OverlayService` en service de premier plan `specialUse` (notification basse priorité, `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`), vérification `Settings.canDrawOverlays` et ouverture des réglages si besoin, carte Overlay dans Paramètres.
+- **Open source** : 13 projets étudiés (`docs/OPEN_SOURCE_RESEARCH_V074.md`) ; aucune nouvelle dépendance intégrée dans cette alpha ; libmysofa/Steam Audio/Oboe/Media3/SpeexDSP retenus pour une étude future.
+- **Tests et build** : **366 tests JVM, 0 échec** (dont `V074RegressionTest`) ; lint 0 erreur / 15 avertissements ; Debug 35 552 343 o, Release 27 524 705 o signé v2 ; **aucune validation audio réelle ni appareil** — voir `docs/TEST_REPORT_V074.md` et `docs/AUDIT_V074.md`.
 
 ## Nouveautés v0.7.3.1-alpha01 (mission « Audio Enhancement »)
 

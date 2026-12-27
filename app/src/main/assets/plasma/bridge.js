@@ -215,31 +215,80 @@
   }
   if (page === 'home') buildMusicBar();
 
+  function escHtml(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  // v0.7.4: the Modes page lists the complete real catalogue (30 modes), grouped by category,
+  // with description, how it works and limits. Each card activates the real engine mode.
   function renderModes(s) {
     var badge = $('modes-active-badge');
-    if (!badge) return;
-    var code = CODE_MODES[s.mode] || null;
-    var activeCard = null;
-    qsa('.mode-card').forEach(function (c) {
-      var active = !!(code && c.dataset.code === code);
-      if (active) activeCard = c;
-      c.className = 'mode-card ' + (active ? 'sober-panel-active' : 'sober-panel') + ' rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm text-left cursor-pointer';
-      var st = c.querySelector('.mode-status');
-      if (st) {
-        st.textContent = active ? 'ACTIVE' : 'SELECT';
-        st.className = 'mode-status font-mono text-label-sm ' + (active ? 'accent-rose' : 'text-dark-on-surface-variant') + ' uppercase shrink-0';
+    var list = $('mode-list');
+    var modes = s.modes || [];
+    if (list && modes.length) {
+      var sig = modes.map(function (m) { return m.id; }).join(',');
+      if (list.dataset.sonicSig !== sig) {
+        list.dataset.sonicSig = sig;
+        list.innerHTML = '';
+        var lastCat = '';
+        modes.forEach(function (m) {
+          if (m.category !== lastCat) {
+            lastCat = m.category;
+            var h = document.createElement('div');
+            h.className = 'font-mono text-label-sm accent-rose uppercase tracking-wider pt-2';
+            h.textContent = m.category || '';
+            list.appendChild(h);
+          }
+          var card = document.createElement('div');
+          card.className = 'mode-row sober-panel rounded-lg border p-gutter-md flex flex-col gap-1 cursor-pointer';
+          card.dataset.id = m.id;
+          card.setAttribute('role', 'button');
+          card.tabIndex = 0;
+          var head = document.createElement('div');
+          head.className = 'flex items-center justify-between gap-gutter-sm';
+          var left = document.createElement('div');
+          left.className = 'min-w-0';
+          var nm = document.createElement('span');
+          nm.className = 'font-display text-title-md text-dark-on-surface block';
+          nm.textContent = m.name || '';
+          var tg = document.createElement('span');
+          tg.className = 'font-body text-body-sm text-dark-on-surface-variant block';
+          tg.textContent = m.tagline || '';
+          left.appendChild(nm); left.appendChild(tg);
+          var st = document.createElement('span');
+          st.className = 'mode-status font-mono text-label-sm uppercase shrink-0';
+          head.appendChild(left); head.appendChild(st);
+          card.appendChild(head);
+          var det = document.createElement('details');
+          det.className = 'mt-1';
+          det.innerHTML = '<summary class="font-mono text-label-sm accent-text uppercase cursor-pointer">Fonctionnement et limites</summary>' +
+            '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1">' + escHtml(m.description) + '</p>' +
+            '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Fonctionnement : </span>' + escHtml(m.howItWorks) + '</p>' +
+            '<p class="font-body text-body-sm text-dark-on-surface-variant mt-1"><span class="text-dark-on-surface">Limites : </span>' + escHtml(m.limits) + '</p>' +
+            (m.disclaimer ? '<p class="font-mono text-label-sm accent-rose mt-1">' + escHtml(m.disclaimer) + '</p>' : '');
+          card.appendChild(det);
+          list.appendChild(card);
+        });
       }
-    });
-    var pTitle = $('preview-title'), pDesc = $('preview-desc');
-    if (activeCard) {
-      badge.textContent = (activeCard.dataset.code || '') + ' ACTIVE';
-      if (pTitle) pTitle.textContent = activeCard.dataset.title || '';
-      if (pDesc) pDesc.textContent = activeCard.dataset.desc || '';
-    } else {
-      badge.textContent = String(s.modeName || '').toUpperCase();
-      if (pTitle) pTitle.textContent = s.modeName || '';
-      if (pDesc) pDesc.textContent = 'Mode actif hors des cinq cartes Plasma. Catalogue complet : appui long sur le logo → Modes.';
     }
+    var active = modes.filter(function (m) { return m.id === s.mode; })[0] || null;
+    if (list) {
+      qsa('.mode-row', list).forEach(function (c) {
+        var on = c.dataset.id === s.mode;
+        c.className = 'mode-row rounded-lg border p-gutter-md flex flex-col gap-1 cursor-pointer ' + (on ? 'sober-panel-active' : 'sober-panel');
+        var st = c.querySelector('.mode-status');
+        if (st) {
+          st.textContent = on ? 'ACTIF' : 'ACTIVER';
+          st.className = 'mode-status font-mono text-label-sm uppercase shrink-0 ' + (on ? 'accent-rose' : 'text-dark-on-surface-variant');
+        }
+      });
+    }
+    var pTitle = $('preview-title'), pDesc = $('preview-desc');
+    if (badge) badge.textContent = String(active ? active.name : (s.modeName || '')).toUpperCase();
+    if (pTitle) pTitle.textContent = active ? active.name : (s.modeName || '');
+    if (pDesc) pDesc.textContent = active ? active.tagline : 'Mode actif hors catalogue.';
   }
 
   function renderStudio(s) {
@@ -277,54 +326,93 @@
     });
   }
 
+  // v0.7.4: complete preset management. Built-in profiles are listed as protected (load or
+  // duplicate only). User profiles can be loaded, renamed, duplicated and deleted inline.
   function renderPresets(s) {
     var badge = $('preset-badge');
     if (!badge) return;
     var nameById = {};
     Object.keys(PRESET_IDS).forEach(function (n) { nameById[PRESET_IDS[n]] = n; });
+    if (!presetEls.sec) presetEls.sec = findSection('CUSTOM SAVED');
+    if (!presetEls.sec) return;
+    // The four featured built-in presets (static cards in the page).
     qsa('.preset-card').forEach(function (c) {
-      if (c.dataset.custom === '1') return;
+      if (c.dataset.custom === '1' || c.dataset.builtin === '1') return;
       var id = PRESET_IDS[c.dataset.name];
       if (!id) return;
       var active = s.profileId === id;
       c.className = 'preset-card ' + (active ? 'sober-panel-active' : 'sober-panel') + ' rounded-lg border p-gutter-md flex flex-col gap-gutter-xs text-left cursor-pointer';
       var tag = c.querySelector('.preset-tag');
-      if (tag) {
-        tag.textContent = active ? 'ACTIVE' : 'LOAD';
-        tag.className = 'preset-tag font-mono text-label-sm ' + (active ? 'accent-rose' : 'text-dark-on-surface-variant') + ' uppercase';
-      }
+      if (tag) { tag.textContent = active ? 'ACTIVE' : 'LOAD'; tag.className = 'preset-tag font-mono text-label-sm ' + (active ? 'accent-rose' : 'text-dark-on-surface-variant') + ' uppercase'; }
     });
+    // Other built-in audio profiles: protected against rename/delete.
+    var featured = {}; Object.keys(PRESET_IDS).forEach(function (n) { featured[PRESET_IDS[n]] = true; });
+    var others = (s.builtInPresets || []).filter(function (p) { return !featured[p.id]; });
+    var extraBox = $('sonic-builtin-extra');
+    if (!extraBox && others.length) {
+      extraBox = document.createElement('div');
+      extraBox.id = 'sonic-builtin-extra';
+      extraBox.className = 'flex flex-col gap-gutter-sm pt-2';
+      presetEls.sec.parentNode.insertBefore(extraBox, presetEls.sec);
+    }
+    if (extraBox) {
+      var esig = others.map(function (p) { return p.id + '|' + p.name; }).join(',') + '#' + (s.profileId || '');
+      if (extraBox.dataset.sonicSig !== esig) {
+        extraBox.dataset.sonicSig = esig;
+        extraBox.innerHTML = '<span class="font-mono text-label-sm muted-text uppercase tracking-wider">AUTRES PROFILS INTÉGRÉS · PROTÉGÉS</span>';
+        others.forEach(function (p) {
+          var on = s.profileId === p.id;
+          var card = document.createElement('div');
+          card.className = 'preset-card ' + (on ? 'sober-panel-active' : 'sober-panel') + ' rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm cursor-pointer';
+          card.dataset.builtin = '1';
+          card.dataset.id = p.id;
+          var left = document.createElement('div'); left.className = 'min-w-0';
+          var t = document.createElement('span'); t.className = 'font-display text-title-md text-dark-on-surface block'; t.textContent = p.name || '';
+          var d = document.createElement('span'); d.className = 'font-body text-body-sm text-dark-on-surface-variant block'; d.textContent = p.description || '';
+          left.appendChild(t); left.appendChild(d);
+          var tag = document.createElement('span'); tag.className = 'preset-tag font-mono text-label-sm shrink-0 ' + (on ? 'accent-rose' : 'muted-text') + ' uppercase'; tag.textContent = on ? 'ACTIVE' : 'INTÉGRÉ';
+          card.appendChild(left); card.appendChild(tag);
+          extraBox.appendChild(card);
+        });
+      }
+    }
     var activeName = s.profileId ? (nameById[s.profileId] || s.profileName || s.modeName) : (s.profileName || s.modeName || 'AUCUN');
     badge.textContent = String(activeName || '').toUpperCase();
-    if (!presetEls.sec) presetEls.sec = findSection('CUSTOM SAVED');
-    if (!presetEls.sec) return;
-    // Remove the two fictional example cards and any previously generated custom cards.
+    // Remove the two fictional example cards (they have no real profile id).
     qsa('.preset-card', presetEls.sec).forEach(function (c) {
-      if (c.dataset.custom === '1' || !PRESET_IDS[c.dataset.name]) c.remove();
+      if (c.dataset.custom !== '1' && !PRESET_IDS[c.dataset.name]) c.remove();
     });
+    if (presetEls.editingId || presetEls.editingNew) return; // keep an open editor intact
     var list = s.customPresets || [];
+    var sig = JSON.stringify(list) + '#' + (s.profileId || '');
+    if (presetEls.customSig === sig) return;
+    presetEls.customSig = sig;
+    qsa('.preset-card[data-custom="1"]', presetEls.sec).forEach(function (c) { c.remove(); });
     list.forEach(function (p) {
       var active = s.profileId === p.id;
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.dataset.custom = '1';
-      btn.dataset.id = p.id;
-      btn.className = 'preset-card ' + (active ? 'sober-panel-active' : 'sober-panel') + ' rounded-lg border p-gutter-md flex items-center justify-between gap-gutter-sm text-left cursor-pointer';
-      var left = document.createElement('div');
-      var t = document.createElement('span');
-      t.className = 'font-display text-title-md text-dark-on-surface block';
-      t.textContent = p.name || '';
-      var d = document.createElement('span');
-      d.className = 'font-body text-body-sm font-normal text-dark-on-surface-variant block';
-      d.textContent = p.detail || '';
-      left.appendChild(t);
-      left.appendChild(d);
-      var tag = document.createElement('span');
-      tag.className = 'preset-tag font-mono text-label-sm ' + (active ? 'accent-rose' : 'text-dark-on-surface-variant') + ' uppercase';
-      tag.textContent = active ? 'ACTIVE' : 'LOAD';
-      btn.appendChild(left);
-      btn.appendChild(tag);
-      presetEls.sec.appendChild(btn);
+      var card = document.createElement('div');
+      card.dataset.custom = '1';
+      card.dataset.id = p.id;
+      card.className = 'preset-card ' + (active ? 'sober-panel-active' : 'sober-panel') + ' rounded-lg border p-gutter-md flex flex-col gap-1 cursor-pointer';
+      var head = document.createElement('div'); head.className = 'flex items-center justify-between gap-gutter-sm w-full';
+      var left = document.createElement('div'); left.className = 'min-w-0';
+      var t = document.createElement('span'); t.className = 'preset-name font-display text-title-md text-dark-on-surface block'; t.textContent = p.name || '';
+      var d = document.createElement('span'); d.className = 'preset-detail font-body text-body-sm font-normal text-dark-on-surface-variant block'; d.textContent = p.detail || '';
+      var desc = document.createElement('span'); desc.className = 'preset-desc font-body text-body-sm font-normal text-dark-on-surface-variant/75 block'; desc.textContent = p.description || '';
+      left.appendChild(t); left.appendChild(d); left.appendChild(desc);
+      var tag = document.createElement('span'); tag.className = 'preset-tag font-mono text-label-sm shrink-0 ' + (active ? 'accent-rose' : 'text-dark-on-surface-variant') + ' uppercase'; tag.textContent = active ? 'ACTIVE' : 'CHARGER';
+      head.appendChild(left); head.appendChild(tag); card.appendChild(head);
+      var acts = document.createElement('div'); acts.className = 'flex items-center gap-1 pt-1 flex-wrap';
+      [['rename', 'Renommer', ''], ['duplicate', 'Dupliquer', ''], ['delete', 'Supprimer', 'accent-rose']].forEach(function (def) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'preset-act min-h-8 px-2 rounded-md sober-panel border font-mono text-label-sm cursor-pointer ' + def[2];
+        b.dataset.act = def[0]; b.dataset.id = p.id;
+        b.textContent = def[1];
+        acts.appendChild(b);
+      });
+      card.appendChild(acts);
+      presetEls.sec.appendChild(card);
     });
   }
 
@@ -445,6 +533,9 @@
       else if (page === 'settings') renderSettings(S);
       updateHeaderStatus(S);
       renderOutputControls(S);
+      renderModesExtras(S);
+      renderStudioControls(S);
+      renderOverlayCard(S);
     } catch (e) { console.warn('render ' + page, e); }
   }
 
@@ -518,6 +609,10 @@
         idx = (idx + (act === 'normNext' ? 1 : 2)) % 3;
         post('normMode', order[idx]);
       } else if (act === 'peakToggle') post('normPeak', S.normPeakProtection ? 'off' : 'on');
+      else if (act === 'smartToggle') post('smart', S.automation === 'SMART' ? 'off' : 'on');
+      else if (act === 'mixToggle') post('mix', S.automation === 'MIX' ? 'off' : 'on');
+      else if (act === 'overlayToggle') post('overlay', S.overlayEnabled ? 'off' : 'on');
+      else if (act === 'overlayPermission') post('overlayPermission', '');
       return;
     }
     if ((el = t.closest('[data-sonic-norm]'))) { take(); post('normMode', el.dataset.sonicNorm || 'OFF'); return; }
@@ -541,13 +636,26 @@
     if ((el = t.closest('#ab-btn'))) { take(); post('bypass', S.bypass ? 'off' : 'on'); return; }
     if ((el = t.closest('.mode-btn')) || (el = t.closest('.w-mode-btn'))) { take(); post('mode', el.dataset.mode || ''); return; }
     if ((el = t.closest('.mode-card'))) { take(); post('mode', el.dataset.code || ''); return; }
+    if ((el = t.closest('.mode-row'))) { take(); post('modeId', el.dataset.id || ''); return; }
+    if ((el = t.closest('.preset-act'))) {
+      take();
+      var pact = el.dataset.act || '', pid = el.dataset.id || '';
+      if (pact === 'rename') beginRenamePreset(pid);
+      else if (pact === 'duplicate') post('duplicatePreset', pid);
+      else if (pact === 'delete') {
+        if (el.dataset.armed === '1') { post('deletePreset', pid); }
+        else { el.dataset.armed = '1'; el.textContent = 'Confirmer'; el.classList.add('accent-rose'); }
+      }
+      return;
+    }
     if ((el = t.closest('.preset-card'))) {
-      if (el.dataset.custom === '1') post('presetById', el.dataset.id || '');
+      if (t.closest('.preset-rename')) return; // typing inside the inline rename editor
+      if (el.dataset.custom === '1' || el.dataset.builtin === '1') post('presetById', el.dataset.id || '');
       else post('preset', el.dataset.name || '');
       take();
       return;
     }
-    if ((el = t.closest('#sonic-new-preset'))) { take(); post('savePreset', ''); return; }
+    if ((el = t.closest('#sonic-new-preset'))) { take(); openNewPresetEditor(); return; }
     if ((el = t.closest('[data-sonic-tone]'))) {
       take();
       kind = el.dataset.sonicTone;
@@ -587,6 +695,10 @@
     else if (k === 'target') post('normTarget', el.value);
     else if (k === 'intensity') post('normIntensity', String((+el.value || 0) / 100));
     else if (k === 'transition') post('normTransition', el.value);
+    else if (k === 'quickBass') post('bass', el.value);
+    else if (k === 'quickClarity') post('clarity', String((+el.value || 0) / 100));
+    else if (k === 'quickSpace') post('space', String((+el.value || 0) / 100));
+    else if (k === 'masterIntensity') post('masterIntensity', el.value);
   }
   document.addEventListener('input', onOutputSlider, true);
   document.addEventListener('change', onOutputSlider, true);
@@ -660,16 +772,17 @@
       '<input id="sonic-vol-range" data-sonic-slider="volume" type="range" min="0" max="150" step="5" value="100" class="flex-1">' +
       '<button type="button" data-sonic-act="volUp" aria-label="Volume plus" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">+</button>' +
       '<button type="button" data-sonic-act="volMute" id="sonic-vol-mute" class="min-h-9 px-gutter-xs rounded-md sober-panel border font-mono text-label-sm cursor-pointer">MUTE</button></div>' +
-      '<div id="sonic-vol-warn" class="font-mono text-label-sm accent-rose" style="display:none">Limiteur actif · crêtes protégées</div>' +
-      '<div class="flex items-center justify-between gap-gutter-xs">' +
-      '<span class="font-mono text-label-sm muted-text uppercase tracking-wider">NORMALISATION</span>' +
-      '<span id="sonic-norm-val" class="font-mono text-mono-sm accent-rose">OFF</span></div>' +
-      '<div class="flex items-center gap-gutter-xs">' +
-      '<button type="button" data-sonic-act="normPrev" aria-label="Mode précédent" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">‹</button>' +
-      '<span id="sonic-norm-state" class="flex-1 text-center font-mono text-label-sm">OFF</span>' +
-      '<button type="button" data-sonic-act="normNext" aria-label="Mode suivant" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">›</button></div>';
+      '<div id="sonic-vol-warn" class="font-mono text-label-sm accent-rose" style="display:none">Limiteur actif · crêtes protégées</div>';
+    // Home keeps only the compact volume control; normalisation/limiteur live in Settings.
     if (page === 'settings') {
-      html += '<div class="grid grid-cols-3 gap-gutter-xs">' +
+      html += '<div class="flex items-center justify-between gap-gutter-xs">' +
+        '<span class="font-mono text-label-sm muted-text uppercase tracking-wider">NORMALISATION</span>' +
+        '<span id="sonic-norm-val" class="font-mono text-mono-sm accent-rose">OFF</span></div>' +
+        '<div class="flex items-center gap-gutter-xs">' +
+        '<button type="button" data-sonic-act="normPrev" aria-label="Mode précédent" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">‹</button>' +
+        '<span id="sonic-norm-state" class="flex-1 text-center font-mono text-label-sm">OFF</span>' +
+        '<button type="button" data-sonic-act="normNext" aria-label="Mode suivant" class="w-9 h-9 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">›</button></div>' +
+        '<div class="grid grid-cols-3 gap-gutter-xs">' +
         '<button type="button" data-sonic-norm="OFF" class="norm-mode-btn min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">OFF</button>' +
         '<button type="button" data-sonic-norm="TRACK" class="norm-mode-btn min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">TRACK</button>' +
         '<button type="button" data-sonic-norm="SMART" class="norm-mode-btn min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">SMART</button></div>' +
@@ -697,6 +810,9 @@
     };
   }
   setupOutputControls();
+  setupModesExtras();
+  setupStudioControls();
+  setupOverlayCard();
 
   function renderOutputControls(s) {
     if (!outEls) return;
@@ -1035,7 +1151,7 @@
         if ((spans[i].textContent || '').trim() === '+ NEW PRESET') {
           spans[i].id = 'sonic-new-preset';
           spans[i].style.cursor = 'pointer';
-          spans[i].title = 'Enregistre l\'état actuel comme nouveau profil';
+          spans[i].title = 'Enregistre l\'état actuel comme nouveau profil (nom personnalisable)';
           break;
         }
       }
@@ -1066,6 +1182,190 @@
     logo.addEventListener('mouseup', clear);
     logo.addEventListener('mouseleave', clear);
   })();
+
+  // ------------------------------------------------------------------ v0.7.4 page additions
+
+  function beginRenamePreset(id) {
+    if (!id) return;
+    var cards = qsa('.preset-card[data-custom="1"]');
+    var card = null;
+    for (var i = 0; i < cards.length; i++) if (cards[i].dataset.id === id) { card = cards[i]; break; }
+    if (!card || card.querySelector('.preset-rename')) return;
+    var nameEl = card.querySelector('.preset-name');
+    var row = document.createElement('div');
+    row.className = 'preset-rename flex items-center gap-gutter-xs mt-2 w-full';
+    var input = document.createElement('input');
+    input.type = 'text'; input.maxLength = 60; input.value = nameEl ? nameEl.textContent : '';
+    input.setAttribute('aria-label', 'Nouveau nom du profil');
+    input.className = 'flex-1 min-w-0 rounded-md sober-panel border px-2 py-1 font-body text-body-sm';
+    var ok = document.createElement('button');
+    ok.type = 'button'; ok.textContent = 'OK'; ok.className = 'px-2 py-1 rounded-md sober-pill-active border font-mono text-label-sm cursor-pointer';
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.textContent = '✕'; cancel.className = 'px-2 py-1 rounded-md sober-panel border font-mono text-label-sm cursor-pointer';
+    row.appendChild(input); row.appendChild(ok); row.appendChild(cancel);
+    presetEls.editingId = id;
+    card.appendChild(row);
+    input.focus(); input.select();
+    ok.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var v = input.value.trim();
+      presetEls.editingId = '';
+      row.remove();
+      if (v) post('renamePreset', id + '|' + v);
+    });
+    cancel.addEventListener('click', function (ev) { ev.stopPropagation(); presetEls.editingId = ''; row.remove(); });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); ok.click(); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); cancel.click(); }
+    });
+  }
+
+  function openNewPresetEditor() {
+    if (!presetEls.sec) return;
+    var existing = document.getElementById('sonic-new-preset-row');
+    if (existing) { var exi = existing.querySelector('input'); if (exi) exi.focus(); return; }
+    var row = document.createElement('div');
+    row.id = 'sonic-new-preset-row';
+    row.className = 'flex items-center gap-gutter-xs pt-1';
+    var input = document.createElement('input');
+    input.type = 'text'; input.maxLength = 60; input.placeholder = 'Nom du nouveau preset';
+    input.setAttribute('aria-label', 'Nom du nouveau preset');
+    input.className = 'flex-1 min-w-0 rounded-md sober-panel border px-2 py-1 font-body text-body-sm';
+    var create = document.createElement('button');
+    create.type = 'button'; create.textContent = 'Créer'; create.className = 'min-h-9 px-2 rounded-md sober-pill-active border font-mono text-label-sm cursor-pointer shrink-0';
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.textContent = '✕'; cancel.className = 'min-h-9 px-2 rounded-md sober-panel border font-mono text-label-sm cursor-pointer shrink-0';
+    row.appendChild(input); row.appendChild(create); row.appendChild(cancel);
+    presetEls.sec.appendChild(row);
+    presetEls.editingNew = true;
+    input.focus();
+    create.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var v = input.value.trim();
+      presetEls.editingNew = false;
+      row.remove();
+      presetEls.customSig = '';
+      post('savePresetNamed', v);
+    });
+    cancel.addEventListener('click', function (ev) { ev.stopPropagation(); presetEls.editingNew = false; row.remove(); });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); create.click(); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); cancel.click(); }
+    });
+  }
+
+  function setupModesExtras() {
+    if (page !== 'modes') return;
+    var list = $('mode-list');
+    if (!list || !list.parentNode || $('sonic-automation-panel')) return;
+    var box = document.createElement('section');
+    box.id = 'sonic-automation-panel';
+    box.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm';
+    box.innerHTML = '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase tracking-wider">AUTOMATISATION & ADAPTATION</span><span id="sonic-auto-state" class="font-mono text-label-sm muted-text uppercase">AUCUNE</span></div>' +
+      '<div class="grid grid-cols-2 gap-gutter-xs">' +
+      '<button type="button" id="sonic-smart-toggle" data-sonic-act="smartToggle" class="min-h-10 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">SMART</button>' +
+      '<button type="button" id="sonic-mix-toggle" data-sonic-act="mixToggle" class="min-h-10 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">MIX</button></div>' +
+      '<p class="font-body text-body-sm text-dark-on-surface-variant">SMART analyse le signal réel (énergie, rythme, transitoires, spectre, voix estimée, dynamique) et adapte profil, intensité et espace avec hystérésis et lissage. MIX enchaîne des scènes prédéfinies selon des règles temporelles. Les deux sont distincts et ne remplacent pas le mode de base.</p>' +
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">INTENSITÉ GLOBALE</span><span id="sonic-mi-val" class="font-mono text-label-sm accent-text">100 %</span></div>' +
+      '<input id="sonic-mi-range" data-sonic-slider="masterIntensity" type="range" min="0" max="150" step="5" value="100" class="w-full">';
+    list.parentNode.insertBefore(box, list);
+  }
+
+  function renderModesExtras(s) {
+    if (page !== 'modes') return;
+    var auto = s.automation || 'NONE';
+    var st = $('sonic-auto-state');
+    if (st) {
+      st.textContent = auto === 'SMART' ? 'SMART ACTIF' : (auto === 'MIX' ? 'MIX ACTIF' : 'AUCUNE');
+      st.className = 'font-mono text-label-sm uppercase ' + (auto === 'NONE' ? 'muted-text' : 'accent-text');
+    }
+    var sb = $('sonic-smart-toggle');
+    if (sb) sb.className = 'min-h-10 rounded-md border font-mono text-mono-sm cursor-pointer ' + (auto === 'SMART' ? 'sober-pill-active' : 'sober-panel');
+    var mb = $('sonic-mix-toggle');
+    if (mb) mb.className = 'min-h-10 rounded-md border font-mono text-mono-sm cursor-pointer ' + (auto === 'MIX' ? 'sober-pill-active' : 'sober-panel');
+    var mi = s.masterIntensity == null ? 1 : s.masterIntensity;
+    var r = $('sonic-mi-range');
+    if (r && document.activeElement !== r) r.value = String(Math.round(mi * 100));
+    var v = $('sonic-mi-val');
+    if (v) v.textContent = Math.round(mi * 100) + ' %';
+  }
+
+  function setupStudioControls() {
+    if (page !== 'studio') return;
+    var main = document.querySelector('main');
+    if (!main || $('sonic-sound-panel')) return;
+    var box = document.createElement('section');
+    box.id = 'sonic-sound-panel';
+    box.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm';
+    box.innerHTML =
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase tracking-wider">CONTRÔLE DU SON</span><span class="font-mono text-label-sm accent-text uppercase">TEMPS RÉEL</span></div>' +
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">VOLUME LOGICIEL</span><span id="sonic-sp-vol" class="font-mono text-label-sm accent-text">100 %</span></div>' +
+      '<input id="sonic-sp-vol-range" data-sonic-slider="volume" type="range" min="0" max="150" step="5" value="100" class="w-full">' +
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">BASSES</span><span id="sonic-sp-bass" class="font-mono text-label-sm accent-text">0 dB</span></div>' +
+      '<input id="sonic-sp-bass-range" data-sonic-slider="quickBass" type="range" min="0" max="12" step="1" value="0" class="w-full">' +
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">CLARTÉ</span><span id="sonic-sp-clarity" class="font-mono text-label-sm accent-text">0 %</span></div>' +
+      '<input id="sonic-sp-clarity-range" data-sonic-slider="quickClarity" type="range" min="0" max="100" step="5" value="0" class="w-full">' +
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">SPATIALISATION (ESPACE)</span><span id="sonic-sp-space" class="font-mono text-label-sm accent-text">0 %</span></div>' +
+      '<input id="sonic-sp-space-range" data-sonic-slider="quickSpace" type="range" min="0" max="100" step="5" value="0" class="w-full">' +
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">INTENSITÉ GLOBALE</span><span id="sonic-sp-mi" class="font-mono text-label-sm accent-text">100 %</span></div>' +
+      '<input id="sonic-sp-mi-range" data-sonic-slider="masterIntensity" type="range" min="0" max="150" step="5" value="100" class="w-full">' +
+      '<p class="font-body text-body-sm text-dark-on-surface-variant">EQ 10 bandes ci-dessous. Normalisation, limiteur et protection des crêtes : page Paramètres. Bypass A/B : bouton en haut de cette page.</p>';
+    main.insertBefore(box, main.firstChild);
+  }
+
+  function renderStudioControls(s) {
+    if (page !== 'studio') return;
+    function txt(id, v) { var e = $(id); if (e) e.textContent = v; }
+    function rng(id, v) { var e = $(id); if (e && document.activeElement !== e) e.value = String(v); }
+    var vol = Math.round(s.volumePercent || 0);
+    txt('sonic-sp-vol', (s.volumeMuted ? 'MUTE' : vol + ' %'));
+    rng('sonic-sp-vol-range', vol);
+    var qb = Math.round(s.quickBass || 0);
+    txt('sonic-sp-bass', (qb > 0 ? '+' : '') + qb + ' dB');
+    rng('sonic-sp-bass-range', Math.max(0, Math.min(12, qb)));
+    var qc = Math.round(clamp(s.quickClarity || 0, 0, 1) * 100);
+    txt('sonic-sp-clarity', qc + ' %');
+    rng('sonic-sp-clarity-range', qc);
+    var qs = Math.round(clamp(s.quickSpace || 0, 0, 1) * 100);
+    txt('sonic-sp-space', qs + ' %');
+    rng('sonic-sp-space-range', qs);
+    var mi = Math.round((s.masterIntensity == null ? 1 : s.masterIntensity) * 100);
+    txt('sonic-sp-mi', mi + ' %');
+    rng('sonic-sp-mi-range', mi);
+  }
+
+  function setupOverlayCard() {
+    if (page !== 'settings') return;
+    var main = document.querySelector('main');
+    if (!main || $('sonic-overlay-card')) return;
+    var box = document.createElement('section');
+    box.id = 'sonic-overlay-card';
+    box.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm';
+    box.innerHTML =
+      '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase tracking-wider">OVERLAY FLOTTANT</span><span id="sonic-ov-state" class="font-mono text-label-sm muted-text uppercase">INACTIF</span></div>' +
+      '<p class="font-body text-body-sm text-dark-on-surface-variant">Contrôles au-dessus des autres applications : bulle déplaçable et panneau (lecture, modes 3D/4D/8D/16D/360, intensité, bypass, favoris). Service de premier plan avec notification discrète. Certaines applications sensibles (banque, paiement) masquent volontairement les overlays.</p>' +
+      '<button type="button" id="sonic-ov-perm" data-sonic-act="overlayPermission" class="min-h-9 rounded-md sober-panel border font-mono text-label-sm px-gutter-sm cursor-pointer">AUTORISER « AFFICHER PAR-DESSUS »</button>' +
+      '<button type="button" id="sonic-ov-toggle" data-sonic-act="overlayToggle" class="min-h-9 rounded-md sober-panel border font-mono text-label-sm px-gutter-sm cursor-pointer">ACTIVER L\'OVERLAY</button>';
+    main.appendChild(box);
+  }
+
+  function renderOverlayCard(s) {
+    if (page !== 'settings') return;
+    var st = $('sonic-ov-state'), perm = $('sonic-ov-perm'), tog = $('sonic-ov-toggle');
+    if (!st) return;
+    if (!s.overlayPermitted) {
+      st.textContent = 'PERMISSION REQUISE';
+      st.className = 'font-mono text-label-sm accent-rose uppercase';
+      if (perm) perm.style.display = '';
+      if (tog) tog.textContent = 'ACTIVER (AUTORISATION D\'ABORD)';
+    } else {
+      st.textContent = s.overlayEnabled ? 'ACTIF' : 'INACTIF';
+      st.className = 'font-mono text-label-sm uppercase ' + (s.overlayEnabled ? 'accent-text' : 'muted-text');
+      if (perm) perm.style.display = 'none';
+      if (tog) tog.textContent = s.overlayEnabled ? 'DÉSACTIVER L\'OVERLAY' : 'ACTIVER L\'OVERLAY';
+    }
+    if (tog) tog.className = 'min-h-9 rounded-md border font-mono text-label-sm px-gutter-sm cursor-pointer ' + (s.overlayEnabled ? 'sober-pill-active' : 'sober-panel');
+  }
 
   if (NB && NB.ready) { try { NB.ready(page); } catch (e) {} }
 })();
