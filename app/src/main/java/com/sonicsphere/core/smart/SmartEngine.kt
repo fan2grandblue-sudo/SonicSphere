@@ -674,6 +674,10 @@ class SmartEngine(val sampleRate: Int = 48000) {
     // v0.8 temporal memory (~30 s) and heuristic structure tracker (control thread only).
     private val memory = TemporalMemory()
     private val structure = StructureTracker()
+    // v0.12 real temporal fusion of the musical understanding (control thread only).
+    val temporalFusion = TemporalFusion()
+    // v0.12 deterministic music-structure analysis (control thread only).
+    val musicStructure = MusicStructureAnalyzer()
     // v0.9 independent artistic director state (control thread only).
     private val artisticState = ArtisticState()
     // v0.10 asynchronous host for an optional local ML model (no model is bundled).
@@ -766,6 +770,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
         pendingCandidate = null
         envDepth = 0f; envWidth = 0f; envDiffusion = 0f; envAmbience = 0f
         memory.clear(); structure.reset()
+        temporalFusion.reset()
+        musicStructure.reset()
         artisticState.reset()
         aiHost.reset()
         switchTimes.clear()
@@ -846,10 +852,22 @@ class SmartEngine(val sampleRate: Int = 48000) {
         // reads a fresh cached result. Without a model (the shipped state) nothing changes.
         aiHost.submit(m, mem, section, nowMs, config.aiEnabled, config.aiEconomyMode, audioSnapshot16k())
         val ai = if (config.aiEnabled) aiHost.fresh(nowMs) else null
+        // v0.12: temporal fusion stabilises the (acoustic or ML) hypotheses over multiple scales.
+        val temporal = temporalFusion.update(
+            TemporalSnapshot(
+                timestampMs = nowMs,
+                hypotheses = ai?.hypotheses ?: emptyList(),
+                energy = DspMath.clamp((m.rmsDb + 42f) / 32f, 0f, 1f),
+                confidence = 0.6f,
+            )
+        )
+        // v0.12: deterministic music-structure analysis (complements YAMNet, not ML).
+        val structSnap = musicStructure.update(m, mem, section, nowMs)
+        @Suppress("UNUSED_VARIABLE") val _structSnap = structSnap
         val understanding = try {
             MusicalUnderstandingEngine.estimate(
                 m, mem, section,
-                aiHypotheses = ai?.hypotheses ?: emptyList(),
+                aiHypotheses = temporal.hypotheses,
                 aiLabel = ai?.modelLabel,
             )
         } catch (t: Throwable) {
