@@ -1,0 +1,60 @@
+name: README Release Check
+
+# Règle permanente : docs/RELEASE_MAINTENANCE.md.
+# Vérifie que le README de main pointe vers l'APK de la dernière release réellement publiée
+# (version, date, versionCode, lien APK, SHA-256, taille, notes de version).
+# Les sections historiques du README ne sont jamais signalées comme obsolètes.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
+      - 'scripts/check_readme_release.py'
+      - '.github/workflows/readme-release-check.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'README.md'
+      - 'docs/**'
+      - 'scripts/check_readme_release.py'
+      - '.github/workflows/readme-release-check.yml'
+  release:
+    types: [ published, released ]
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readme-release-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: README synchronisé avec la dernière release publiée
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Vérifier README, liens APK, SHA-256 et notes de version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXTRA=""
+          if [ "${{ github.event_name }}" = "release" ]; then
+            EXTRA="--wait-seconds 600"
+          fi
+          python3 scripts/check_readme_release.py \
+            --repo "$GITHUB_REPOSITORY" \
+            --download-apk \
+            $EXTRA
