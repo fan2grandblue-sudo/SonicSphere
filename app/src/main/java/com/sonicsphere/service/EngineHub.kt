@@ -72,6 +72,7 @@ import com.sonicsphere.core.profiles.ProfilePersistence
 import com.sonicsphere.core.profiles.ProfileStore
 import org.json.JSONObject
 import com.sonicsphere.core.musicai.Clap2EmotionEngine
+import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.musicai.MusicAiSnapshot
 import com.sonicsphere.core.smart.Atmosphere
 import com.sonicsphere.core.smart.ContentClass
@@ -413,6 +414,7 @@ class EngineHub private constructor(private val appContext: Context) {
     private var lastMixSig: String = ""
     private var lastMixFrame: com.sonicsphere.core.mix.MixFrame? = null
     private var lastSmartSig: String = ""
+    private var lastAtmoPushed: Boolean = false
     private var lastLayersForConflicts: List<LayerConfig>? = null
     private var conflicts: List<Conflict> = emptyList()
     private var effectiveLayers: List<LayerConfig> = emptyList()
@@ -802,6 +804,15 @@ class EngineHub private constructor(private val appContext: Context) {
                 updateConflictsIfNeeded(layers)
             }
         }
+
+        // v0.17: Artistic Atmosphere bus — only when SMART runs AND the user enabled it.
+        val atmoOn = automation == "SMART" && smartConfig.atmosphereEnabled
+        if (atmoOn) {
+            engine.setAtmosphere(true, smart.atmosphereLevels())
+        } else if (lastAtmoPushed) {
+            engine.setAtmosphere(false, null)
+        }
+        lastAtmoPushed = atmoOn
 
         // Real onset pulse (all modes) and tempo, from the always-on streaming analyzer.
         val analyzed = smart.analyzer.current()
@@ -1335,6 +1346,8 @@ class EngineHub private constructor(private val appContext: Context) {
                 lastStaticSig = ""
                 beatPulse = 0f
                 engine.beatPulse = 0f
+                engine.setAtmosphere(false, null)
+                lastAtmoPushed = false
                 saveSettings()
             }
             tick()

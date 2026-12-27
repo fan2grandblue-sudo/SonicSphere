@@ -17,6 +17,8 @@ import com.sonicsphere.core.dsp.LoudnessMode
 import com.sonicsphere.core.dsp.LoudnessNormalizer
 import com.sonicsphere.core.dsp.LoudnessSettings
 import com.sonicsphere.core.dsp.ReverbUnit
+import com.sonicsphere.core.atmosphere.AtmosphereLibrary
+import com.sonicsphere.core.atmosphere.AtmosphereMixer
 import com.sonicsphere.core.dsp.Widener
 import com.sonicsphere.core.spatial.AmbisonicsUnit
 import com.sonicsphere.core.spatial.ImmersiveUnit
@@ -167,6 +169,13 @@ internal class CompiledPlan(
  */
 class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
 
+    /** v0.17 hand-off from the control thread: target levels (copy) + enabled flag. */
+    data class AtmosphereUpdate(val enabled: Boolean, val levels: FloatArray?)
+
+    /** v0.17 diagnostics for tests. */
+    val atmosphereMixerEnabled: Boolean get() = atmosphereMixer.isEnabled
+    val atmosphereProcessedBlocks: Long get() = atmosphereMixer.processedBlocks
+
     companion object {
         // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
         // of the 5 spatial types owns SPATIAL_SLOTS_PER_TYPE slots so multilayer modes (4 x 16D)
@@ -210,6 +219,10 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private val loudness = LoudnessBalance()
     private val adaptive = AdaptiveDynamics()
     private val limiter = Limiter(64, maxFrames)
+    // v0.17: independent Artistic Atmosphere bus (synthesised textures mixed on top of music).
+    private val atmosphereMixer = AtmosphereMixer(sampleRate)
+    private val zeroAtmo = FloatArray(AtmosphereLibrary.SIZE)
+    @Volatile private var atmoPending: AtmosphereUpdate? = null
 
     // --- Scratch buffers (maxFrames, no allocation in render) ---
     private val dryL = FloatArray(maxFrames)
@@ -417,6 +430,11 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         volumeTargetGain = if (muted) 0f else p / 100f
     }
 
+    /** v0.17: hands the independent atmosphere bus its target levels (control thread). */
+    fun setAtmosphere(enabled: Boolean, levels: FloatArray?) {
+        atmoPending = AtmosphereUpdate(enabled, levels?.copyOf())
+    }
+
     /**
      * Seeds the normaliser for a new track (control thread): loudness estimate (LUFS) from
      * ReplayGain/R128 tags or a cached measurement, peak (linear) when known, and its origin.
@@ -467,6 +485,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         telemetry.bypassThroughLimiter = false
         visCount = 0
         bypassOutputLatched = false
+        atmosphereMixer.setEnabled(false)
+        atmosphereMixer.reset()
         queuedPlan = null
         fadeOutActive = false
         swapFade = 1f
@@ -836,6 +856,17 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 telemetry.planSwaps++
             }
         }
+        // v0.17: hand-off to the independent atmosphere bus (control thread -> audio thread).
+        val atmo = atmoPending
+        if (atmo != null) {
+            atmoPending = null
+            if (atmo.enabled && atmo.levels != null) {
+                atmosphereMixer.setTarget(atmo.levels)
+                if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
+            } else {
+                atmosphereMixer.setTarget(zeroAtmo)
+            }
+        }
         val pl = plan
 
         if (masterGainCoeff <= 0f) { masterGainCoeff = 0.002f; bypassCoeff = 0.02f }
@@ -890,6 +921,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             telemetry.bypassThroughLimiter = false
             telemetry.loudnessBlocks = loudnessNorm.measuredBlocks
             for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
+            // v0.17: bypass means the original signal, so the atmosphere bus is silenced immediately.
+            if (atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(false)
             applySwapFade(n, outL, outR)
             publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)
             finishBlock(n, t0)
@@ -1362,6 +1395,22 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             telemetry.volumeGainDb = if (smoothVolumeGain > 1e-6f) DspMath.gainToDb(smoothVolumeGain) else -120f
             telemetry.bypassThroughLimiter = bypassTarget >= 0.995f
         }
+        // v0.17: apply the independent atmosphere bus on the normal (non-bypass) path.
+        // Works in both the output-stage and the historical (true-bypass crossfade) paths,
+        // because outL/outR are final in both cases.
+        if (!pl.bypass && atmosphereMixer.isEnabled) {
+            var musicPeak = 0f
+            for (i in 0 until n) {
+                val a = kotlin.math.abs(outL[i]); if (a > musicPeak) musicPeak = a
+                val b = kotlin.math.abs(outR[i]); if (b > musicPeak) musicPeak = b
+            }
+            atmosphereMixer.render(wetL, wetR, n, musicPeak)
+            for (i in 0 until n) {
+                outL[i] += wetL[i]
+                outR[i] += wetR[i]
+            }
+        }
+
         telemetry.measuredLufs = loudnessNorm.integratedLufs
         telemetry.measuredPeakDb = DspMath.gainToDb(max(loudnessNorm.truePeakLinear, if (loudnessNorm.samplePeakLinear > 0f) loudnessNorm.samplePeakLinear else 0f))
         telemetry.normalizationSource = loudnessNorm.sourceLabel
