@@ -76,6 +76,33 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // ------------------------------------------------------------ SMART IMMERSIVE 2.0 (v0.20, en tête)
+            SmartImmersiveV020Panel(
+                running = running,
+                enabled = state.smartConfig.atmosphereEnabled,
+                selected = state.smartConfig.atmosphereStyle,
+                diag = state.atmosphereDiag,
+                onSelectStyle = { s ->
+                    hub.selectAtmosphereStyle(s)
+                    cfg = cfg.copy(atmosphereStyle = s)
+                    notify(
+                        if (running && state.smartConfig.atmosphereEnabled) "SMART Immersive : ${s.displayName} appliqué progressivement"
+                        else "${s.displayName} sélectionné — activez SMART Immersive pour l'appliquer",
+                    )
+                },
+                onToggleActivation = {
+                    val nextEnabled = !(running && state.smartConfig.atmosphereEnabled)
+                    hub.toggleSmartImmersive()
+                    cfg = cfg.copy(atmosphereEnabled = nextEnabled)
+                    notify(
+                        when {
+                            running && !nextEnabled -> "SMART Immersive : désactivé, musique sans ajout"
+                            else -> "SMART Immersive : activation demandée (analyse en cours…)"
+                        },
+                    )
+                },
+            )
+
             // ------------------------------------------------------------ Transport
             SectionCard(title = "SMART — analyse locale du signal", subtitle = "Mesures DSP, règles pondérées, hystérésis, explications", accent = SonicColors.Success) {
                 InfoBanner(
@@ -127,122 +154,6 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     )
                 } else if (decision == null) {
                     Text("Analyse en cours… (le premier diagnostic arrive après quelques centaines de millisecondes de signal.)", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
-                }
-            }
-
-            // ------------------------------------------------------------ SMART Immersive 2.0 (v0.19)
-            run {
-                val style = state.smartConfig.atmosphereStyle
-                val activeNow = running && state.smartConfig.atmosphereEnabled
-                val plan = if (running) decision?.atmospherePlan else null
-                SectionCard(
-                    title = "SMART Immersive 2.0 — Direction sonore",
-                    subtitle = "Trois styles réellement appliqués au moteur : DIRECTOR, CINEMATIC, DREAMSCAPE",
-                    accent = SonicColors.Violet,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        for (s in AtmosphereStyle.entries) {
-                            val selected = style == s
-                            Button(
-                                onClick = {
-                                    hub.selectAtmosphereStyle(s)
-                                    cfg = cfg.copy(atmosphereEnabled = true, atmosphereStyle = s)
-                                    notify("SMART Immersive : ${s.displayName} sélectionné")
-                                },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (selected) SonicColors.Violet else SonicColors.Graphite700,
-                                    contentColor = if (selected) Color.White else SonicColors.TextPrimary,
-                                ),
-                            ) {
-                                Text(
-                                    s.displayName,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PillBadge("Sélection : ${style.displayName}", SonicColors.Violet)
-                        if (activeNow && plan?.appliedToAudio == true) {
-                            PillBadge("ACTIF dans le moteur", SonicColors.Success)
-                        } else if (activeNow && plan?.noOp == true) {
-                            PillBadge("Actif — aucun ajout", SonicColors.TextSecondary)
-                        } else {
-                            PillBadge("Non appliqué", SonicColors.Warning)
-                        }
-                    }
-                    Text(style.shortDescription, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary)
-                    Text(
-                        "DIRECTOR reste discret et s'abstient sur un morceau déjà riche. CINEMATIC ajoute des nappes profondes, de la tension, des montées et des accents doux sur les événements musicaux (refrain, drop, rupture). DREAMSCAPE privilégie cristaux, chœur éthéré, souffle organique et un flottement spatial lent (jusqu'à 3 textures).",
-                        style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary,
-                    )
-                    ToggleRow(
-                        title = "Activer SMART Immersive",
-                        subtitle = "Désactivé par défaut. Un clic sur un style active l'ambiance, démarre SMART si besoin et mémorise le choix après redémarrage.",
-                        checked = cfg.atmosphereEnabled,
-                        onCheckedChange = { enabled ->
-                            push(cfg.copy(atmosphereEnabled = enabled))
-                            notify(if (enabled) "SMART Immersive : activé" else "SMART Immersive : désactivé")
-                        },
-                    )
-                    val statusText: String
-                    val statusColor: Color
-                    when {
-                        !activeNow && !running -> {
-                            statusText = "Analyse en cours : SMART est arrêté. Choisissez un style pour démarrer la direction sonore."
-                            statusColor = SonicColors.Warning
-                        }
-                        !activeNow -> {
-                            statusText = "SMART Immersive désactivé : sélectionnez un style ou activez l'ambiance pour appliquer ${style.displayName}."
-                            statusColor = SonicColors.Warning
-                        }
-                        plan == null || plan.status == DirectionStatus.ANALYZING -> {
-                            statusText = "Analyse en cours… (premier diagnostic après quelques centaines de millisecondes de signal)"
-                            statusColor = SonicColors.Blue
-                        }
-                        plan.status == DirectionStatus.STOPPED -> {
-                            statusText = "Aucun enrichissement nécessaire — ${plan.reason}"
-                            statusColor = SonicColors.Warning
-                        }
-                        plan.noOp || plan.status == DirectionStatus.NO_OP -> {
-                            statusText = "Aucun enrichissement nécessaire — ${plan.reason}"
-                            statusColor = SonicColors.TextSecondary
-                        }
-                        plan.appliedToAudio && plan.usesLocalFallback -> {
-                            statusText = "Mode local de secours utilisé — direction ${plan.style.displayName} appliquée · ${plan.source}"
-                            statusColor = SonicColors.Cyan
-                        }
-                        plan.appliedToAudio -> {
-                            statusText = "Direction sonore appliquée — ${plan.style.displayName} · ${plan.source}"
-                            statusColor = SonicColors.Success
-                        }
-                        else -> {
-                            statusText = "Analyse en cours… ${plan.reason}"
-                            statusColor = SonicColors.Blue
-                        }
-                    }
-                    InfoBanner(statusText, color = statusColor)
-                    if (plan != null) {
-                        StatRow("Style actif (moteur)", "${plan.style.displayName} · plafond ${(plan.maxBedLevel * 100).roundToInt()} % FS")
-                        StatRow(
-                            "Section estimée",
-                            if (plan.section != "UNKNOWN" && plan.section.isNotBlank())
-                                (SectionType.entries.firstOrNull { it.name == plan.section }?.label ?: plan.section) +
-                                    " (confiance ${(plan.sectionConfidence * 100).roundToInt()} %)"
-                            else "Indéterminée",
-                        )
-                        StatRow("Confiance de l'analyse", "${(plan.analysisConfidence * 100).roundToInt()} % — ${plan.source}")
-                        StatRow("Tempo estimé (heuristique)", if (plan.bpm > 0f) "${plan.bpm.roundToInt()} BPM" else "Non estimé")
-                        StatRow("Textures actives", if (plan.targets.isEmpty()) "Aucune" else plan.targets.joinToString(" · ") { "${it.name} ${(it.level * 100).toInt()} % FS" })
-                        val ev = plan.events.firstOrNull()
-                        StatRow("Événement synchronisé", if (ev != null) "${ev.kind.label} (intensité ${(ev.intensity * 100).roundToInt()} %)" else "Aucun")
-                        if (plan.justification.isNotBlank()) {
-                            Text(plan.justification, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
-                        }
-                    }
                 }
             }
 

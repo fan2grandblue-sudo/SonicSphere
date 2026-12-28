@@ -81,6 +81,11 @@ class LocalMusicAnalyzer {
     private var prevTrendDb: Float = 0f
     private var lastEvent: MusicalEvent = MusicalEvent.NONE
     private var lastEventMs: Long = 0L
+    /** v0.20 diagnostics: last musical event really detected (empty until one occurs). */
+    @Volatile var lastDetectedEventLabel: String = ""
+        private set
+    @Volatile var lastDetectedEventAtMs: Long = 0L
+        private set
 
     fun reset() {
         lastSection = SectionType.UNKNOWN
@@ -89,6 +94,8 @@ class LocalMusicAnalyzer {
         prevTrendDb = 0f
         lastEvent = MusicalEvent.NONE
         lastEventMs = 0L
+        lastDetectedEventLabel = ""
+        lastDetectedEventAtMs = 0L
     }
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -170,6 +177,8 @@ class LocalMusicAnalyzer {
         if (event != MusicalEvent.NONE) {
             lastEvent = event
             lastEventMs = nowMs
+            lastDetectedEventLabel = event.label
+            lastDetectedEventAtMs = nowMs
         }
         val phraseEnd = event == MusicalEvent.PHRASE_END
         lastSilence = silence || !m.valid
@@ -511,6 +520,8 @@ class SmartImmersiveSystem {
 
     val analysisEngine: LocalMusicAnalyzer get() = analyzer
     val directionEngine: SoundDirectionEngine get() = director
+    /** v0.20: label of the last detected musical event (diagnostics). */
+    val detectedEventLabel: String get() = analyzer.lastDetectedEventLabel
 
     fun levels(): FloatArray = current.copyOf()
     fun reset() {

@@ -72,6 +72,10 @@ import com.sonicsphere.core.profiles.ProfilePersistence
 import com.sonicsphere.core.profiles.ProfileStore
 import org.json.JSONObject
 import com.sonicsphere.core.musicai.Clap2EmotionEngine
+import com.sonicsphere.core.atmosphere.AtmosphereDiagnostics
+import com.sonicsphere.core.atmosphere.AtmosphereEventKind
+import com.sonicsphere.core.atmosphere.AtmosphereLibrary
+import com.sonicsphere.core.atmosphere.AtmospherePlanSummary
 import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.musicai.MusicAiSnapshot
 import com.sonicsphere.core.smart.Atmosphere
@@ -161,6 +165,8 @@ data class HubState(
     val activeProfileName: String? = null,
     val mixConfig: MixConfig = MixConfig(),
     val smartConfig: SmartConfig = SmartConfig(),
+    /** v0.20: live diagnostics of the SMART Immersive 2.0 chain (outside the audio thread). */
+    val atmosphereDiag: AtmosphereDiagnostics = AtmosphereDiagnostics(),
     val autoEqReport: String = "",
     val autoEqPending: Boolean = false,
     val headEnabled: Boolean = false,
@@ -415,6 +421,17 @@ class EngineHub private constructor(private val appContext: Context) {
     private var lastMixFrame: com.sonicsphere.core.mix.MixFrame? = null
     private var lastSmartSig: String = ""
     private var lastAtmoPushed: Boolean = false
+    // v0.20 SMART Immersive 2.0 diagnostics (control thread snapshots).
+    private val diagTargetMix = FloatArray(AtmosphereLibrary.SIZE)
+    private val diagSmoothMix = FloatArray(AtmosphereLibrary.SIZE)
+    private var atmosphereDiag = AtmosphereDiagnostics()
+    private var diagLastLimiterBlocks = 0L
+    private var diagLastActiveBlocks = 0L
+    private var diagLimiterPct = 0f
+    private var diagLastEventsPlayed = 0L
+    private var diagLastRenderedEvent = ""
+    private var diagLastRenderedEventAtMs = 0L
+    private var diagLastEnabled = false
     private var lastSmartTrackId: String? = null
     private var lastLayersForConflicts: List<LayerConfig>? = null
     private var conflicts: List<Conflict> = emptyList()
@@ -707,6 +724,171 @@ class EngineHub private constructor(private val appContext: Context) {
         return sb.toString()
     }
 
+    // ------------------------------------------------------------------ SMART Immersive 2.0 diagnostics
+
+    private fun eventLabel(ordinal: Int): String =
+        AtmosphereEventKind.entries.getOrNull(ordinal)?.label ?: ""
+
+    /** True when SMART runs and the user enabled the SMART Immersive ambience (UI helper/tests). */
+    val smartImmersiveActive: Boolean
+        get() = automation == "SMART" && smartConfig.atmosphereEnabled
+
+    /** v0.20: builds a control-thread snapshot of what the audio thread really rendered. */
+    private fun updateAtmosphereDiagnostics(plan: AtmospherePlanSummary?, nowMs: Long) {
+        val t = engine.telemetry
+        val blocks = t.atmoBlocks
+        val limBlocks = t.atmoLimiterBlocks
+        if (!diagLastEnabled) {
+            // New activation: restart the limiter-activity window and event counter window.
+            diagLastActiveBlocks = blocks
+            diagLastLimiterBlocks = limBlocks
+            diagLimiterPct = 0f
+            diagLastEventsPlayed = engine.atmosphereEventsPlayed()
+            diagLastRenderedEvent = ""
+            diagLastRenderedEventAtMs = 0L
+        }
+        val dBlocks = (blocks - diagLastActiveBlocks).coerceAtLeast(0L)
+        val dLim = (limBlocks - diagLastLimiterBlocks).coerceAtLeast(0L)
+        if (dBlocks > 0L) {
+            val instantPct = (100f * dLim / dBlocks).coerceIn(0f, 100f)
+            diagLimiterPct = diagLimiterPct * 0.70f + instantPct * 0.30f
+        }
+        diagLastActiveBlocks = blocks
+        diagLastLimiterBlocks = limBlocks
+
+        val targetCount = engine.atmosphereCopyTargetMix(diagTargetMix)
+        val smoothCount = engine.atmosphereCopySmoothMix(diagSmoothMix)
+        val mask = t.atmoRenderedMask
+        val selectedNames = ArrayList<String>(AtmosphereLibrary.SIZE)
+        val renderedNames = ArrayList<String>(AtmosphereLibrary.SIZE)
+        val reqGains = StringBuilder()
+        val renGains = StringBuilder()
+        for (i in 0 until AtmosphereLibrary.SIZE) {
+            val tex = AtmosphereLibrary.textures[i]
+            if (diagTargetMix[i] > 1e-4f) {
+                selectedNames.add(tex.name)
+                if (reqGains.isNotEmpty()) reqGains.append(" · ")
+                reqGains.append(tex.name).append(' ').append("%.3f".format(diagTargetMix[i]))
+            }
+            if ((mask and (1 shl i)) != 0) {
+                renderedNames.add(tex.name)
+                if (renGains.isNotEmpty()) renGains.append(" · ")
+                renGains.append(tex.name).append(' ').append("%.3f".format(maxOf(diagSmoothMix[i], diagTargetMix[i])))
+            }
+        }
+        if (selectedNames.isEmpty() && plan != null) {
+            for (tg in plan.targets) {
+                AtmosphereLibrary.texture(tg.id)?.let { selectedNames.add(it.name) }
+            }
+        }
+        val played = engine.atmosphereEventsPlayed()
+        if (played > diagLastEventsPlayed) {
+            diagLastEventsPlayed = played
+            diagLastRenderedEvent = eventLabel(engine.atmosphereLastEventKind())
+            diagLastRenderedEventAtMs = nowMs
+        }
+        val activeKind = engine.atmosphereActiveEventKind()
+        val renderedEvent = when {
+            activeKind >= 0 -> eventLabel(activeKind)
+            diagLastRenderedEvent.isNotEmpty() && nowMs - diagLastRenderedEventAtMs < 4_000L -> diagLastRenderedEvent
+            else -> ""
+        }
+        val selectedEvent = when {
+            plan == null -> ""
+            plan.eventKind >= 0 && (plan.eventPending || plan.events.isNotEmpty()) -> eventLabel(plan.eventKind)
+            plan.events.isNotEmpty() -> plan.events.last().kind.label
+            else -> ""
+        }
+        val bedRms = t.atmoBedRms
+        val outPeak = t.atmoOutPeak
+        val ageMs = if (t.atmoLastBlockNanos > 0L) {
+            ((System.nanoTime() - t.atmoLastBlockNanos) / 1_000_000L).coerceAtLeast(0L)
+        } else -1L
+        atmosphereDiag = AtmosphereDiagnostics(
+            selectedStyle = smartConfig.atmosphereStyle,
+            appliedStyle = plan?.style,
+            engineStyle = engine.atmosphereStyle(),
+            requestedActive = true,
+            busEnabled = engine.atmosphereMixerEnabled,
+            busActive = engine.atmosphereMixerEnabled && (mask != 0 || activeKind >= 0 || bedRms > 2e-4f),
+            analysisSource = plan?.source ?: "",
+            analysisConfidence = plan?.analysisConfidence ?: 0f,
+            usesLocalFallback = plan?.usesLocalFallback ?: true,
+            phase = plan?.phase ?: "",
+            section = plan?.section ?: "",
+            noOp = plan?.noOp ?: false,
+            appliedToAudio = plan?.appliedToAudio ?: false,
+            justification = plan?.justification ?: "",
+            detectedEvent = smart.detectedAtmosphereEvent,
+            selectedEvent = selectedEvent,
+            renderedEvent = renderedEvent,
+            selectedTextures = selectedNames,
+            renderedTextures = renderedNames,
+            requestedLayerGains = reqGains.toString(),
+            renderedLayerGains = renGains.toString(),
+            bedRmsDb = if (bedRms > 1e-6f) 20f * kotlin.math.log10(bedRms) else -120f,
+            bedPeak = t.atmoBedPeak,
+            musicPeak = t.atmoMusicPeak,
+            outputPeak = outPeak,
+            headroomDb = if (outPeak > 1e-6f) -20f * kotlin.math.log10(outPeak) else 0f,
+            limiterActivityPct = diagLimiterPct.coerceIn(0f, 100f),
+            limiterGrDb = t.atmoLimiterGrDb,
+            musicDuckDb = t.atmoDuckDb,
+            eventsPlayed = played,
+            eventsCompleted = engine.atmosphereEventsCompleted(),
+            activeBlocks = blocks,
+            lastActivityAgeMs = ageMs,
+        )
+        diagLastEnabled = true
+    }
+
+    /** Snapshot when the SMART Immersive ambience is not being rendered (off / SMART stopped). */
+    private fun resetAtmosphereDiagnostics(plan: AtmospherePlanSummary?) {
+        val names = ArrayList<String>(AtmosphereLibrary.SIZE)
+        if (plan != null) for (tg in plan.targets) AtmosphereLibrary.texture(tg.id)?.let { names.add(it.name) }
+        atmosphereDiag = AtmosphereDiagnostics(
+            selectedStyle = smartConfig.atmosphereStyle,
+            appliedStyle = plan?.style,
+            engineStyle = null,
+            requestedActive = false,
+            busEnabled = false,
+            busActive = false,
+            analysisSource = plan?.source ?: "",
+            analysisConfidence = plan?.analysisConfidence ?: 0f,
+            usesLocalFallback = plan?.usesLocalFallback ?: true,
+            phase = plan?.phase ?: "",
+            section = plan?.section ?: "",
+            noOp = plan?.noOp ?: false,
+            appliedToAudio = false,
+            justification = plan?.justification ?: "",
+            detectedEvent = smart.detectedAtmosphereEvent,
+            selectedEvent = if (plan != null && plan.events.isNotEmpty()) plan.events.last().kind.label else "",
+            renderedEvent = "",
+            selectedTextures = names,
+            renderedTextures = emptyList(),
+            requestedLayerGains = "",
+            renderedLayerGains = "",
+            bedRmsDb = -120f,
+            bedPeak = 0f,
+            musicPeak = 0f,
+            outputPeak = 0f,
+            headroomDb = 0f,
+            limiterActivityPct = 0f,
+            limiterGrDb = 0f,
+            musicDuckDb = 0f,
+            eventsPlayed = engine.atmosphereEventsPlayed(),
+            eventsCompleted = engine.atmosphereEventsCompleted(),
+            activeBlocks = 0L,
+            lastActivityAgeMs = -1L,
+        )
+        diagLastEnabled = false
+        diagLastActiveBlocks = 0L
+        diagLastLimiterBlocks = 0L
+        diagLimiterPct = 0f
+        diagLastRenderedEvent = ""
+        diagLastRenderedEventAtMs = 0L
+    }
+
     // ------------------------------------------------------------------ main tick (control thread)
     private fun tick() {
         syncHeadSensorLocked()
@@ -816,15 +998,23 @@ class EngineHub private constructor(private val appContext: Context) {
         // v0.18: the three styles (Director/Cinematic/Dreamscape) drive the bed and, for the two
         // styles that allow it, real one-shot events ("bruitages") on detected transitions.
         val atmoOn = automation == "SMART" && smartConfig.atmosphereEnabled
+        val atmoPlan = smartDecision?.atmospherePlan
         if (atmoOn) {
-            val plan = smartDecision?.atmospherePlan
-            engine.setAtmosphere(true, smart.atmosphereLevels(), plan?.maxBedLevel ?: 0f, smartConfig.atmosphereStyle)
-            if (plan != null && plan.appliedToAudio && plan.eventPending) {
-                if (plan.eventKind >= 0) engine.triggerAtmosphereEvent(plan.eventKind, plan.eventIntensity)
+            engine.setAtmosphere(true, smart.atmosphereLevels(), atmoPlan?.maxBedLevel ?: 0f, smartConfig.atmosphereStyle)
+            if (atmoPlan != null && atmoPlan.appliedToAudio && atmoPlan.eventPending) {
+                if (atmoPlan.eventKind >= 0) engine.triggerAtmosphereEvent(atmoPlan.eventKind, atmoPlan.eventIntensity)
                 else engine.triggerAtmosphereEvent()
             }
-        } else if (lastAtmoPushed) {
-            engine.setAtmosphere(false, null)
+            updateAtmosphereDiagnostics(atmoPlan, now)
+        } else {
+            if (lastAtmoPushed) {
+                engine.setAtmosphere(false, null)
+                // Stop right now on the control thread side too: the next engine block is silent.
+                engine.telemetry.atmoRenderedMask = 0
+                engine.telemetry.atmoBedRms = 0f; engine.telemetry.atmoBedPeak = 0f
+                engine.telemetry.atmoDuckDb = 0f; engine.telemetry.atmoLimiterGrDb = 0f
+            }
+            resetAtmosphereDiagnostics(atmoPlan)
         }
         lastAtmoPushed = atmoOn
 
@@ -939,6 +1129,7 @@ class EngineHub private constructor(private val appContext: Context) {
             activeProfileName = activeProfileName,
             mixConfig = mixConfig,
             smartConfig = smartConfig,
+            atmosphereDiag = atmosphereDiag,
             autoEqReport = autoEqReport,
             autoEqPending = autoEqPending,
             headEnabled = headEnabled,
@@ -1379,23 +1570,58 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     /**
-     * v0.19: directly selects one of the three SMART Immersive styles, enables the bus, persists
-     * the choice and starts SMART if needed so the selected button always matches the engine.
+     * v0.20: selects the SMART Immersive style WITHOUT silently enabling the bus or starting
+     * SMART. If SMART is already running with the ambience active, the style change is applied
+     * progressively (SmartImmersiveSystem smoothing, mixer cap ramp, no engine reset, no cut).
      */
     fun selectAtmosphereStyle(style: AtmosphereStyle) {
         post {
-            val wasSmart = automation == "SMART"
-            smartConfig = smartConfig.copy(atmosphereEnabled = true, atmosphereStyle = style)
+            val smartRunning = automation == "SMART"
+            val wasApplied = smartRunning && smartConfig.atmosphereEnabled
+            smartConfig = smartConfig.copy(atmosphereStyle = style)
             smart.updateConfig(smartConfig)
-            if (!wasSmart) {
+            if (wasApplied) {
+                // Live style change: keep the active bed and crossfade smoothly to the new palette.
+                message = "SMART Immersive : ${style.displayName} sélectionné, appliqué progressivement"
+            } else if (smartRunning) {
+                message = "${style.displayName} sélectionné. Activez SMART Immersive pour l'appliquer."
+            } else {
+                message = "${style.displayName} sélectionné. Démarrez SMART Immersive pour l'appliquer."
+            }
+            saveSettings()
+            tick()
+        }
+    }
+
+    /**
+     * v0.20: explicit activation switch of the SMART Immersive ambience.
+     *  - SMART off: starts SMART and enables the ambience (explicit user request).
+     *  - SMART on, ambience off: enables the ambience without restarting SMART.
+     *  - SMART on, ambience on: disables it immediately and reliably (bus silent next block).
+     */
+    fun toggleSmartImmersive() {
+        post {
+            if (automation == "SMART") {
+                val next = !smartConfig.atmosphereEnabled
+                smartConfig = smartConfig.copy(atmosphereEnabled = next)
+                smart.updateConfig(smartConfig)
+                if (next) {
+                    message = "SMART Immersive activé : ${smartConfig.atmosphereStyle.displayName}"
+                } else {
+                    engine.setAtmosphere(false, null)
+                    lastAtmoPushed = false
+                    diagLastEnabled = false
+                    message = "SMART Immersive désactivé : musique d'origine, sans ajout sonore"
+                }
+            } else {
+                smartConfig = smartConfig.copy(atmosphereEnabled = true)
                 automation = "SMART"
+                smart.updateConfig(smartConfig)
                 smart.reset()
                 smartDecision = null
+                lastSmartSig = ""
+                message = "SMART Immersive activé : analyse du flux en cours…"
             }
-            // If SMART was already running, the active bed is kept and smoothly crossfades to the
-            // new style palette (SmartImmersiveSystem smoothing + mixer cap ramp).
-            lastSmartSig = ""
-            message = "SMART Immersive : ${style.displayName} sélectionné"
             saveSettings()
             tick()
         }

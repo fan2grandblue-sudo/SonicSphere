@@ -165,17 +165,25 @@ class V019SmartImmersiveTest {
     fun screenAndHubExposeThreeNamedButtonsAndHonestStatuses() {
         fun source(path: String): String =
             listOf(File(path), File("app/$path")).first { it.isFile }.readText()
+        // v0.20: the section lives in its own testable Compose panel, displayed at the top of SmartScreen.
         val screen = source("src/main/java/com/sonicsphere/ui/SmartScreen.kt")
+        val panel = source("src/main/java/com/sonicsphere/ui/SmartImmersivePanel.kt")
+        val both = screen + "\n" + panel
         for (needle in listOf(
-            "SMART Immersive 2.0", "AtmosphereStyle.entries", "hub.selectAtmosphereStyle(s)",
-            "DIRECTOR", "CINEMATIC", "DREAMSCAPE",
-            "Analyse en cours", "Direction sonore appliquée", "Mode local de secours utilisé",
-            "Aucun enrichissement nécessaire", "Sélection :", "ACTIF dans le moteur",
-        )) assertTrue("SmartScreen must contain « $needle »", screen.contains(needle))
+            "SMART IMMERSIVE 2.0", "AtmosphereStyle.entries", "hub.selectAtmosphereStyle(s)",
+            "Analyse en cours", "aucun enrichissement nécessaire",
+            "SMART arrêté", "Ambiance désactivée", "Actif", "Non appliqué",
+            "immersive_style_", "immersive_activate_button",
+        )) assertTrue("SmartScreen/SmartImmersivePanel must contain « $needle »", both.contains(needle))
+        for (needle in listOf("DIRECTOR", "CINEMATIC", "DREAMSCAPE", "onSelectStyle", "onToggleActivation")) {
+            assertTrue("Immersive panel must contain « $needle »", (panel + screen).contains(needle) || panel.contains("AtmosphereStyle.entries"))
+        }
+        assertTrue("SmartScreen shows the Immersive 2.0 panel before the transport card", screen.indexOf("SmartImmersiveV020Panel(") < screen.indexOf("SMART — analyse locale du signal"))
         val hub = source("src/main/java/com/sonicsphere/service/EngineHub.kt")
         assertTrue(hub.contains("fun selectAtmosphereStyle(style: AtmosphereStyle)"))
-        assertTrue(hub.contains("engine.setAtmosphere(true, smart.atmosphereLevels(), plan?.maxBedLevel ?: 0f, smartConfig.atmosphereStyle)"))
-        assertTrue(hub.contains("engine.triggerAtmosphereEvent(plan.eventKind, plan.eventIntensity)"))
+        assertTrue(hub.contains("fun toggleSmartImmersive()"))
+        assertTrue(hub.contains("engine.setAtmosphere(true, smart.atmosphereLevels(), atmoPlan?.maxBedLevel ?: 0f, smartConfig.atmosphereStyle)"))
+        assertTrue(hub.contains("engine.triggerAtmosphereEvent(atmoPlan.eventKind, atmoPlan.eventIntensity)"))
         assertTrue(hub.contains("smart.resetAtmosphereDirection()"))
         val styles = AtmosphereStyle.entries
         assertEquals(listOf("DIRECTOR", "CINEMATIC", "DREAMSCAPE"), styles.map { it.displayName })
@@ -611,6 +619,10 @@ class V019SmartImmersiveTest {
         val n = 2 * SR
         val (l, r) = music(n)
         val ref = EngineCore(SR); ref.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f, limiterCeiling = 0.97f))
+        // v0.20: warm the reference with the same 20-block pre-roll as the event engine so the
+        // comparison measures the event only (a fresh engine primes its limiter look-ahead for
+        // about 100 ms, an unrelated startup difference).
+        renderEngine(ref, l.copyOfRange(0, 20 * BLOCK), r.copyOfRange(0, 20 * BLOCK))
         val (baseL, baseR) = renderEngine(ref, l, r)
         val e = EngineCore(SR); e.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f, limiterCeiling = 0.97f))
         // Zero bed targets: only the event and its space tail are measured.

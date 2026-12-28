@@ -46,6 +46,14 @@
   else if ($('preview-title')) page = 'modes';
   else if ($('plasmaCanvas')) page = 'home';
 
+  // v0.20 SMART IMMERSIVE 2.0 styles (declared before the first setupModesExtras() call below,
+  // because the setup functions run before the rest of the file's top-level statements).
+  var IMMERSIVE2_STYLES = [
+    { id: 'DIRECTOR', name: 'DIRECTOR', desc: 'Enrichissement subtil et naturel. Préservation maximale du morceau.' },
+    { id: 'CINEMATIC', name: 'CINEMATIC', desc: 'Profondeur, ampleur, tension musicale et accents cinématographiques.' },
+    { id: 'DREAMSCAPE', name: 'DREAMSCAPE', desc: 'Atmosphère aérienne, onirique et spatialisée.' }
+  ];
+
   // Real engine accent keys -> HTML palette (same four identities as the Settings page).
   var PALETTES = {
     nebula: { name: 'ULTRAVIOLET', p: '#C084FC', s: '#F472B6', g: 'rgba(168, 85, 247, 0.24)', soft: 'rgba(244, 114, 182, 0.09)' },
@@ -698,6 +706,14 @@
       return;
     }
     if (!S) return;
+    // v0.20 SMART Immersive 2.0: style cards (selection only, never a hidden activation).
+    if ((el = t.closest('[data-sonic-style]'))) {
+      take();
+      var styleId = el.getAttribute('data-sonic-style') || 'DIRECTOR';
+      if (S.smartAtmoSelectedStyle !== styleId) { S.smartAtmoSelectedStyle = styleId; renderImmersive2(S); }
+      post('smartStyle', styleId);
+      return;
+    }
     if ((el = t.closest('[data-sonic-act]'))) {
       take();
       var act = el.dataset.sonicAct;
@@ -712,6 +728,7 @@
         post('normMode', order[idx]);
       } else if (act === 'peakToggle') post('normPeak', S.normPeakProtection ? 'off' : 'on');
       else if (act === 'smartToggle') post('smart', S.automation === 'SMART' ? 'off' : 'on');
+      else if (act === 'smartImmersive') post('smartImmersive', '');
       else if (act === 'smartPersonality') {
         post('smartPersonality', el.dataset.intel || 'BALANCED');
         if (!S.smart) post('smart', 'on');
@@ -1372,10 +1389,169 @@
     });
   }
 
+  // v0.20: mandatory SMART IMMERSIVE 2.0 section at the very top of the SMART (Modes) screen.
+  // Three large touch cards (name + imposed description + selection / active / applied states),
+  // an explicit activation button and honest status/diagnostic lines. Selection and activation
+  // are intentionally separate actions: choosing a style never pretends it is applied.
+  function setupImmersive2Panel(anchor, fallbackParent) {
+    if ($('sonic-immersive2-panel')) return;
+    var im = document.createElement('section');
+    im.id = 'sonic-immersive2-panel';
+    im.setAttribute('data-sonic-immersive', 'panel');
+    im.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm';
+    var cards = '';
+    for (var i = 0; i < IMMERSIVE2_STYLES.length; i++) {
+      var st = IMMERSIVE2_STYLES[i];
+      cards += '<button type="button" id="sonic-imm-card-' + st.id + '" data-sonic-style="' + st.id + '" role="radio" aria-checked="false" ' +
+        'class="sober-panel rounded-lg border p-gutter-sm flex items-start gap-gutter-sm text-left cursor-pointer w-full" ' +
+        'style="min-height:88px;">' +
+        '<span id="sonic-imm-radio-' + st.id + '" aria-hidden="true" class="font-mono text-title-md leading-none mt-0.5 shrink-0">○</span>' +
+        '<span class="flex-1 min-w-0 flex flex-col gap-0.5">' +
+          '<span class="font-display text-title-md text-dark-on-surface block">' + st.name + '</span>' +
+          '<span class="font-body text-body-sm text-dark-on-surface-variant block">' + st.desc + '</span>' +
+          '<span id="sonic-imm-badges-' + st.id + '" class="flex flex-wrap items-center gap-gutter-xs mt-1"></span>' +
+          '<span id="sonic-imm-state-' + st.id + '" class="font-mono text-label-sm muted-text block"></span>' +
+        '</span></button>';
+    }
+    im.innerHTML =
+      '<div class="flex items-center justify-between gap-gutter-sm">' +
+        '<span class="font-mono text-label-sm accent-rose uppercase tracking-wider">SMART IMMERSIVE 2.0</span>' +
+        '<span id="sonic-imm-badge" class="px-gutter-sm min-h-7 rounded-full sober-panel border flex items-center font-mono text-label-sm uppercase muted-text">SMART ARRÊTÉ</span>' +
+      '</div>' +
+      '<p id="sonic-imm-banner" class="font-body text-body-sm text-dark-on-surface-variant" role="status" aria-live="polite"></p>' +
+      '<div id="sonic-imm-cards" role="radiogroup" aria-label="SMART Immersive 2.0 — style sonore" class="flex flex-col gap-gutter-sm">' + cards + '</div>' +
+      '<button type="button" id="sonic-imm-toggle" data-sonic-act="smartImmersive" class="w-full min-h-12 rounded-lg border font-mono text-mono-sm font-medium uppercase cursor-pointer sober-panel" style="min-height:52px;">ACTIVER SMART IMMERSIVE</button>' +
+      '<p id="sonic-imm-statusline" class="font-mono text-label-sm muted-text"></p>' +
+      '<details id="sonic-imm-details" class="sober-panel rounded-lg border p-gutter-sm">' +
+        '<summary class="font-mono text-label-sm muted-text uppercase cursor-pointer">Diagnostic audio (hors temps réel)</summary>' +
+        '<pre id="sonic-imm-diag" class="font-mono text-label-sm text-dark-on-surface-variant whitespace-pre-wrap break-words mt-1" style="font-size:11px;line-height:1.5;"></pre>' +
+      '</details>';
+    if (anchor && anchor.firstChild) anchor.insertBefore(im, anchor.firstChild);
+    else fallbackParent.insertBefore(im, fallbackParent.firstChild || null);
+  }
+
+  function renderImmersive2(s) {
+    if (page !== 'modes' || !$('sonic-immersive2-panel')) return;
+    var running = s.automation === 'SMART';
+    var enabled = !!s.smartAtmoEnabled;
+    var selected = s.smartAtmoSelectedStyle || 'DIRECTOR';
+    var applied = s.smartAtmoAppliedStyle || '';
+    var engineStyle = s.smartAtmoEngineStyle || '';
+    var busEnabled = !!(running && enabled && s.smartAtmoBusEnabled);
+    var busActive = !!(running && enabled && s.smartAtmoBusActive);
+    var appliedToAudio = !!(running && enabled && s.smartAtmoAppliedToAudio);
+    var noOp = !!(running && enabled && s.smartAtmoNoOp);
+    var phase = s.smartAtmoPhase || '';
+    function txt(id, v) { var e = $(id); if (e) e.textContent = v; }
+    function badgeHtml(items) {
+      var out = '';
+      for (var j = 0; j < items.length; j++) {
+        if (!items[j].t) continue;
+        out += '<span class="px-gutter-xs min-h-5 rounded-full border font-mono uppercase ' +
+          (items[j].hot ? 'accent-text' : 'muted-text') + '" style="font-size:10px;line-height:20px;">' + items[j].t + '</span>';
+      }
+      return out;
+    }
+    var badge = $('sonic-imm-badge');
+    var badgeText = !running ? 'SMART ARRÊTÉ' : (!enabled ? 'AMBIANCE DÉSACTIVÉE' : (noOp ? 'NO_OP' : (!busEnabled ? 'EN ATTENTE' : (busActive ? 'ACTIF' : 'ACTIF · SILENCE'))));
+    if (badge) {
+      badge.textContent = badgeText;
+      badge.className = 'px-gutter-sm min-h-7 rounded-full sober-panel border flex items-center font-mono text-label-sm uppercase ' +
+        ((running && enabled && (busEnabled || noOp)) ? 'accent-text' : 'muted-text');
+    }
+    var banner = '';
+    if (!running) {
+      banner = 'SMART est arrêté. Style sélectionné : ' + selected + '. Choisissez un style puis activez SMART Immersive pour l\'appliquer à l\'audio.';
+    } else if (!enabled) {
+      banner = 'SMART analyse le morceau, mais l\'ambiance Immersive est désactivée : le style ' + selected + ' n\'est pas appliqué et aucun ajout n\'est rendu. Activez SMART Immersive ci-dessous.';
+    } else if (noOp) {
+      banner = 'SMART Immersive est activé, mais le directeur choisit de ne rien ajouter sur ce passage (NO_OP) : le morceau reste inchangé.';
+    } else if (!appliedToAudio) {
+      banner = 'SMART Immersive est activé. Analyse du flux en cours : aucun enrichissement n\'est encore appliqué (style sélectionné : ' + selected + ').';
+    } else {
+      var eff = applied || selected;
+      banner = 'SMART Immersive actif · style appliqué : ' + eff + (eff !== selected ? ' (transition depuis ' + selected + ')' : '') +
+        ' · ' + (busActive ? 'ajout audible rendu dans le moteur.' : 'en attente de signal audio.') +
+        (phase ? ' Phase : ' + phase + '.' : '');
+    }
+    var bn = $('sonic-imm-banner');
+    if (bn) bn.textContent = banner;
+    for (var i = 0; i < IMMERSIVE2_STYLES.length; i++) {
+      var st = IMMERSIVE2_STYLES[i];
+      var card = $('sonic-imm-card-' + st.id);
+      if (!card) continue;
+      var isSel = selected === st.id;
+      var isApplied = appliedToAudio && (applied === st.id || ((!applied || applied === '') && engineStyle === st.id));
+      var isEngine = busEnabled && engineStyle === st.id;
+      var isActive = isApplied && busActive;
+      card.setAttribute('aria-checked', isSel ? 'true' : 'false');
+      if (isSel) card.classList.add('sober-pill-active'); else card.classList.remove('sober-pill-active');
+      card.style.borderColor = isSel ? 'rgb(244 63 94)' : (isApplied ? 'rgba(244,63,94,0.45)' : '');
+      card.style.boxShadow = isSel ? 'inset 3px 0 0 rgb(244 63 94)' : '';
+      var radio = $('sonic-imm-radio-' + st.id);
+      if (radio) { radio.textContent = isSel ? '●' : '○'; radio.className = 'font-mono text-title-md leading-none mt-0.5 shrink-0 ' + (isSel ? 'accent-text' : 'muted-text'); }
+      var items = [];
+      if (isSel) items.push({ t: 'SÉLECTIONNÉ', hot: true });
+      if (isApplied) items.push({ t: isActive ? 'ACTIF · APPLIQUÉ' : (busEnabled ? 'APPLIQUÉ · EN ATTENTE' : 'APPLIQUÉ'), hot: isActive || busEnabled });
+      else if (!isSel && appliedToAudio && applied === st.id) items.push({ t: 'ENCORE APPLIQUÉ', hot: false });
+      if (!isSel && isEngine && !isApplied) items.push({ t: 'MOTEUR', hot: false });
+      if (isSel && !running) items.push({ t: 'INACTIF', hot: false });
+      else if (isSel && running && !enabled) items.push({ t: 'INACTIF · NON APPLIQUÉ', hot: false });
+      else if (isSel && running && enabled && !appliedToAudio) items.push({ t: noOp ? 'NO_OP' : 'EN ATTENTE', hot: false });
+      var bEl = $('sonic-imm-badges-' + st.id);
+      if (bEl) bEl.innerHTML = badgeHtml(items);
+      var stateText = '';
+      if (isSel) {
+        if (!running) stateText = 'Sélectionné — SMART arrêté, non appliqué';
+        else if (!enabled) stateText = 'Sélectionné — ambiance désactivée, non appliqué';
+        else if (isActive) stateText = 'Actif — rendu réellement dans le moteur';
+        else if (isApplied) stateText = 'Appliqué — en attente de signal audible';
+        else stateText = noOp ? 'Sélectionné — aucun enrichissement nécessaire' : 'Sélectionné — analyse en cours';
+      } else if (appliedToAudio && applied === st.id) {
+        stateText = 'Style encore appliqué par le moteur pendant la transition';
+      } else {
+        stateText = 'Non sélectionné — inactif';
+      }
+      var sEl = $('sonic-imm-state-' + st.id);
+      if (sEl) sEl.textContent = stateText;
+    }
+    var btn = $('sonic-imm-toggle');
+    if (btn) {
+      btn.textContent = !running ? 'DÉMARRER SMART + ACTIVER L\'IMMERSIVE' : (!enabled ? 'ACTIVER SMART IMMERSIVE' : 'DÉSACTIVER SMART IMMERSIVE');
+      btn.className = 'w-full min-h-12 rounded-lg border font-mono text-mono-sm font-medium uppercase cursor-pointer ' +
+        (running && enabled ? 'sober-pill-active' : 'sober-panel');
+      btn.setAttribute('aria-pressed', (running && enabled) ? 'true' : 'false');
+    }
+    txt('sonic-imm-statusline',
+      'SMART : ' + (running ? 'actif' : 'arrêté') +
+      ' · Style sélectionné : ' + selected +
+      ' · Style appliqué : ' + (appliedToAudio ? (applied || selected) : 'aucun') +
+      ' · Moteur : ' + (busEnabled ? 'activé' : 'désactivé') +
+      ' · Rendu audio : ' + (busActive ? 'oui' : 'non'));
+    var d = s;
+    var diag = '';
+    diag += 'Style sélectionné : ' + selected + ' | style appliqué : ' + (applied || '—') + ' | style moteur : ' + (engineStyle || '—') + '\n';
+    diag += 'SMART : ' + (running ? 'actif' : 'arrêté') + ' | ambiance demandée : ' + (enabled ? 'oui' : 'non') + ' | bus activé : ' + (busEnabled ? 'oui' : 'non') + ' | bus actif : ' + (busActive ? 'oui' : 'non') + '\n';
+    diag += 'Source analyse : ' + ((d.smartAtmoSource || '—')) + ' | confiance : ' + Math.round((d.smartAtmoConfidence || 0) * 100) + ' % | repli local : ' + (d.smartAtmoFallback ? 'oui' : 'non') + '\n';
+    diag += 'Phase : ' + ((d.smartAtmoPhase || '—')) + ' | section : ' + ((d.smartAtmoSection || '—')) + ' | NO_OP : ' + (noOp ? 'oui' : 'non') + ' | appliqué à l\'audio : ' + (appliedToAudio ? 'oui' : 'non') + '\n';
+    diag += 'Événement détecté : ' + ((d.smartAtmoDetectedEvent || '—')) + ' | sélectionné : ' + ((d.smartAtmoSelectedEvent || '—')) + ' | rendu : ' + ((d.smartAtmoRenderedEvent || '—')) + '\n';
+    diag += 'Textures sélectionnées : ' + ((d.smartAtmoSelectedTextures || '—')) + '\n';
+    diag += 'Textures rendues : ' + ((d.smartAtmoRenderedTextures || '—')) + '\n';
+    diag += 'Gains demandés : ' + ((d.smartAtmoRequestedGains || '—')) + '\n';
+    diag += 'Gains rendus : ' + ((d.smartAtmoRenderedGains || '—')) + '\n';
+    diag += 'Bus : RMS ' + (d.smartAtmoBedRmsDb == null ? '—' : Number(d.smartAtmoBedRmsDb).toFixed(1)) + ' dBFS | crête ' + Number(d.smartAtmoBedPeak || 0).toFixed(3) + ' FS\n';
+    diag += 'Musique crête : ' + Number(d.smartAtmoMusicPeak || 0).toFixed(3) + ' FS | sortie crête : ' + Number(d.smartAtmoOutputPeak || 0).toFixed(3) + ' FS | marge : ' + Number(d.smartAtmoHeadroomDb || 0).toFixed(1) + ' dB\n';
+    diag += 'Limiteur : activité ' + Number(d.smartAtmoLimiterActivityPct || 0).toFixed(1) + ' % des blocs actifs | GR ' + Number(d.smartAtmoLimiterGrDb || 0).toFixed(2) + ' dB\n';
+    diag += 'Ducking musique : ' + Number(d.smartAtmoDuckDb || 0).toFixed(2) + ' dB | événements joués : ' + (d.smartAtmoEventsPlayed || 0) + ' | terminés : ' + (d.smartAtmoEventsCompleted || 0) + '\n';
+    diag += 'Blocs actifs : ' + (d.smartAtmoActiveBlocks || 0) + ' | dernière activité : ' + (d.smartAtmoLastActivityAgeMs >= 0 ? (d.smartAtmoLastActivityAgeMs + ' ms') : 'aucune') + '\n';
+    txt('sonic-imm-diag', diag);
+  }
+
   function setupModesExtras() {
     if (page !== 'modes') return;
     var list = $('mode-list');
     if (!list || !list.parentNode || $('sonic-automation-panel')) return;
+    setupImmersive2Panel(document.querySelector('main'), list.parentNode);
     var box = document.createElement('section');
     box.id = 'sonic-automation-panel';
     box.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm';
@@ -1396,6 +1572,7 @@
 
   function renderModesExtras(s) {
     if (page !== 'modes') return;
+    renderImmersive2(s);
     var auto = s.automation || 'NONE';
     var st = $('sonic-auto-state');
     if (st) {

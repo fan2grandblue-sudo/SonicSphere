@@ -62,6 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.dsp.LoudnessSettings
 import com.sonicsphere.core.engine.EngineCore
 import com.sonicsphere.core.modes.ModeId
@@ -156,6 +157,12 @@ object PlasmaControl {
         }
     }
 
+    /** v0.20: maps a SMART Immersive style sent by the bridge to its engine enum. */
+    fun styleForName(name: String): AtmosphereStyle? = when (name.trim().uppercase()) {
+        "DIRECTOR", "CINEMATIC", "DREAMSCAPE" -> AtmosphereStyle.entries.firstOrNull { it.name == name.trim().uppercase() }
+        else -> null
+    }
+
     /** Column 0..4 of the Studio 5-band EQ → index in the 10-band Studio EQ. */
     fun studioBandForColumn(col: Int): Int? = EngineHub.STUDIO_EQ_MAP.getOrNull(col)
 
@@ -188,6 +195,9 @@ object PlasmaControl {
             "presetCycle" -> hub.cycleHomePreset()
             "smart" -> if (arg == "on") hub.startSmart() else hub.stopSmart()
             "smartPersonality" -> personalityFor(arg)?.let { hub.setSmartPersonality(it.name) }
+            // v0.20 SMART Immersive 2.0: style selection and explicit activation are separate.
+            "smartStyle" -> styleForName(arg)?.let { hub.selectAtmosphereStyle(it) }
+            "smartImmersive" -> hub.toggleSmartImmersive()
             "bypass" -> hub.setBypass(arg == "on")
             "eqBand" -> {
                 val parts = arg.split(":")
@@ -354,6 +364,42 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
     // v0.8 Music Director: personality, estimated section, trajectory and memory indicators.
     o.put("smartPersonality", state.smartConfig.personality.name)
     o.put("smartPersonalityLabel", state.smartConfig.personality.label)
+    // v0.20 SMART Immersive 2.0: selected / active / applied / engine / rendered diagnostics.
+    val ad = state.atmosphereDiag
+    o.put("smartAtmoEnabled", state.smartConfig.atmosphereEnabled)
+    o.put("smartAtmoSelectedStyle", state.smartConfig.atmosphereStyle.name)
+    o.put("smartAtmoAppliedStyle", ad.appliedStyle?.name ?: "")
+    o.put("smartAtmoEngineStyle", ad.engineStyle?.name ?: "")
+    o.put("smartAtmoRequestedActive", ad.requestedActive)
+    o.put("smartAtmoBusEnabled", ad.busEnabled)
+    o.put("smartAtmoBusActive", ad.busActive)
+    o.put("smartAtmoPhase", ad.phase)
+    o.put("smartAtmoNoOp", ad.noOp)
+    o.put("smartAtmoAppliedToAudio", ad.appliedToAudio)
+    o.put("smartAtmoSource", ad.analysisSource)
+    o.put("smartAtmoConfidence", ad.analysisConfidence.toDouble())
+    o.put("smartAtmoFallback", ad.usesLocalFallback)
+    o.put("smartAtmoJustification", ad.justification)
+    o.put("smartAtmoSection", ad.section)
+    o.put("smartAtmoDetectedEvent", ad.detectedEvent)
+    o.put("smartAtmoSelectedEvent", ad.selectedEvent)
+    o.put("smartAtmoRenderedEvent", ad.renderedEvent)
+    o.put("smartAtmoSelectedTextures", ad.selectedTextures.joinToString(" · "))
+    o.put("smartAtmoRenderedTextures", ad.renderedTextures.joinToString(" · "))
+    o.put("smartAtmoRequestedGains", ad.requestedLayerGains)
+    o.put("smartAtmoRenderedGains", ad.renderedLayerGains)
+    o.put("smartAtmoBedRmsDb", ad.bedRmsDb.toDouble())
+    o.put("smartAtmoBedPeak", ad.bedPeak.toDouble())
+    o.put("smartAtmoMusicPeak", ad.musicPeak.toDouble())
+    o.put("smartAtmoOutputPeak", ad.outputPeak.toDouble())
+    o.put("smartAtmoHeadroomDb", ad.headroomDb.toDouble())
+    o.put("smartAtmoLimiterActivityPct", ad.limiterActivityPct.toDouble())
+    o.put("smartAtmoLimiterGrDb", ad.limiterGrDb.toDouble())
+    o.put("smartAtmoDuckDb", ad.musicDuckDb.toDouble())
+    o.put("smartAtmoEventsPlayed", ad.eventsPlayed)
+    o.put("smartAtmoEventsCompleted", ad.eventsCompleted)
+    o.put("smartAtmoActiveBlocks", ad.activeBlocks)
+    o.put("smartAtmoLastActivityAgeMs", ad.lastActivityAgeMs)
     val sd = state.smartDecision
     o.put("smartSection", sd?.section?.label ?: "")
     o.put("smartSectionConfidence", (sd?.sectionConfidence ?: 0f).toDouble())
