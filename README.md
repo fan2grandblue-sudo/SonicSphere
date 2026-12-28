@@ -1,8 +1,8 @@
 # Sonic Sphere
 
-## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.21.0-alpha01/SonicSphere.apk)
+## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.22.0-alpha01/SonicSphere.apk)
 
-[![Version publiée](https://img.shields.io/badge/version-0.21.0--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.21.0-alpha01)
+[![Version publiée](https://img.shields.io/badge/version-0.22.0--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.22.0-alpha01)
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
 [![README Release Check](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/readme-release-check.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/readme-release-check.yml)
 
@@ -59,15 +59,15 @@ Installation de la version de test :
 <!-- RELEASE-CURRENT-START -->
 ## Dernière version publiée
 
-**Version publiée : `0.21.0-alpha01`** · **Date de publication : 2026-12-28** (28 décembre 2026, UTC) · **versionCode : 28**
+**Version publiée : `0.22.0-alpha01`** · **Date de publication : 2026-12-28** (28 décembre 2026, UTC) · **versionCode : 29**
 
-**Release GitHub :** [v0.21.0-alpha01 — pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.21.0-alpha01) · **Notes de version :** [notes détaillées](docs/RELEASE_NOTES_V021.md) · [fiche de release](docs/releases/v0.21.0-alpha01.md) · [protocole de test Pixel 6a](docs/TEST_PROTOCOL_V021.md) · [audit v0.21](docs/AUDIT_V021.md)
+**Release GitHub :** [v0.22.0-alpha01 — pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.22.0-alpha01) · **Notes de version :** [notes détaillées](docs/RELEASE_NOTES_V022.md) · [fiche de release](docs/releases/v0.22.0-alpha01.md) · [protocole de test Pixel 6a](docs/TEST_PROTOCOL_V022.md) · [audit v0.22](docs/AUDIT_V022.md)
 
 **Téléchargement direct (APK Release signé) :**  
-👉 **[SonicSphere.apk — v0.21.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.21.0-alpha01/SonicSphere.apk)** 👈
+👉 **[SonicSphere.apk — v0.22.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.22.0-alpha01/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.21.0-alpha01`** (versionCode 28) · **144 295 697 octets**  
-SHA-256 : `0b1e3c233e3a910dc6dd35cbcc1c87114643710338e5420999b87cf5fee03371` (fichier `SonicSphere.apk.sha256` joint à la release)
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.22.0-alpha01`** (versionCode 29) · **144 295 697 octets**  
+SHA-256 : `06f12f8ccb6a28de19adc26221ae526aeef3f66d0f4ca2d2b5fb7e1e2ed8cde0` (fichier `SonicSphere.apk.sha256` joint à la release)
 <!-- RELEASE-CURRENT-END -->
 
 L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.21.0-alpha01` (commit de code `2caa4aa071a285c978d619cfda0fa3cb204f99c4`, documentation dans le commit suivant du même tag) : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : [docs/releases/v0.21.0-alpha01.md](docs/releases/v0.21.0-alpha01.md) et [docs/TEST_REPORT_V021.md](docs/TEST_REPORT_V021.md)).
@@ -85,7 +85,7 @@ L'APK publié est le build Release signé local des mêmes sources applicatives 
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
 4. Au premier lancement, l'accueil affiche la barre **« Importer de la musique — Appuyer pour importer »** : touchez-la → **+ Importer** → choisissez vos fichiers audio (MP3, M4A/AAC, OGG/Vorbis, FLAC, WAV ; aucune copie). Touchez un morceau pour l'écouter ; autorisez les notifications au premier lancement de la lecture pour voir les commandes média. Sans fichier importé, l'orbe **ON** lance le générateur interne (démo, aucune permission nécessaire). Appui long sur le logo → tiroir **Outils Sonic Sphere** (MIX, SMART détaillé, Appareils, Diagnostic, Guide, overlay, démo).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 28 > 27 ; mise à jour possible depuis la v0.10, la v0.17, la v0.18, la v0.19 et la v0.20). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit afficher `0b1e3c233e3a910dc6dd35cbcc1c87114643710338e5420999b87cf5fee03371  SonicSphere.apk`, identique au fichier `SonicSphere.apk.sha256` joint à la release.
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 29 > 28 ; mise à jour possible depuis la v0.10, la v0.17, la v0.18, la v0.19, la v0.20 et la v0.21). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit afficher `06f12f8ccb6a28de19adc26221ae526aeef3f66d0f4ca2d2b5fb7e1e2ed8cde0  SonicSphere.apk`, identique au fichier `SonicSphere.apk.sha256` joint à la release.
 
 ## Nouveautés v0.21.0-alpha01 (refonte SMART : intelligence musicale, mise en scène, spatialisation, onglet SMART)
 
