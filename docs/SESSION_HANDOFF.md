@@ -1,5 +1,21 @@
 # Passation de session — Sonic Sphere
 
+> **Mise à jour 28/12/2026 — version `0.19.0-alpha01` (versionCode 26), branche/tag `v0.19.0-alpha01`** :
+> **SMART Immersive 2.0** — trois boutons visibles DIRECTOR / CINEMATIC / DREAMSCAPE en haut de SMART, un clic active
+> l'ambiance et persiste le style, changement progressif ; analyse locale `LocalMusicAnalyzer` (sections, tempo, brillance,
+> énergie, événements musicaux) + CLAP2-M/emotion42 optionnels → `SoundDirectionEngine` (décisions tracées, NO_OP,
+> Voice Anchor, hystérésis, cooldowns 8–10 s, anti-répétition) → `AtmosphereMixer` (12 textures et 10 événements
+> procéduraux originaux Apache-2.0, espace Cinematic/Dreamscape, mouvement symétrique) ; **repli local obligatoire**
+> sans modèle avancé (plus de silence dû à l'absence de prédiction) ; correction v0.18 du biais L/R préservée.
+> **516 tests JVM, 0 échec** (500 + 15 `V019SmartImmersiveTest` + 1 `V019AbComparisonTest`), banc A/B 15 rendus ;
+> APK Release signé v2 **144 171 179 octets**, SHA-256 `2980e8ad338be3321c47ad6b5a04950b0ac235084712e7554a17820fdc220d3b`, versionCode 26 ;
+> pré-release GitHub `v0.19.0-alpha01` publiée le 28/12/2026. **Aucune écoute réelle ni validation Pixel 6a / Android 16**
+> (rapport : [docs/TEST_REPORT_V019.md](TEST_REPORT_V019.md) · notes : [docs/RELEASE_NOTES_V019.md](RELEASE_NOTES_V019.md) ·
+> fiche : [docs/releases/v0.19.0-alpha01.md](releases/v0.19.0-alpha01.md) · audit : [docs/AUDIT_V019.md](AUDIT_V019.md) ·
+> open source : [docs/OPEN_SOURCE_V019.md](OPEN_SOURCE_V019.md) · sons : [docs/SOUND_LIBRARY_V019.md](SOUND_LIBRARY_V019.md) ·
+> A/B : [docs/AB_COMPARISONS_V019.md](AB_COMPARISONS_V019.md) · protocole : [docs/TEST_PROTOCOL_V019.md](TEST_PROTOCOL_V019.md)).
+> Les sections ci-dessous restent l'historique.
+
 > **Mise à jour 27/12/2026 — version `0.8.0-alpha01` (versionCode 15), branche/tag `v0.8.0-alpha01` (non fusionnée dans `main`)** :
 > refonte V0.8 — 32 modes statiques + 2 modes Intelligence (#23 SMART Balanced, #24 SMART Immersive), fiches enrichies,
 > SMART Music Director (analyse enrichie, mémoire 3 fenêtres, structure estimée, trajectoire, 2 personnalités, « ne rien faire »,
