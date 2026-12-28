@@ -242,6 +242,8 @@ fun SettingsScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit, on
                 OutlinedButton(onClick = { onNavigate(AppScreen.DIAGNOSTICS) }, modifier = Modifier.fillMaxWidth()) { Text("Diagnostic (capacités & mesures)") }
                 OutlinedButton(onClick = { onNavigate(AppScreen.EXTERNAL_AUDIO) }, modifier = Modifier.fillMaxWidth()) { Text("Compatibilité audio externe") }
                 OutlinedButton(onClick = { onNavigate(AppScreen.ANALYZER) }, modifier = Modifier.fillMaxWidth()) { Text("Analyseur musical temps réel") }
+                // v0.21: the Visualizer is relocated here after leaving the main navigation.
+                OutlinedButton(onClick = { onNavigate(AppScreen.VISUALIZER) }, modifier = Modifier.fillMaxWidth()) { Text("Visualiseur (rendus temps réel)") }
             }
 
             // ------------------------------------------------------------ Reset

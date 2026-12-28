@@ -28,9 +28,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * v0.20 — real WebView rendering test of the Modes page's "SMART IMMERSIVE 2.0" section
- * (the UI shown inside the app's Plasma WebView), run on the API 35 emulator.
- * It renders modes.html at a Pixel-6a-like 360×720 dp viewport (1080×2160 px, density 3),
+ * Real WebView rendering test of the dedicated SMART tab ("SMART IMMERSIVE 2.0" section and
+ * v0.21 panels) shown inside the app's Plasma WebView, run on the API 35 emulator.
+ * v0.21: loads smart.html (the panel left the Modes tab). It renders at a Pixel-6a-like
+ * 360×720 dp viewport (1080×2160 px, density 3),
  * injects the real bridge.js, applies real-shaped state pushes, clicks the cards and button,
  * checks the captured native posts and saves rendered PNG captures.
  */
@@ -95,8 +96,10 @@ class ImmersiveWebViewInstrumentedTest {
         phase: String = "", source: String = "Mode local de secours (analyse DSP légère)",
         confidence: Double = 0.66, fallback: Boolean = true,
         renderedTextures: String = "", renderedEvent: String = "",
+        character: String = "Épique", scene: String = "Ouverture cinématographique",
+        rest: Boolean = false, sphereSelected: String = "Éclat épique", sphereRendered: String = "Éclat épique",
     ): String = JSONObject().apply {
-        put("page", "modes")
+        put("page", "smart")
         put("automation", automation)
         put("accent", "cyan")
         put("smartPersonality", "BALANCED")
@@ -135,10 +138,22 @@ class ImmersiveWebViewInstrumentedTest {
         put("smartAtmoEventsCompleted", 1)
         put("smartAtmoActiveBlocks", if (busActive) 420 else 0)
         put("smartAtmoLastActivityAgeMs", if (busActive) 18 else -1)
+        // v0.21 fields
+        put("smartAtmoCharacter", character)
+        put("smartAtmoCharacterConfidence", 0.62)
+        put("smartAtmoCharacterReason", "Passage épique estimé (énergie 78 %, dynamique 61 %, percussion 54 %)")
+        put("smartAtmoScene", scene)
+        put("smartAtmoSceneRemainingSec", 18)
+        put("smartAtmoRest", rest)
+        put("smartAtmoRestRemainingSec", if (rest) 22 else 0)
+        put("smartAtmoSphereSelected", sphereSelected)
+        put("smartAtmoSphereRendered", if (busActive) sphereRendered else "")
+        put("smartAtmoSpheresPlayed", if (busActive) 2 else 0)
+        put("smartAtmoSpheresCompleted", if (busActive) 1 else 0)
     }.toString()
 
     @Test
-    fun modesPageRendersImmersive2AtTopAndPostsSeparateSelectionAndActivation() {
+    fun smartPageRendersImmersive2AtTopAndPostsSeparateSelectionAndActivation() {
         val instr = InstrumentationRegistry.getInstrumentation()
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val bridgeJs = ctx.assets.open("plasma/bridge.js").bufferedReader().use { it.readText() }
@@ -165,17 +180,17 @@ class ImmersiveWebViewInstrumentedTest {
             )
             w.layout(0, 0, 1080, 2160)
             webView = w
-            w.loadUrl("file:///android_asset/plasma/modes.html")
+            w.loadUrl("file:///android_asset/plasma/smart.html")
         }
-        assertTrue("modes.html loaded", loaded.await(20, TimeUnit.SECONDS))
+        assertTrue("smart.html loaded", loaded.await(20, TimeUnit.SECONDS))
         val w = webView!!
         // Inject the real bridge bundled in the APK, exactly like PlasmaScreen does after page load.
         val injected = CountDownLatch(1)
         instr.runOnMainSync { w.evaluateJavascript(bridgeJs) { injected.countDown() } }
         assertTrue("bridge.js injected", injected.await(10, TimeUnit.SECONDS))
-        waitUntil("modes page DOM ready") { evalJs(w, "!!document.getElementById('preview-title')") == "true" }
+        waitUntil("smart page DOM ready") { evalJs(w, "!!document.getElementById('smart-root')") == "true" }
         Log.i("WVDEBUG", "sonic=" + evalJs(w, "typeof window.Sonic") + " main=" + evalJs(w, "!!document.querySelector('main')") +
-            " list=" + evalJs(w, "!!document.getElementById('mode-list')") + " panel0=" + evalJs(w, "!!document.getElementById('sonic-immersive2-panel')") +
+            " list=" + evalJs(w, "!!document.getElementById('smart-list')") + " panel0=" + evalJs(w, "!!document.getElementById('sonic-immersive2-panel')") +
             " nb=" + evalJs(w, "typeof window.SonicBridge") + " bodyLen=" + evalJs(w, "String(document.body.innerHTML.length)"))
         // 1. First state push builds the Modes extras, including the Immersive 2.0 panel.
         evalJs(w, "window.Sonic.applyState(" + JSONObject.quote(state()) + ")")
@@ -183,10 +198,10 @@ class ImmersiveWebViewInstrumentedTest {
             waitUntil("panel created", timeoutMs = 2500) { evalJs(w, "!!document.getElementById('sonic-immersive2-panel')") == "true" }
         }.onFailure {
             Log.e("WVDEBUG", "panel missing: sonic=" + evalJs(w, "typeof window.Sonic") +
-                " preview=" + evalJs(w, "!!document.getElementById('preview-title')") +
+                " smartRoot=" + evalJs(w, "!!document.getElementById('smart-root')") +
                 " panel=" + evalJs(w, "!!document.getElementById('sonic-immersive2-panel')") +
                 " auto=" + evalJs(w, "!!document.getElementById('sonic-automation-panel')") +
-                " modeList=" + evalJs(w, "!!document.getElementById('mode-list')"))
+                " smartList=" + evalJs(w, "!!document.getElementById('smart-list')"))
             throw it
         }
 
@@ -277,6 +292,12 @@ class ImmersiveWebViewInstrumentedTest {
             "Mode local de secours (analyse DSP légère) | confiance : 66 % | repli local : oui",
         )) assertTrue("diagnostic must contain « $needle » in:\n$diagText", diagText.contains(needle))
         assertTrue("status line shows real render", (evalJs(w, "document.getElementById('sonic-imm-statusline').textContent") ?: "").contains("Rendu audio : oui"))
+        // v0.21: the dedicated SMART tab really displays the musical intelligence, scene and sphere panels.
+        assertTrue("analysis context shown", (evalJs(w, "document.getElementById('smart-an-char').textContent") ?: "").contains("Épique"))
+        assertTrue("scene shown", (evalJs(w, "document.getElementById('smart-scene-line').textContent") ?: "").contains("Ouverture cinématographique"))
+        assertTrue("rendered sphere shown", (evalJs(w, "document.getElementById('smart-sphere-badge').textContent") ?: "").contains("ONDE EN COURS"))
+        assertTrue("advanced diagnostics filled", (evalJs(w, "document.getElementById('sonic-imm-diag2').textContent") ?: "").contains("Contexte estimé : Épique"))
+        assertEquals("automation panel moved to SMART", "sonic-automation-panel", evalJs(w, "document.querySelector('main').children[1].id"))
         capture(w, ctx, "smart_immersive_webview_active.png")
 
         // 5. SMART running with ambience disabled: explicit banner, button and no false active badge.

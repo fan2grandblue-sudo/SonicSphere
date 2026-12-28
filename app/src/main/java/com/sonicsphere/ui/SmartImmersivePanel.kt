@@ -254,5 +254,38 @@ fun SmartImmersiveV020Panel(
         StatRow("Limiteur (activité / GR)", "%.1f %% des blocs actifs / %.2f dB".format(diag.limiterActivityPct, diag.limiterGrDb))
         StatRow("Ducking musique", "%.2f dB".format(diag.musicDuckDb))
         StatRow("Événements (joués / terminés)", "${diag.eventsPlayed} / ${diag.eventsCompleted} · blocs actifs ${diag.activeBlocks}")
+
+        // -------- v0.21: intelligence musicale, mise en scène, propagation sphérique --------
+        Text("Intelligence musicale & mise en scène (v0.21)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+        StatRow(
+            "Contexte musical estimé",
+            if (diag.character.isBlank()) "—" else "${diag.character} · ${(diag.characterConfidence * 100).roundToInt()} %",
+        )
+        if (diag.characterReason.isNotBlank()) {
+            Text(diag.characterReason, style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary)
+        }
+        StatRow(
+            "Mise en scène",
+            when {
+                diag.scene.isBlank() -> "—"
+                diag.rest -> "Repos artistique · encore ${diag.restRemainingSec} s sans aucun ajout"
+                else -> "${diag.scene} · ${diag.sceneRemainingSec} s avant le repos"
+            },
+        )
+        StatRow(
+            "Propagation sphérique (sélection / rendu)",
+            "${diag.sphereSelected.ifBlank { "—" }} / ${diag.sphereRendered.ifBlank { "—" }} · jouées ${diag.spheresPlayed} · terminées ${diag.spheresCompleted}",
+        )
+        Text("Réglages des styles", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+        StatRow("DIRECTOR", "Chemin v0.20 inchangé · continu, sans événement ni sphère · plafond 6 % FS")
+        StatRow("CINEMATIC", "Scènes 14–28 s (1–2 couches) puis repos 20–36 s · plafond 8,5 % FS")
+        StatRow("DREAMSCAPE", "Scènes 16–28 s (jusqu'à 3 couches) puis repos 18–34 s · plafond 10,5 % FS")
+        Text(
+            "Spatialisation : illumination stéréo psychoacoustique (source centrée → déploiement → éloignement → diffusion → disparition). " +
+                "Aucune prétention au binaural 3D ; les textures restent centrées et la balance L/R est contrôlée à chaque bloc. " +
+                "Les diagnostics ci-dessus sont des instantanés hors temps réel pris sur le thread de contrôle.",
+            style = MaterialTheme.typography.labelSmall,
+            color = SonicColors.TextSecondary,
+        )
     }
 }

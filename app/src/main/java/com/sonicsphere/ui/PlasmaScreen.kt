@@ -150,6 +150,7 @@ object PlasmaControl {
             "modes.html", "plasmamodes.html" -> "modes"
             "studio.html", "plasmastudio.html" -> "studio"
             "presets.html", "plasmapresets.html" -> "presets"
+            "smart.html", "plasma_smart.html" -> "smart"
             "visualizer.html", "plasmavisualizer.html" -> "visualizer"
             "settings.html", "plasmasettings.html" -> "settings"
             "widget.html", "sonic_sphere_widget_android_4x2.html" -> "widget"
@@ -400,6 +401,18 @@ fun buildPlasmaStateJson(state: HubState, profiles: List<Profile>): String {
     o.put("smartAtmoEventsCompleted", ad.eventsCompleted)
     o.put("smartAtmoActiveBlocks", ad.activeBlocks)
     o.put("smartAtmoLastActivityAgeMs", ad.lastActivityAgeMs)
+    // v0.21: musical intelligence, artistic scenes, rest and spherical propagation.
+    o.put("smartAtmoCharacter", ad.character)
+    o.put("smartAtmoCharacterConfidence", ad.characterConfidence.toDouble())
+    o.put("smartAtmoCharacterReason", ad.characterReason)
+    o.put("smartAtmoScene", ad.scene)
+    o.put("smartAtmoSceneRemainingSec", ad.sceneRemainingSec)
+    o.put("smartAtmoRest", ad.rest)
+    o.put("smartAtmoRestRemainingSec", ad.restRemainingSec)
+    o.put("smartAtmoSphereSelected", ad.sphereSelected)
+    o.put("smartAtmoSphereRendered", ad.sphereRendered)
+    o.put("smartAtmoSpheresPlayed", ad.spheresPlayed)
+    o.put("smartAtmoSpheresCompleted", ad.spheresCompleted)
     val sd = state.smartDecision
     o.put("smartSection", sd?.section?.label ?: "")
     o.put("smartSectionConfidence", (sd?.sectionConfidence ?: 0f).toDouble())

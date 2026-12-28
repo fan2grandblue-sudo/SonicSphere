@@ -62,11 +62,12 @@ enum class AppScreen(val title: String, val subtitle: String, val icon: ImageVec
     STUDIO("Studio", "EQ, basses & clarté", Icons.Default.Build, true),
     PROFILES("Préréglages", "Profils, favoris, import", Icons.Default.Favorite, true),
     DEVICES("Appareils", "Head Tracking, source, sortie, overlay", Icons.Default.Place, true),
-    VISUALIZER("Visualiseur", "Six rendus temps réel", Icons.Default.Star, true),
+    // v0.21: the Visualizer leaves the main navigation; the SMART tab takes its place.
+    SMART("SMART", "Direction musicale & immersive", Icons.Default.Star, true),
     SETTINGS("Paramètres", "Apparence, aide, système", Icons.Default.Settings, true),
 
+    VISUALIZER("Visualiseur", "Six rendus temps réel", Icons.Default.Star, false),
     MIX("MIX", "Automatisation par règles", Icons.Default.Build, false),
-    SMART("SMART", "Analyse locale du signal", Icons.Default.Star, false),
     DIAGNOSTICS("Diagnostic", "Capacités & mesures", Icons.Default.Info, false),
     DISCOVER("Découvrir", "Sonic Sphere en 5 étapes", Icons.Default.Info, false),
     GUIDE("Guide des fonctionnalités", "Documentation intégrée", Icons.Default.Info, false),
