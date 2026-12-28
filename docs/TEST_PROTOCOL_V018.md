@@ -11,14 +11,15 @@ matériel réel peuvent confirmer.
 | Version | `0.18.0-alpha01` |
 | versionCode | `25` |
 | Paquet | `com.sonicsphere` |
-| Commit | `592e66f3703880a555c9605948e132f86e764533` (branche `v0.18.0-alpha01`) |
+| Commit | `592e66f3703880a555c9605948e132f86e764533` (code) · tag `v0.18.0-alpha01` = `2ac3fe2` (code + protocole et fiche) |
 | Taille de l'APK | `144 089 347 octets` |
 | SHA-256 | `727ae6168082474e85e95cc1ac994dd6f35afa74467d0b567ff0fb449ae0b04a` |
 | Architecture | `arm64-v8a` |
 | Signature | APK Release, schéma v2, RSA 4096 (`CN=Sonic Sphere`) |
 | Android | Android 10 minimum (API 29), cible Android 15 (API 35) |
 
-L'APK est celui du commit `592e66f` : la somme SHA-256 ci-dessus a été vérifiée sur le fichier,
+L'APK est celui du code au commit `592e66f` (le tag `v0.18.0-alpha01` pointe sur `2ac3fe2`, qui ajoute
+seulement ce protocole et la fiche de version) : la somme SHA-256 ci-dessus a été vérifiée sur le fichier,
 et l'APK contient bien les chaînes de la v0.18 (`Artistic Atmosphere (3 modes)`,
 `Cinematic : jusqu'à…`, `triggerAtmosphereEvent`, `DECODE_WIDTH`).
 
@@ -48,14 +49,17 @@ par les tests JVM (section 8). Sur l'appareil, vous disposez déjà de :
 
 ## 2. Installation
 
-1. Copier l'APK sur le téléphone ou utiliser `adb` :
+1. Télécharger l'APK de la pré-release `v0.18.0-alpha01` : asset **`SonicSphere.apk`**
+   (`https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.18.0-alpha01/SonicSphere.apk`).
+   La copie fournie dans le chat s'appelle `SonicSphere_v0.18.0-alpha01.apk` : mêmes octets.
+   Copier l'APK sur le téléphone ou utiliser `adb` :
    ```bash
-   adb install -r SonicSphere_v0.18.0-alpha01.apk
+   adb install -r SonicSphere.apk
    ```
 2. Vérifier le SHA-256 avant installation (PC) :
-   - Linux : `sha256sum SonicSphere_v0.18.0-alpha01.apk`
-   - Windows : `certutil -hashfile SonicSphere_v0.18.0-alpha01.apk SHA256`
-   - macOS : `shasum -a 256 SonicSphere_v0.18.0-alpha01.apk`
+   - Linux : `sha256sum SonicSphere.apk`
+   - Windows : `certutil -hashfile SonicSphere.apk SHA256`
+   - macOS : `shasum -a 256 SonicSphere.apk`
 
    Le résultat doit être :
    `727ae6168082474e85e95cc1ac994dd6f35afa74467d0b567ff0fb449ae0b04a`
