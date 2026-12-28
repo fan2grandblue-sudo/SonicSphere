@@ -41,6 +41,16 @@ data class EventDecision(
     val reason: String,
 )
 
+/** v0.21 decision of one spherical propagation bloom (control thread / UI). */
+data class SphereDecision(
+    val kind: SpatialBloomKind,
+    val atMs: Long,
+    val durationMs: Long,
+    val intensity: Float,
+    val confidence: Float,
+    val reason: String,
+)
+
 /** Honest direction status shown by the UI. */
 enum class DirectionStatus(val label: String) {
     ANALYZING("Analyse en cours"),
@@ -90,6 +100,24 @@ data class AtmospherePlanSummary(
     val eventIntensity: Float = 0f,
     val eventReason: String = "",
     val justification: String = "",
+    // ---- v0.21 musical intelligence, scene direction and spherical propagation.
+    /** Musical context estimated by the local heuristics (never a claimed perfect emotion). */
+    val character: MusicalContext = MusicalContext.NEUTRAL,
+    val characterConfidence: Float = 0f,
+    val characterReason: String = "",
+    /** Current scene label ("Repos artistique" during an artistic rest, "" if none). */
+    val scene: String = "",
+    /** End timestamp of the current scene, or 0 when no scene is scheduled. */
+    val sceneEndsAtMs: Long = 0L,
+    /** True during an artistic rest: nothing is added, the music stays intact. */
+    val rest: Boolean = false,
+    val restRemainingMs: Long = 0L,
+    /** Explicit spherical propagation bloom requested for the audio thread. */
+    val spherePending: Boolean = false,
+    val sphereKind: Int = -1,
+    val sphereIntensity: Float = 0f,
+    val sphereReason: String = "",
+    val spheres: List<SphereDecision> = emptyList(),
 )
 
 /**

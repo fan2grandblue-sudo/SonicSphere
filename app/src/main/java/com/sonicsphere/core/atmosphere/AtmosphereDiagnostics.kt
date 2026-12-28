@@ -60,4 +60,21 @@ data class AtmosphereDiagnostics(
     val activeBlocks: Long = 0L,
     /** Milliseconds since the last atmosphere-active audio block, or -1 if none yet. */
     val lastActivityAgeMs: Long = -1L,
+    // ---- v0.21 musical intelligence, scene direction and spherical propagation.
+    /** Heuristic musical context estimated locally ("Épique", "Calme", …). */
+    val character: String = "",
+    val characterConfidence: Float = 0f,
+    val characterReason: String = "",
+    /** Current artistic scene ("Ouverture onirique", "Repos artistique", …). */
+    val scene: String = "",
+    /** Seconds remaining before the scene ends / before the artistic rest ends. */
+    val sceneRemainingSec: Int = 0,
+    /** True during an artistic rest: no effect at all, the music stays intact. */
+    val rest: Boolean = false,
+    val restRemainingSec: Int = 0,
+    /** Selected / rendered spherical propagation bloom (label), if any. */
+    val sphereSelected: String = "",
+    val sphereRendered: String = "",
+    val spheresPlayed: Long = 0L,
+    val spheresCompleted: Long = 0L,
 )

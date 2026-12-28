@@ -9,19 +9,31 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * SMART Immersive 2.0 — independent atmosphere bus (audio thread contract: no allocation, no lock,
- * no I/O). Every texture is non-tonal shaped noise (no fixed oscillator, no fixed chord), so the
- * bus never fights the harmony of the song. It is mixed BEFORE the final safety limiter by
- * [com.sonicsphere.core.engine.EngineCore]:
- *  - DIRECTOR: no source-processing, no reverb, one soft texture, rare or no events;
- *  - CINEMATIC: gentle side opening, short source-derived diffusion, low brass/string/air noise,
- *    synchronized soft swell;
- *  - DREAMSCAPE: slow symmetric orbital movement, longer source-derived space, airy formants.
+ * SMART Immersive 2.0 — v0.21 independent atmosphere bus (audio thread contract: no allocation,
+ * no lock, no I/O).
+ *
+ * Every texture is non-tonal shaped noise (no fixed oscillator, no fixed chord), so the bus never
+ * fights the harmony of the song. v0.21 replaces the periodical amplitude LFOs ("houle", "vagues",
+ * "respiration") of v0.19/v0.20 by slow, irregular random-walk movement, lowers the bright hiss
+ * (no more 3–7 kHz continuous noise) and turns the crystalline texture into sparse soft grains.
+ * It is mixed BEFORE the final safety limiter by [com.sonicsphere.core.engine.EngineCore]:
+ *  - DIRECTOR: unchanged v0.20 behaviour (no source processing, one soft texture, no events);
+ *  - CINEMATIC: gentle side opening (+5 % side max), short source-derived diffusion, scene-driven
+ *    pads/strings/brass, synchronized soft accents;
+ *  - DREAMSCAPE: slow symmetric orbital movement (energy neutral, no ear bias), longer
+ *    source-derived space, airy formants.
+ *
+ * v0.21 also hosts the spherical propagation layer ([triggerSphere]): a source born at the centre
+ * expands through symmetric early reflections with progressive widening, recedes with a falling
+ * low-pass cutoff (air absorption / distance) and ends in silence. It is a psychoacoustic stereo
+ * illusion, not a true 3D binaural renderer. Left/right energy is symmetric over every full bloom.
+ *
  * Music stays the priority: the optional duck is bounded to < 1.5 dB and smoothed, the limiter is
  * only a safety net (no post-limiter gain boost, no hard sample clamp here).
  */
@@ -46,10 +58,25 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
 
     private val coherence = FloatArray(n) { AtmosphereLibrary.textures[it].stereoCoherence }
     private val indepCoherence = FloatArray(n) { sqrt(max(0f, 1f - coherence[it] * coherence[it])) }
-    private val lfoPhase = DoubleArray(n)
-    private val lfoRate = floatArrayOf(
-        0.06f, 0.09f, 0.13f, 0.07f, 0.11f, 0.08f, 1f / 32f, 0.085f, 0.11f, 0.07f, 0.05f, 0.22f,
-    )
+
+    // v0.21 irregular slow movement (random walk interpolated per block): no periodic wave LFO.
+    private val blocksPerTenth = max(1, (sampleRate * 0.1f / 256f).toInt())
+    private val wanderSeed = LongArray(n) { 0x51ED270B4F1A7C15uL.toLong() + it * 0x9E3779B97F4A7C15uL.toLong() }
+    private val wanderFrom = FloatArray(n) { 0.80f }
+    private val wanderTo = FloatArray(n) { 0.80f }
+    private val wanderPeriod = IntArray(n) { WANDER_BLOCKS_SEC[it] * blocksPerTenth }
+    private val wanderLeft = IntArray(n) { WANDER_BLOCKS_SEC[it] * blocksPerTenth }
+    private val modStart = FloatArray(n) { 0.80f }
+    private val modEnd = FloatArray(n) { 0.80f }
+    private val lfoPhase = DoubleArray(n) // only used by the slow 32 s TENSION_RISER cycle
+
+    // Sparse crystalline grains (CRYSTAL_CHIMES): soft Hann-windowed noise grains, irregular gaps.
+    private var grainPos = 0
+    private var grainLen = 0
+    private var grainGap = 0
+    private var grainAmp = 0f
+    private var grainSeed = 0x2545F4914F6CDD1DL
+
     private val rawSq = FloatArray(n)
     private val renderedThisBlock = BooleanArray(n)
 
@@ -80,16 +107,18 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     private var characterAmount = 0f
     private var spacePresence = 0f
     private var sourceMotionPhase = 0.0
-    private var characterFrozenPresence = 0f
+    // v0.21: one-pole allpass state for the slow side-channel phase swirl of the DREAMSCAPE bed.
+    private var bedApX = 0f
+    private var bedApY = 0f
 
     // Source-derived diffusion network (4 orthogonal feedback delay lines, damped). Zero input
     // when no source is passed (standalone mixer tests stay event/texture only).
     private val roomDelay = IntArray(4) { idx ->
         ((floatArrayOf(0.0297f, 0.0371f, 0.0411f, 0.0437f)[idx] * sampleRate).toInt()).coerceAtLeast(8)
     }
-    // v0.20: two identical 4-line FDNs, one per stereo channel, fed with mid +/- 0.25*side.
-    // They are bit-identical for a mono/centre source (exact L/R energy symmetry, no left or
-    // right bias) and stay subtly decorrelated for real stereo music.
+    // Two identical 4-line FDNs, one per stereo channel, fed with mid +/- 0.25*side. They are
+    // bit-identical for a mono/centre source (exact L/R energy symmetry) and stay subtly
+    // decorrelated for real stereo music.
     private val roomAL = Array(4) { j -> FloatArray(roomDelay[j] + 1) }
     private val roomAR = Array(4) { j -> FloatArray(roomDelay[j] + 1) }
     private val roomPosA = IntArray(4)
@@ -101,6 +130,7 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     private val roomHB = FloatArray(4)
     private var roomWetLevel = 0f
 
+    // ---- One-shot atmospheric events (unchanged v0.20 contract, centred L=R).
     private val eventPending = AtomicReference<EventRequest?>(null)
     private var eventActive = false
     private var eventPos = 0
@@ -114,7 +144,34 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     private var eventNoiseVar = 0f
     private var eventCount = 0L
 
+    // ---- v0.21 spherical propagation layer (separate from the 10 atmospheric events).
+    private val spherePending = AtomicReference<SphereRequest?>(null)
+    private var sphereActive = false
+    /** One queued bloom waiting for the current one to finish (never cut, never dropped). */
+    private var queuedSphere: SphereRequest? = null
+    private var spherePos = 0
+    private var sphereLen = 1
+    private var sphereKindOrdinal = 0
+    private var sphereGain = 1f
+    private var sphereBright = 0.5f
+    private var spherePeakLimit = 0.10f
+    private val sphereNoise = LongArray(3) { SPHERE_SEED + it * 0x100000001B3L }
+    private var sphLpC = 0f
+    private var sphLpL = 0f
+    private var sphLpR = 0f
+    private val sphereDelayMask = 4095
+    private val sphereDelayL = FloatArray(sphereDelayMask + 1)
+    private val sphereDelayR = FloatArray(sphereDelayMask + 1)
+    private var sphereDelayPos = 0
+    private var sphereTmpL = 0f
+    private var sphereTmpR = 0f
+    @Volatile private var spheresPlayed = 0L
+    @Volatile private var spheresCompleted = 0L
+    @Volatile private var lastSphereOrdinal = -1
+    private var sphereCount = 0L
+
     private data class EventRequest(val kind: Int, val gain: Float)
+    private data class SphereRequest(val kind: Int, val gain: Float)
 
     init {
         configureStaticFilters()
@@ -129,69 +186,73 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         fL.setIdentity(); fR.setIdentity()
     }
 
-    /** Static filter layout of each texture (TENSION_RISER is re-tuned slowly during render). */
+    /**
+     * v0.21 static filter layout. Bands are deliberately low-mid and soft: the bright 3–7 kHz
+     * continuous noise of v0.20 (perceived as hiss / artificial waves) is gone; the crystalline
+     * texture uses sparse grains in 2.3–6 kHz instead.
+     */
     private fun configureStaticFilters() {
         for (t in 0 until n) {
             val a = f1L[t]; val b = f1R[t]; val c = f2L[t]; val d = f2R[t]; val e = f3L[t]; val f = f3R[t]
             when (AtmosphereLibrary.textures[t].kind) {
                 TextureKind.SUB_DRONE -> {
-                    setPair(a, b, FilterType.LOWPASS, 130f, 0.707f)
-                    setPair(c, d, FilterType.LOWPASS, 95f, 0.707f)
+                    setPair(a, b, FilterType.LOWPASS, 110f, 0.707f)
+                    setPair(c, d, FilterType.LOWPASS, 75f, 0.707f)
                     setIdentity(e, f)
                 }
                 TextureKind.AIR_SHEEN -> {
-                    setPair(a, b, FilterType.BANDPASS, 3000f, 0.6f)
-                    setPair(c, d, FilterType.BANDPASS, 5000f, 0.9f)
-                    setPair(e, f, FilterType.BANDPASS, 7200f, 1.6f)
+                    setPair(a, b, FilterType.LOWPASS, 1100f, 0.707f)
+                    setPair(c, d, FilterType.HIGHPASS, 180f, 0.707f)
+                    setPair(e, f, FilterType.BANDPASS, 2600f, 0.7f)
                 }
                 TextureKind.NIGHT_HAZE -> {
-                    setPair(a, b, FilterType.BANDPASS, 850f, 0.55f)
-                    setPair(c, d, FilterType.BANDPASS, 1900f, 0.8f)
-                    setPair(e, f, FilterType.BANDPASS, 1400f, 0.6f)
+                    setPair(a, b, FilterType.BANDPASS, 330f, 0.6f)
+                    setPair(c, d, FilterType.BANDPASS, 560f, 0.7f)
+                    setPair(e, f, FilterType.LOWPASS, 720f, 0.7f)
                 }
                 TextureKind.DISTANT_CHOIR -> {
-                    setPair(a, b, FilterType.BANDPASS, 320f, 1.3f)
-                    setPair(c, d, FilterType.BANDPASS, 640f, 1.5f)
-                    setPair(e, f, FilterType.BANDPASS, 980f, 1.4f)
+                    setPair(a, b, FilterType.BANDPASS, 280f, 1.3f)
+                    setPair(c, d, FilterType.BANDPASS, 540f, 1.5f)
+                    setPair(e, f, FilterType.BANDPASS, 820f, 1.4f)
                 }
                 TextureKind.CINEMA_STRINGS -> {
-                    setPair(a, b, FilterType.BANDPASS, 180f, 0.6f)
-                    setPair(c, d, FilterType.BANDPASS, 520f, 0.8f)
-                    setPair(e, f, FilterType.BANDPASS, 1100f, 1.0f)
+                    setPair(a, b, FilterType.BANDPASS, 150f, 0.6f)
+                    setPair(c, d, FilterType.BANDPASS, 420f, 0.8f)
+                    setPair(e, f, FilterType.BANDPASS, 820f, 0.9f)
                 }
                 TextureKind.DEEP_BRASS -> {
-                    setPair(a, b, FilterType.LOWPASS, 520f, 0.707f)
-                    setPair(c, d, FilterType.BANDPASS, 140f, 0.9f)
-                    setPair(e, f, FilterType.LOWPASS, 320f, 0.6f)
+                    setPair(a, b, FilterType.LOWPASS, 340f, 0.707f)
+                    setPair(c, d, FilterType.BANDPASS, 110f, 0.9f)
+                    setPair(e, f, FilterType.LOWPASS, 220f, 0.6f)
                 }
                 TextureKind.TENSION_RISER -> {
-                    setPair(a, b, FilterType.BANDPASS, 160f, 1.2f)
-                    setPair(c, d, FilterType.BANDPASS, 256f, 1.4f)
-                    setPair(e, f, FilterType.LOWPASS, 430f, 0.7f)
+                    setPair(a, b, FilterType.BANDPASS, 150f, 1.1f)
+                    setPair(c, d, FilterType.BANDPASS, 260f, 1.3f)
+                    setPair(e, f, FilterType.LOWPASS, 420f, 0.7f)
                 }
                 TextureKind.CRYSTAL_CHIMES -> {
-                    setPair(a, b, FilterType.BANDPASS, 3400f, 1.0f)
-                    setPair(c, d, FilterType.BANDPASS, 5600f, 1.2f)
-                    setPair(e, f, FilterType.BANDPASS, 7600f, 2.0f)
+                    setPair(a, b, FilterType.BANDPASS, 2900f, 1.2f)
+                    setPair(c, d, FilterType.BANDPASS, 4300f, 1.4f)
+                    setPair(e, f, FilterType.BANDPASS, 5600f, 1.6f)
                 }
                 TextureKind.ORGANIC_BREATH -> {
-                    setPair(a, b, FilterType.BANDPASS, 650f, 0.6f)
-                    setPair(c, d, FilterType.BANDPASS, 1500f, 0.9f)
-                    setPair(e, f, FilterType.BANDPASS, 350f, 0.7f)
+                    setPair(a, b, FilterType.BANDPASS, 340f, 0.6f)
+                    setPair(c, d, FilterType.BANDPASS, 620f, 0.8f)
+                    setPair(e, f, FilterType.LOWPASS, 900f, 0.7f)
                 }
                 TextureKind.ETHEREAL_CHOIR -> {
-                    setPair(a, b, FilterType.BANDPASS, 450f, 1.1f)
-                    setPair(c, d, FilterType.BANDPASS, 820f, 1.3f)
-                    setPair(e, f, FilterType.BANDPASS, 1350f, 1.2f)
+                    setPair(a, b, FilterType.BANDPASS, 380f, 1.1f)
+                    setPair(c, d, FilterType.BANDPASS, 720f, 1.3f)
+                    setPair(e, f, FilterType.BANDPASS, 1150f, 1.2f)
                 }
                 TextureKind.NOCTURNAL_PAD -> {
                     setPair(a, b, FilterType.LOWPASS, 380f, 0.707f)
-                    setPair(c, d, FilterType.BANDPASS, 90f, 0.8f)
-                    setPair(e, f, FilterType.LOWPASS, 250f, 0.6f)
+                    setPair(c, d, FilterType.BANDPASS, 85f, 0.8f)
+                    setPair(e, f, FilterType.LOWPASS, 220f, 0.6f)
                 }
                 TextureKind.SUB_PULSE -> {
-                    setPair(a, b, FilterType.LOWPASS, 48f, 0.707f)
-                    setPair(c, d, FilterType.LOWPASS, 60f, 0.707f)
+                    setPair(a, b, FilterType.LOWPASS, 50f, 0.707f)
+                    setPair(c, d, FilterType.LOWPASS, 62f, 0.707f)
                     setPair(e, f, FilterType.LOWPASS, 80f, 0.707f)
                 }
             }
@@ -200,10 +261,10 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
 
     private fun updateRiserFilters(t: Int, phase: Double) {
         val frac = (0.5 - 0.5 * cos(phase)).toFloat().coerceIn(0f, 1f)
-        val f0 = 160f + 940f * frac
-        setPair(f1L[t], f1R[t], FilterType.BANDPASS, f0, 1.2f)
-        setPair(f2L[t], f2R[t], FilterType.BANDPASS, f0 * 1.6f, 1.4f)
-        setPair(f3L[t], f3R[t], FilterType.LOWPASS, f0 * 2.2f, 0.7f)
+        val f0 = 150f + 750f * frac
+        setPair(f1L[t], f1R[t], FilterType.BANDPASS, f0, 1.1f)
+        setPair(f2L[t], f2R[t], FilterType.BANDPASS, f0 * 1.7f, 1.3f)
+        setPair(f3L[t], f3R[t], FilterType.LOWPASS, f0 * 2.6f, 0.7f)
     }
 
     /** Style used by the mixer; null keeps the legacy contract (legacy events, no motion/space). */
@@ -237,6 +298,14 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         if (enabled) eventPending.set(EventRequest(kind, if (gain.isFinite()) gain.coerceIn(0.25f, 1.25f) else 1f))
     }
 
+    /**
+     * v0.21: requests one spherical propagation bloom. [kind] is a [SpatialBloomKind] ordinal.
+     * Lock-free and allocation-free on the audio thread; at most one bloom plays at a time.
+     */
+    fun triggerSphere(kind: Int = 0, gain: Float = 1f) {
+        if (enabled) spherePending.set(SphereRequest(kind, if (gain.isFinite()) gain.coerceIn(0.25f, 1.25f) else 1f))
+    }
+
     /** Copies a director target (copy, no shared mutable state across threads). */
     fun setTarget(mixes: FloatArray) {
         val count = min(mixes.size, n)
@@ -244,7 +313,7 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         for (i in count until n) targetMix[i] = 0f
     }
 
-    /** Immediate deactivation: clears the whole bed and room state; next block is silent. */
+    /** Immediate deactivation: clears the whole bed, room and bloom state; next block is silent. */
     fun disableImmediate() {
         mix.fill(0f); targetMix.fill(0f)
         for (i in 0 until n) {
@@ -254,6 +323,11 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
             noiseState[n + i] = SEED + (n + i) * 0x100000001B3L
             noiseState[2 * n + i] = SEED + (2 * n + i) * 0x100000001B3L
             normCurrent[i] = 0.10f; normRampTo[i] = 0.10f; normStep[i] = 0f
+            wanderSeed[i] = 0x51ED270B4F1A7C15uL.toLong() + i * 0x9E3779B97F4A7C15uL.toLong()
+            wanderFrom[i] = 0.80f; wanderTo[i] = 0.80f
+            wanderPeriod[i] = WANDER_BLOCKS_SEC[i] * blocksPerTenth
+            wanderLeft[i] = wanderPeriod[i]
+            modStart[i] = 0.80f; modEnd[i] = 0.80f
         }
         configureStaticFilters()
         for (j in 0 until 4) {
@@ -263,32 +337,37 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         roomWetLevel = 0f
         eventPending.set(null); eventActive = false; eventPos = 0; eventGain = 1f
         eventNoiseState = 0x2545F4914F6CDD1DL; eventNoiseLp = 0f; eventNoiseLp2 = 0f; eventNoiseFast = 0f; eventNoiseVar = 0f
+        spherePending.set(null); queuedSphere = null; sphereActive = false; spherePos = 0; sphereLen = 1; sphereGain = 1f
+        sphereNoise[0] = SPHERE_SEED; sphereNoise[1] = SPHERE_SEED + 0x100000001B3L; sphereNoise[2] = SPHERE_SEED + 2 * 0x100000001B3L
+        sphLpC = 0f; sphLpL = 0f; sphLpR = 0f
+        sphereDelayL.fill(0f); sphereDelayR.fill(0f); sphereDelayPos = 0
+        grainPos = 0; grainLen = 0; grainGap = 0; grainAmp = 0f; grainSeed = 0x2545F4914F6CDD1DL
         bedPeak = 0f; bedRms = 0f; renderedMask = 0
-        bedMotionPhase = 0.0; spacePresence = 0f
+        bedMotionPhase = 0.0; spacePresence = 0f; bedApX = 0f; bedApY = 0f
     }
 
     fun reset() = disableImmediate()
 
     /**
-     * Standalone bed rendering (v0.17–v0.19 tests, no music source). Overwrites [outL]/[outR].
+     * Standalone bed rendering (v0.17–v0.20 tests, no music source). Overwrites [outL]/[outR].
      */
     fun render(outL: FloatArray, outR: FloatArray, frames: Int, musicPeak: Float): Float =
         renderInternal(outL, outR, frames, null, null)
 
     /**
-     * Engine path: renders the bed plus source-derived diffusion into [outL]/[outR]. [srcL]/[srcR]
-     * are read-only (they must not alias the outputs) and feed only the room network when the
-     * style is CINEMATIC or DREAMSCAPE.
+     * Engine path: renders the bed, the spherical blooms and source-derived diffusion into
+     * [outL]/[outR]. [srcL]/[srcR] are read-only (they must not alias the outputs) and feed only
+     * the room network when the style is CINEMATIC or DREAMSCAPE.
      */
     fun renderWithSource(
         outL: FloatArray, outR: FloatArray, frames: Int, srcL: FloatArray, srcR: FloatArray,
     ): Float = renderInternal(outL, outR, frames, srcL, srcR)
 
     /**
-     * Style character on the music (in place, linear, centred):
+     * Style character on the music (in place, linear, centred) — unchanged v0.20 contract:
      *  - DIRECTOR: none;
-     *  - CINEMATIC: very gentle side opening (+10 % side max, no L/R bias);
-     *  - DREAMSCAPE: slow orbital stereo movement, symmetric over one full cycle (no ear bias).
+     *  - CINEMATIC: very gentle side opening (+5 % side max, no L/R bias);
+     *  - DREAMSCAPE: slow orbital stereo movement without any L/R energy bias (v0.21).
      * Fades smoothly in/out when the bed appears or when SMART is disabled.
      */
     fun applySourceCharacter(l: FloatArray, r: FloatArray, frames: Int) {
@@ -312,17 +391,21 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                 }
             }
             AtmosphereStyle.DREAMSCAPE -> {
-                // Energy-preserving stereo rotation (L' = cL - sR, R' = sL + cR): the angle
-                // oscillates slowly and symmetrically around zero, so both ears receive the
-                // same average energy with zero DC bias and no gain pumping.
+                // v0.21 unbiased slow movement: the old +/-0.18 rad L/R rotation mixed the two
+                // channels directly and moved energy towards the right ear on correlated music
+                // (~2*theta*corr, up to -1.75 dB measured on real excerpts during the first
+                // half-cycle). The music now keeps its balance: only the side channel breathes
+                // slowly (M untouched, S scaled by 1 +/- 0.04*sin at 0.045 Hz). E_L' - E_R' =
+                // (1 + w) * (E_L - E_R): the balance follows the source in both directions, a
+                // centred source stays exactly centred, and the mean over a cycle is zero.
                 val step = 2.0 * PI * 0.045 / sampleRate
                 var ph = sourceMotionPhase
+                val base = 0.04f * depth
                 for (i in 0 until frames) {
-                    val ang = (0.18f * depth * sin(ph)).toFloat()
-                    val c = kotlin.math.cos(ang); val sn = kotlin.math.sin(ang)
                     val lv = l[i]; val rv = r[i]
-                    l[i] = lv * c - rv * sn
-                    r[i] = lv * sn + rv * c
+                    val m = (lv + rv) * 0.5f
+                    val side = (lv - rv) * 0.5f * (1f + base * sin(ph).toFloat())
+                    l[i] = m + side; r[i] = m - side
                     ph += step
                 }
                 sourceMotionPhase = ph
@@ -337,6 +420,7 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         characterAmount = 0f
         sourceMotionPhase = 0.0
         spacePresence = 0f
+        bedApX = 0f; bedApY = 0f
     }
 
     /** Max gentle duck of the music allowed for the current style (dB, always < 1.5 dB). */
@@ -354,6 +438,16 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         for (i in 0 until n) if (targetMix[i] > 1e-4f) return true
         return false
     }
+
+    /** Slot of a currently playing spherical bloom, or -1. */
+    fun activeSphereKind(): Int = if (sphereActive) sphereKindOrdinal else -1
+
+    /** Last spherical bloom that was triggered (kept after completion for diagnostics). */
+    fun lastSphereKind(): Int = lastSphereOrdinal
+
+    fun spheresPlayedCount(): Long = spheresPlayed
+
+    fun spheresCompletedCount(): Long = spheresCompleted
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     private fun renderInternal(
@@ -391,14 +485,45 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
 
         val req = eventPending.getAndSet(null)
         if (req != null && !eventActive) startEvent(req, style)
+        // A bloom requested while another one plays is queued (never cut, never lost); it starts
+        // on the first block after the current bloom has finished.
+        val sReq = spherePending.getAndSet(null)
+        if (sReq != null) {
+            if (!sphereActive) startSphere(sReq) else queuedSphere = sReq
+        } else if (!sphereActive) {
+            val q = queuedSphere
+            if (q != null) {
+                queuedSphere = null
+                startSphere(q)
+            }
+        }
 
-        // Prepare per-texture normalisation ramp for this block: advance to the value reached
-        // at the end of the previous block (continuous), then a new ramp is planned at the end.
+        // Prepare per-texture automatic normalisation and v0.21 irregular random-walk movement.
         for (t in 0 until n) {
             normCurrent[t] = normRampTo[t]
             normStep[t] = 0f
             rawSq[t] = 0f
             renderedThisBlock[t] = false
+            if (wanderLeft[t] <= 0) {
+                val cur = wanderValue(t)
+                wanderFrom[t] = cur
+                val r = nextWander(t)
+                var target = (cur + 0.26f * r).coerceIn(0.48f, 1f)
+                if (abs(target - cur) < 0.06f) target = (cur + (if (r >= 0f) 0.11f else -0.11f)).coerceIn(0.48f, 1f)
+                wanderTo[t] = target
+                wanderLeft[t] = wanderPeriod[t]
+            }
+            wanderLeft[t] -= 1
+            val p0 = 1f - (wanderLeft[t] + 1).toFloat() / wanderPeriod[t]
+            val p1 = 1f - wanderLeft[t].toFloat() / wanderPeriod[t]
+            val wf = wanderFrom[t]; val wt = wanderTo[t]
+            modStart[t] = wf + (wt - wf) * p0
+            modEnd[t] = wf + (wt - wf) * p1
+        }
+        if (grainGap <= 0 && grainLen <= 0) {
+            // First block after reset: a soft first grain after a short irregular gap.
+            grainGap = ((0.18f + 0.20f * (0.5f + 0.5f * nextGrainRand())) * sampleRate).toInt().coerceAtLeast(64)
+            grainLen = 0; grainPos = 0
         }
         var mask = 0
         var peak = 0f
@@ -407,7 +532,7 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         val invFrames = 1f / frames
 
         for (s in 0 until frames) {
-            val ramp = s * invFrames
+            val frac = s * invFrames
             var l = 0f
             var r = 0f
             for (t in 0 until n) {
@@ -427,82 +552,71 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                 val inL = common * coh + ownL * indep
                 val inR = common * coh + ownR * indep
 
-                lfoPhase[t] += 2.0 * PI * lfoRate[t] / sampleRate
-                if (lfoPhase[t] > 2.0 * PI) lfoPhase[t] -= 2.0 * PI
-                val ph = lfoPhase[t]
-
+                var mod = modStart[t] + (modEnd[t] - modStart[t]) * frac
                 var rawL: Float
                 var rawR: Float
-                var mod: Float
                 when (tex.kind) {
                     TextureKind.SUB_DRONE -> {
                         rawL = f2L[t].process(f1L[t].process(inL))
                         rawR = f2R[t].process(f1R[t].process(inR))
-                        mod = (0.78 + 0.22 * sin(ph)).toFloat()
                     }
                     TextureKind.AIR_SHEEN -> {
-                        rawL = 0.65f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.20f * f3L[t].process(inL)
-                        rawR = 0.65f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.20f * f3R[t].process(inR)
-                        mod = (0.76 + 0.24 * sin(ph)).toFloat()
+                        rawL = 0.85f * f1L[t].process(f2L[t].process(inL)) + 0.12f * f3L[t].process(inL)
+                        rawR = 0.85f * f1R[t].process(f2R[t].process(inR)) + 0.12f * f3R[t].process(inR)
                     }
                     TextureKind.NIGHT_HAZE -> {
-                        rawL = 0.50f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.30f * f3L[t].process(inL)
-                        rawR = 0.50f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.30f * f3R[t].process(inR)
-                        mod = (0.62 + 0.38 * sin(ph)).toFloat()
+                        rawL = 0.60f * f1L[t].process(inL) + 0.40f * f2L[t].process(inL) + 0.20f * f3L[t].process(inL)
+                        rawR = 0.60f * f1R[t].process(inR) + 0.40f * f2R[t].process(inR) + 0.20f * f3R[t].process(inR)
                     }
                     TextureKind.DISTANT_CHOIR -> {
-                        rawL = 0.55f * f1L[t].process(inL) + 0.30f * f2L[t].process(inL) + 0.20f * f3L[t].process(inL)
-                        rawR = 0.55f * f1R[t].process(inR) + 0.30f * f2R[t].process(inR) + 0.20f * f3R[t].process(inR)
-                        mod = (0.80 + 0.20 * sin(ph)).toFloat()
+                        rawL = 0.55f * f1L[t].process(inL) + 0.32f * f2L[t].process(inL) + 0.20f * f3L[t].process(inL)
+                        rawR = 0.55f * f1R[t].process(inR) + 0.32f * f2R[t].process(inR) + 0.20f * f3R[t].process(inR)
                     }
                     TextureKind.CINEMA_STRINGS -> {
-                        rawL = 0.45f * f1L[t].process(inL) + 0.40f * f2L[t].process(inL) + 0.20f * f3L[t].process(inL)
-                        rawR = 0.45f * f1R[t].process(inR) + 0.40f * f2R[t].process(inR) + 0.20f * f3R[t].process(inR)
-                        mod = (0.68 + 0.32 * sin(ph)).toFloat()
+                        rawL = 0.50f * f1L[t].process(inL) + 0.40f * f2L[t].process(inL) + 0.18f * f3L[t].process(inL)
+                        rawR = 0.50f * f1R[t].process(inR) + 0.40f * f2R[t].process(inR) + 0.18f * f3R[t].process(inR)
                     }
                     TextureKind.DEEP_BRASS -> {
                         val lowL = f1L[t].process(f3L[t].process(inL))
                         val lowR = f1R[t].process(f3R[t].process(inR))
-                        rawL = 0.70f * lowL + 0.40f * f2L[t].process(inL)
-                        rawR = 0.70f * lowR + 0.40f * f2R[t].process(inR)
-                        mod = (0.74 + 0.26 * sin(ph)).toFloat()
+                        rawL = 0.72f * lowL + 0.36f * f2L[t].process(inL)
+                        rawR = 0.72f * lowR + 0.36f * f2R[t].process(inR)
                     }
                     TextureKind.TENSION_RISER -> {
-                        if ((s and 127) == 0) updateRiserFilters(t, ph)
-                        val frac = (0.5 - 0.5 * cos(ph)).toFloat()
-                        rawL = 0.55f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.25f * f3L[t].process(inL)
-                        rawR = 0.55f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.25f * f3R[t].process(inR)
-                        mod = 0.45f + 0.55f * frac
+                        if ((s and 127) == 0) updateRiserFilters(t, lfoPhase[t])
+                        val fracR = (0.5 - 0.5 * cos(lfoPhase[t])).toFloat()
+                        rawL = 0.55f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.20f * f3L[t].process(inL)
+                        rawR = 0.55f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.20f * f3R[t].process(inR)
+                        mod = 0.30f + 0.70f * fracR
                     }
                     TextureKind.CRYSTAL_CHIMES -> {
-                        rawL = 0.55f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.22f * f3L[t].process(inL)
-                        rawR = 0.55f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.22f * f3R[t].process(inR)
-                        val sh = 0.55 + 0.30 * sin(ph) + 0.15 * sin(2.7 * ph + 0.6)
-                        mod = sh.coerceIn(0.10, 1.0).toFloat()
+                        rawL = 0.50f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.25f * f3L[t].process(inL)
+                        rawR = 0.50f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.25f * f3R[t].process(inR)
+                        mod = grainEnvelope()
                     }
                     TextureKind.ORGANIC_BREATH -> {
-                        rawL = 0.50f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.30f * f3L[t].process(inL)
-                        rawR = 0.50f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.30f * f3R[t].process(inR)
-                        val b = 0.5 + 0.5 * sin(ph)
-                        mod = (0.30 + 0.70 * b * b).toFloat()
+                        rawL = 0.55f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.22f * f3L[t].process(inL)
+                        rawR = 0.55f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.22f * f3R[t].process(inR)
                     }
                     TextureKind.ETHEREAL_CHOIR -> {
                         rawL = 0.50f * f1L[t].process(inL) + 0.35f * f2L[t].process(inL) + 0.20f * f3L[t].process(inL)
                         rawR = 0.50f * f1R[t].process(inR) + 0.35f * f2R[t].process(inR) + 0.20f * f3R[t].process(inR)
-                        mod = (0.76 + 0.24 * sin(ph)).toFloat()
                     }
                     TextureKind.NOCTURNAL_PAD -> {
                         val lowL = f1L[t].process(f3L[t].process(inL))
                         val lowR = f1R[t].process(f3R[t].process(inR))
-                        rawL = 0.70f * lowL + 0.30f * f2L[t].process(inL)
-                        rawR = 0.70f * lowR + 0.30f * f2R[t].process(inR)
-                        mod = (0.78 + 0.22 * sin(ph)).toFloat()
+                        rawL = 0.72f * lowL + 0.30f * f2L[t].process(inL)
+                        rawR = 0.72f * lowR + 0.30f * f2R[t].process(inR)
                     }
                     TextureKind.SUB_PULSE -> {
                         rawL = f1L[t].process(f2L[t].process(f3L[t].process(inL)))
                         rawR = f1R[t].process(f2R[t].process(f3R[t].process(inR)))
-                        mod = (0.72 + 0.28 * sin(ph)).toFloat()
                     }
+                }
+                // Riser phase runs at its own slow 32 s cycle (outside the per-texture loop's LFO).
+                if (tex.kind == TextureKind.TENSION_RISER) {
+                    lfoPhase[t] += 2.0 * PI / (32.0 * sampleRate)
+                    if (lfoPhase[t] > 2.0 * PI) lfoPhase[t] -= 2.0 * PI
                 }
                 rawSq[t] += rawL * rawL + rawR * rawR
                 val g = (normCurrent[t] + normStep[t] * s) * tex.basePeak * mod
@@ -560,15 +674,21 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                 if (aw > roomWetMax) roomWetMax = aw
             }
 
-            // Dreamscape bed motion: slow, symmetric, zero-mean pan over a full cycle.
-            // Applied to the bed and source-derived room before the one-shot event so that
-            // accents stay strictly centred (identical L/R, zero ear bias).
+            // Dreamscape bed motion (v0.21): slow orbital swirl, exactly balance-neutral.
+            // The mid channel is untouched; the side channel goes through a slowly modulated
+            // first-order allpass: y[n] = -g*x[n] + x[n-1] + g*y[n-1] with g = 0.65*sin(phase).
+            // |S'| = |S| keeps the total energy exact and, because the bed mid and side noises
+            // are independent by construction, E[M*S'] = 0: the balance stays centred at every
+            // instant (the v0.20 amplitude pan boosted the right ear for the first half-cycle).
             if (bedMotionDepth > 0f) {
                 bedMotionPhase += bedMotionStep
                 if (bedMotionPhase > 2.0 * PI) bedMotionPhase -= 2.0 * PI
-                val pan = (bedMotionDepth * sin(bedMotionPhase)).toFloat()
-                l *= sqrt(1f - pan)
-                r *= sqrt(1f + pan)
+                val g = (0.65 * sin(bedMotionPhase)).toFloat()
+                val mid = (l + r) * 0.5f
+                val side = (l - r) * 0.5f
+                val y = -g * side + bedApX + g * bedApY
+                bedApX = side; bedApY = y
+                l = mid + y; r = mid - y
             }
 
             // Sparse one-shot event, centred (identical L/R, zero ear bias).
@@ -583,7 +703,19 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                 }
             }
 
-            // Transparent safety ceiling of the bed itself (smooth knee at 80 % of the style cap).
+            // v0.21 spherical propagation: centre birth -> symmetric expansion -> receding diffusion.
+            if (sphereActive) {
+                sphereSample()
+                l += sphereTmpL; r += sphereTmpR
+                spherePos++
+                if (spherePos >= sphereLen) {
+                    sphereActive = false
+                    spherePos = 0
+                    spheresCompleted++
+                }
+            }
+
+            // Transparent safety ceiling of the bus itself (smooth knee at 80 % of the style cap).
             l = softLimit(l, levelCap)
             r = softLimit(r, levelCap)
             outL[s] = l; outR[s] = r
@@ -611,8 +743,10 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         renderedMask = mask
         roomWetLevel = roomWetMax
         processedBlocks++
-        // Auto-disable once the fade-out, event and room tail have become inaudible.
-        if (!eventActive && !hasBedTarget() && roomWetLevel < 1e-4f) {
+        // Auto-disable once the fade-out, event, bloom and room tail have become inaudible.
+        if (!eventActive && !sphereActive && queuedSphere == null && spherePending.get() == null &&
+            !hasBedTarget() && roomWetLevel < 1e-4f
+        ) {
             var quiet = true
             for (i in 0 until n) if (mix[i] >= 1e-4f) { quiet = false; break }
             if (quiet) {
@@ -623,11 +757,125 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         return peak
     }
 
+    private fun wanderValue(t: Int): Float {
+        val period = wanderPeriod[t].coerceAtLeast(1)
+        val prog = (1f - wanderLeft[t].toFloat() / period).coerceIn(0f, 1f)
+        return wanderFrom[t] + (wanderTo[t] - wanderFrom[t]) * prog
+    }
+
+    private fun nextWander(t: Int): Float {
+        var x = wanderSeed[t]
+        x = x xor (x shl 13); x = x xor (x ushr 7); x = x xor (x shl 17)
+        wanderSeed[t] = x
+        return (((x ushr 40) and 0xFFFFFF).toInt() / 8388608f - 1f).coerceIn(-1f, 1f)
+    }
+
+    private fun nextGrainRand(): Float {
+        var x = grainSeed
+        x = x xor (x shl 13); x = x xor (x ushr 7); x = x xor (x shl 17)
+        grainSeed = x
+        return (((x ushr 40) and 0xFFFFFF).toInt() / 8388608f - 1f).coerceIn(-1f, 1f)
+    }
+
+    /** Sparse soft grain envelope for CRYSTAL_CHIMES (Hann window, zero at both ends, no click). */
+    private fun grainEnvelope(): Float {
+        if (grainPos >= grainLen) {
+            if (grainGap > 0) {
+                grainGap--
+                return 0f
+            }
+            val r1 = nextGrainRand(); val r2 = nextGrainRand(); val r3 = nextGrainRand()
+            grainLen = ((0.06f + 0.11f * (0.5f + 0.5f * r1)) * sampleRate).toInt().coerceAtLeast(64)
+            grainAmp = 0.55f + 0.45f * (0.5f + 0.5f * r2)
+            grainGap = ((0.15f + 0.32f * (0.5f + 0.5f * r3)) * sampleRate).toInt().coerceAtLeast(64)
+            grainPos = 0
+        }
+        if (grainPos >= grainLen) return 0f
+        val gx = grainPos.toFloat() / grainLen
+        val env = grainAmp * (0.5f - 0.5f * cos(2.0 * PI * gx)).toFloat()
+        grainPos++
+        if (grainPos >= grainLen) grainPos = grainLen
+        return env
+    }
+
     private fun nextNoise(slot: Int): Float {
         var x = noiseState[slot]
         x = x xor (x shl 13); x = x xor (x ushr 7); x = x xor (x shl 17)
         noiseState[slot] = x
         return (((x ushr 40) and 0xFFFFFF).toInt() / 8388608f - 1f).coerceIn(-1f, 1f)
+    }
+
+    private fun nextSphereNoise(slot: Int): Float {
+        var x = sphereNoise[slot]
+        x = x xor (x shl 13); x = x xor (x ushr 7); x = x xor (x shl 17)
+        sphereNoise[slot] = x
+        return (((x ushr 40) and 0xFFFFFF).toInt() / 8388608f - 1f).coerceIn(-1f, 1f)
+    }
+
+    /**
+     * One stereo sample of the spherical propagation bloom (called only while [sphereActive]).
+     * [sphereTmpL]/[sphereTmpR] receive the result. Envelope: smooth birth at the centre, damping
+     * with distance, final fade to exact zero. The stereo side signals are independent noises
+     * processed identically on both sides with symmetric cross-reflections, so the energy of the
+     * left and right channels is equal over every full bloom (no durable ear bias).
+     */
+    private fun sphereSample() {
+        val dur = sphereLen.toDouble().coerceAtLeast(1.0)
+        val x = (spherePos / dur).coerceIn(0.0, 1.0)
+        val attack = smoothStep(0.0, 0.06, x)
+        val end = 1.0 - smoothStep(0.80, 1.0, x)
+        val decay = exp(-2.3 * x)
+        val env = attack * decay * end * spherePeakLimit * sphereGain
+        val expand = smoothStep(0.04, 0.42, x)
+        val dist = smoothStep(0.18, 0.95, x)
+        // Distance / air absorption: the cutoff falls progressively as the wave recedes.
+        val cutoff = 0.012 + 0.25 * sphereBright * (1.0 - dist) * (1.0 - dist)
+        val c = nextSphereNoise(0)
+        val sl = nextSphereNoise(1)
+        val sr = nextSphereNoise(2)
+        sphLpC += ((c - sphLpC) * cutoff).toFloat()
+        sphLpL += ((sl - sphLpL) * cutoff).toFloat()
+        sphLpR += ((sr - sphLpR) * cutoff).toFloat()
+        // Early reflections: symmetric micro-delay cross taps (9.3 ms and 17.1 ms), energy balanced.
+        val d1 = (0.0093 * sampleRate).toInt().coerceIn(1, sphereDelayMask)
+        val d2 = (0.0171 * sampleRate).toInt().coerceIn(1, sphereDelayMask)
+        val idx = sphereDelayPos and sphereDelayMask
+        sphereDelayL[idx] = sphLpL
+        sphereDelayR[idx] = sphLpR
+        val i1 = (sphereDelayPos - d1) and sphereDelayMask
+        val i2 = (sphereDelayPos - d2) and sphereDelayMask
+        sphereDelayPos++
+        val reflectAmt = expand * (1.0 - 0.6 * dist)
+        val rl = (0.60f * sphereDelayL[i1] + 0.35f * sphereDelayR[i2]) * reflectAmt
+        val rr = (0.60f * sphereDelayR[i1] + 0.35f * sphereDelayL[i2]) * reflectAmt
+        val centerGain = 1f - 0.55f * expand
+        val sideGain = expand * (1f - 0.45f * dist)
+        val vL = sphLpC * centerGain + (sphLpL + rl) * sideGain * 0.95f
+        val vR = sphLpC * centerGain + (sphLpR + rr) * sideGain * 0.95f
+        sphereTmpL = (env * vL).toFloat().let { if (it.isFinite()) it else 0f } * 1.35f
+        sphereTmpR = (env * vR).toFloat().let { if (it.isFinite()) it else 0f } * 1.35f
+    }
+
+    private fun smoothStep(edge0: Double, edge1: Double, x: Double): Double {
+        val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+    }
+
+    private fun startSphere(req: SphereRequest) {
+        val kind = SpatialBloomKind.entries.getOrElse(req.kind) { SpatialBloomKind.CALM_BLOOM }
+        sphereKindOrdinal = kind.ordinal
+        lastSphereOrdinal = kind.ordinal
+        sphereLen = (kind.durationSec * sampleRate).toInt().coerceAtLeast(1)
+        sphereGain = req.gain
+        sphereBright = kind.brightness.toFloat()
+        spherePeakLimit = kind.peak
+        sphereActive = true
+        spherePos = 0
+        sphereNoise[0] = SPHERE_SEED; sphereNoise[1] = SPHERE_SEED + 0x100000001B3L; sphereNoise[2] = SPHERE_SEED + 2 * 0x100000001B3L
+        sphLpC = 0f; sphLpL = 0f; sphLpR = 0f
+        sphereDelayL.fill(0f); sphereDelayR.fill(0f); sphereDelayPos = 0
+        sphereCount++
+        spheresPlayed++
     }
 
     /** Smooth ceiling: transparent below 80 % of [room], asymptotic to [room] above. */
@@ -645,7 +893,7 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     /** Sample peak of the last rendered block. */
     fun lastBlockPeak(): Float = bedPeak
 
-    /** RMS of the last rendered block (bed + room wet + event). */
+    /** RMS of the last rendered block (bed + room wet + event + bloom). */
     fun lastBlockRms(): Float = bedRms
 
     /** Bit mask of textures that contributed during the last rendered block. */
@@ -802,5 +1050,8 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         /** Target RMS of every texture before the style level (automatic normalisation). */
         const val TARGET_TEX_RMS = 0.82f
         private const val SEED = -7046029254386353131L // 0x9E3779B97F4A7C15
+        private const val SPHERE_SEED = 0x3C6EF372FE94F82BL
+        /** Segment length of the irregular slow movement, in tenths of a second (0.9–1.9 s). */
+        private val WANDER_BLOCKS_SEC = intArrayOf(12, 15, 13, 14, 12, 11, 17, 12, 14, 13, 18, 10)
     }
 }

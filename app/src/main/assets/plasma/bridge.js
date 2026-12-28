@@ -44,6 +44,7 @@
   else if ($('preset-badge')) page = 'presets';
   else if (document.querySelector('.dsp-toggle')) page = 'studio';
   else if ($('preview-title')) page = 'modes';
+  else if ($('smart-root')) page = 'smart';
   else if ($('plasmaCanvas')) page = 'home';
 
   // v0.20 SMART IMMERSIVE 2.0 styles (declared before the first setupModesExtras() call below,
@@ -639,10 +640,11 @@
       else if (page === 'presets') renderPresets(S);
       else if (page === 'visualizer') renderVisualizer(S);
       else if (page === 'widget') renderWidget(S);
+      else if (page === 'smart') renderSmart(S);
       else if (page === 'settings') renderSettings(S);
       updateHeaderStatus(S);
       renderOutputControls(S);
-      renderModesExtras(S);
+      renderSmartExtras(S);
       renderStudioControls(S);
       renderOverlayCard(S);
       renderPresetCompare(S);
@@ -944,7 +946,7 @@
     };
   }
   setupOutputControls();
-  setupModesExtras();
+  setupSmartPage();
   setupPresetCompare();
   setupStudioControls();
   setupOverlayCard();
@@ -1431,7 +1433,7 @@
   }
 
   function renderImmersive2(s) {
-    if (page !== 'modes' || !$('sonic-immersive2-panel')) return;
+    if ((page !== 'modes' && page !== 'smart') || !$('sonic-immersive2-panel')) return;
     var running = s.automation === 'SMART';
     var enabled = !!s.smartAtmoEnabled;
     var selected = s.smartAtmoSelectedStyle || 'DIRECTOR';
@@ -1544,18 +1546,25 @@
     diag += 'Limiteur : activité ' + Number(d.smartAtmoLimiterActivityPct || 0).toFixed(1) + ' % des blocs actifs | GR ' + Number(d.smartAtmoLimiterGrDb || 0).toFixed(2) + ' dB\n';
     diag += 'Ducking musique : ' + Number(d.smartAtmoDuckDb || 0).toFixed(2) + ' dB | événements joués : ' + (d.smartAtmoEventsPlayed || 0) + ' | terminés : ' + (d.smartAtmoEventsCompleted || 0) + '\n';
     diag += 'Blocs actifs : ' + (d.smartAtmoActiveBlocks || 0) + ' | dernière activité : ' + (d.smartAtmoLastActivityAgeMs >= 0 ? (d.smartAtmoLastActivityAgeMs + ' ms') : 'aucune') + '\n';
+    // v0.21: musical intelligence, scene/rest, spherical propagation (control-thread snapshot).
+    diag += 'Contexte estimé : ' + (d.smartAtmoCharacter || '—') + ' | confiance : ' + Math.round((d.smartAtmoCharacterConfidence || 0) * 100) + ' % | ' + (d.smartAtmoCharacterReason || '—') + '\n';
+    diag += 'Scène : ' + (d.smartAtmoScene || '—') + ' | repos artistique : ' + (d.smartAtmoRest ? 'oui' : 'non') + ' | fin dans : ' + (d.smartAtmoRest ? (d.smartAtmoRestRemainingSec || 0) : (d.smartAtmoSceneRemainingSec || 0)) + ' s\n';
+    diag += 'Sphère : sélectionnée ' + (d.smartAtmoSphereSelected || '—') + ' | rendue ' + (d.smartAtmoSphereRendered || '—') + ' | jouées ' + (d.smartAtmoSpheresPlayed || 0) + ' | terminées ' + (d.smartAtmoSpheresCompleted || 0) + '\n';
     txt('sonic-imm-diag', diag);
+    txt('sonic-imm-diag2', diag);
   }
 
-  function setupModesExtras() {
-    if (page !== 'modes') return;
-    var list = $('mode-list');
-    if (!list || !list.parentNode || $('sonic-automation-panel')) return;
+  // v0.21: the dedicated SMART tab carries everything SMART. The Modes tab stays light.
+  function setupSmartPage() {
+    if (page !== 'smart') return;
+    var list = $('smart-list');
+    if (!list || !list.parentNode) return;
     setupImmersive2Panel(document.querySelector('main'), list.parentNode);
+    if ($('sonic-automation-panel')) return;
     var box = document.createElement('section');
     box.id = 'sonic-automation-panel';
     box.className = 'sober-panel rounded-xl border p-gutter-md flex flex-col gap-gutter-sm';
-    box.innerHTML = '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase tracking-wider">AUTOMATISATION & ADAPTATION</span><span id="sonic-auto-state" class="font-mono text-label-sm muted-text uppercase">AUCUNE</span></div>' +
+    box.innerHTML = '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase tracking-wider">SMART MUSIC DIRECTOR</span><span id="sonic-auto-state" class="font-mono text-label-sm muted-text uppercase">AUCUNE</span></div>' +
       '<div class="grid grid-cols-2 gap-gutter-xs">' +
       '<button type="button" id="sonic-smart-toggle" data-sonic-act="smartToggle" class="min-h-10 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">SMART</button>' +
       '<button type="button" id="sonic-mix-toggle" data-sonic-act="mixToggle" class="min-h-10 rounded-md sober-panel border font-mono text-mono-sm cursor-pointer">MIX</button></div>' +
@@ -1564,15 +1573,89 @@
       '<button type="button" id="sonic-perso-balanced" data-sonic-act="smartPersonality" data-intel="BALANCED" class="min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">SMART BALANCED</button>' +
       '<button type="button" id="sonic-perso-immersive" data-sonic-act="smartPersonality" data-intel="IMMERSIVE" class="min-h-9 rounded-md sober-panel border font-mono text-label-sm cursor-pointer">SMART IMMERSIVE</button></div>' +
       '<p id="sonic-smart-info" class="font-body text-body-sm text-dark-on-surface-variant"></p>' +
-      '<p class="font-body text-body-sm text-dark-on-surface-variant">SMART analyse le signal réel (énergie, rythme, transitoires, spectre, voix estimée, dynamique) avec une mémoire temporelle (1 s / 8 s / 30 s) et estime la section (couplet, refrain, montée, climax, break). SMART Balanced reste discret ; SMART Immersive élargit davantage. Hystérésis et lissage limitent les changements. MIX enchaîne des scènes prédéfinies selon des règles temporelles : les deux sont distincts.</p>' +
+      '<p class="font-body text-body-sm text-dark-on-surface-variant">SMART analyse le signal réel (énergie, rythme, transitoires, spectre, voix estimée, dynamique) avec une mémoire temporelle (1 s / 8 s / 30 s) et estime la section (couplet, refrain, montée, climax, break). SMART Balanced reste discret ; SMART Immersive élargit davantage. Hystérésis et lissage limitent les changements. Aucun modèle d\'émotion n\'est embarqué : les contextes sont des heuristiques explicites.</p>' +
       '<div class="flex items-center justify-between"><span class="font-mono text-label-sm muted-text uppercase">INTENSITÉ GLOBALE</span><span id="sonic-mi-val" class="font-mono text-label-sm accent-text">100 %</span></div>' +
       '<input id="sonic-mi-range" data-sonic-slider="masterIntensity" type="range" min="0" max="150" step="5" value="100" class="w-full">';
     list.parentNode.insertBefore(box, list);
   }
 
-  function renderModesExtras(s) {
-    if (page !== 'modes') return;
+  function setupModesExtras() {
+    // v0.21: the Modes tab is kept light (spatial modes only). SMART settings live on smart.html.
+  }
+
+  function renderSmart(s) {
+    if (page !== 'smart') return;
+    var running = s.automation === 'SMART';
+    var enabled = !!s.smartAtmoEnabled;
+    var appliedToAudio = !!(running && enabled && s.smartAtmoAppliedToAudio);
+    var noOp = !!(running && enabled && s.smartAtmoNoOp);
+    var rest = !!(appliedToAudio && s.smartAtmoRest);
+    function txt(id, v) { var e = $(id); if (e) e.textContent = v; }
+    function badge(id, v, hot) {
+      var e = $(id);
+      if (!e) return;
+      e.textContent = v;
+      e.className = 'px-gutter-xs min-h-6 rounded-full sober-panel border flex items-center font-mono text-label-sm uppercase ' + (hot ? 'accent-text' : 'muted-text');
+    }
+    // --- Analyse musicale
+    var char = s.smartAtmoCharacter || '';
+    var charConf = Math.round((s.smartAtmoCharacterConfidence || 0) * 100);
+    badge('smart-an-char-badge', char ? char.toUpperCase() : '—', !!char && running);
+    txt('smart-an-char', !running
+      ? 'SMART est arrêté : démarrez SMART pour obtenir une analyse musicale.'
+      : (char ? 'Contexte musical estimé : ' + char + ' (confiance ' + charConf + ' %).' : 'Analyse musicale en cours…'));
+    txt('smart-an-reason', s.smartAtmoCharacterReason || 'Estimation heuristique locale (énergie, spectre, dynamique, percussions, mémoire) — pas une reconnaissance certaine des émotions.');
+    var bits = [];
+    if (s.smartAtmoSection) bits.push('Section : ' + s.smartAtmoSection);
+    if (s.smartSectionConfidence) bits.push('confiance ' + Math.round(s.smartSectionConfidence * 100) + ' %');
+    if (s.smartDominant) bits.push('élément : ' + s.smartDominant);
+    bits.push('source : ' + (s.smartAtmoSource || '—'));
+    bits.push('confiance analyse : ' + Math.round((s.smartAtmoConfidence || 0) * 100) + ' %');
+    if (s.smartAtmoFallback) bits.push('repli local');
+    txt('smart-an-metrics', bits.join(' · '));
+    // --- Mise en scène
+    var scene = s.smartAtmoScene || '';
+    if (!running || !enabled) badge('smart-scene-badge', '—', false);
+    else if (rest) badge('smart-scene-badge', 'REPOS ARTISTIQUE', true);
+    else if (scene) badge('smart-scene-badge', 'SCÈNE ACTIVE', true);
+    else badge('smart-scene-badge', noOp ? 'NO_OP' : '—', false);
+    if (!running) txt('smart-scene-line', 'SMART est arrêté.');
+    else if (!enabled) txt('smart-scene-line', 'Ambiance Immersive désactivée : aucune scène n\'est jouée.');
+    else if (rest) txt('smart-scene-line', 'Repos artistique en cours.');
+    else if (scene) txt('smart-scene-line', 'Scène « ' + scene + ' »' + (s.smartAtmoSceneRemainingSec ? ' — encore ' + s.smartAtmoSceneRemainingSec + ' s' : '') + '.');
+    else txt('smart-scene-line', s.smartAtmoNoOp ? 'Le directeur choisit de ne rien ajouter (NO_OP).' : 'Aucune scène active.');
+    if (!running || !enabled) txt('smart-scene-rest', '');
+    else if (rest) txt('smart-scene-rest', 'Aucun bruitage, aucune texture ajoutée pendant encore ' + (s.smartAtmoRestRemainingSec || 0) + ' s — le morceau reste totalement intact (silence choisi, pas une panne).');
+    else if (appliedToAudio) txt('smart-scene-rest', 'Prochain repos artistique dans ' + (s.smartAtmoSceneRemainingSec || 0) + ' s : le directeur s\'arrêtera de lui-même.');
+    else txt('smart-scene-rest', 'En attente d\'un signal musical exploitable.');
+    // --- État réel des effets (rendu dans le moteur, pas seulement sélectionné)
+    var selStyle = s.smartAtmoSelectedStyle || 'DIRECTOR';
+    var engStyle = s.smartAtmoEngineStyle || '';
+    badge('smart-state-badge', !running ? 'SMART ARRÊTÉ' : (!enabled ? 'AMBIANCE DÉSACTIVÉE' : (noOp ? 'NO_OP' : (appliedToAudio ? 'RENDU' : 'EN ATTENTE'))), appliedToAudio && !noOp);
+    txt('smart-state-textures', 'Personnalité : ' + (s.smartPersonalityLabel || s.smartPersonality || '—') +
+      ' · style sélectionné : ' + selStyle + ' · style moteur : ' + (engStyle || '—') + '\n' +
+      'Textures rendues : ' + (appliedToAudio && s.smartAtmoRenderedTextures ? s.smartAtmoRenderedTextures : 'aucune') +
+      (appliedToAudio && s.smartAtmoSelectedTextures && s.smartAtmoSelectedTextures !== s.smartAtmoRenderedTextures ? ' (sélectionnées : ' + s.smartAtmoSelectedTextures + ')' : ''));
+    txt('smart-state-events', 'Événement détecté : ' + (s.smartAtmoDetectedEvent || 'aucun') +
+      ' · sélectionné : ' + (s.smartAtmoSelectedEvent || 'aucun') +
+      ' · rendu : ' + (s.smartAtmoRenderedEvent || 'aucun') +
+      ' · joués ' + (s.smartAtmoEventsPlayed || 0) + ' / terminés ' + (s.smartAtmoEventsCompleted || 0));
+    txt('smart-state-bus', 'Bus : RMS ' + (s.smartAtmoBedRmsDb == null ? '—' : Number(s.smartAtmoBedRmsDb).toFixed(1)) + ' dBFS · crête ' + Number(s.smartAtmoBedPeak || 0).toFixed(3) +
+      ' · ducking ' + Number(s.smartAtmoDuckDb || 0).toFixed(2) + ' dB · limiteur GR ' + Number(s.smartAtmoLimiterGrDb || 0).toFixed(2) + ' dB' +
+      ' · sortie crête ' + Number(s.smartAtmoOutputPeak || 0).toFixed(3) + ' / marge ' + Number(s.smartAtmoHeadroomDb || 0).toFixed(1) + ' dB');
+    // --- Propagation sphérique
+    var sphSel = s.smartAtmoSphereSelected || '';
+    var sphRen = appliedToAudio ? (s.smartAtmoSphereRendered || '') : '';
+    badge('smart-sphere-badge', sphRen ? 'ONDE EN COURS' : (sphSel ? 'SÉLECTIONNÉE' : 'AUCUNE'), !!sphRen);
+    txt('smart-sphere-line', 'Sphère rendue : ' + (sphRen || 'aucune') + ' · sélectionnée : ' + (sphSel || 'aucune') +
+      ' · jouées ' + (s.smartAtmoSpheresPlayed || 0) + ' / terminées ' + (s.smartAtmoSpheresCompleted || 0) +
+      (running && enabled ? '' : ' (inactive tant que SMART Immersive n\'est pas actif)') + '.');
+  }
+
+  function renderSmartExtras(s) {
+    if (page !== 'smart') return;
     renderImmersive2(s);
+    renderSmart(s);
     var auto = s.automation || 'NONE';
     var st = $('sonic-auto-state');
     if (st) {

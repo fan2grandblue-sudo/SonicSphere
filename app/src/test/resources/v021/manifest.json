@@ -1,0 +1,126 @@
+{
+  "version": "v0.21.0-alpha01",
+  "note": "Extraits réels libres de droits, convertis depuis Wikimedia Commons (licences vérifiées via l’API extmetadata le 2026-12-28). Aucun morceau commercial. Attribution requise pour CC BY / CC BY-SA.",
+  "excerpts": [
+    {
+      "file": "v021/audio/calm_piano.wav",
+      "profile": "calme",
+      "title": "Chopin — Nocturne No. 19 in E minor, Op. 72 No. 1",
+      "author": "Luke Faulkner",
+      "license": "Public domain",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_No._19_in_E_minor,_Op._72_No._1_(Luke_Faulkner).flac",
+      "window_seconds": [
+        2.0,
+        14.0
+      ],
+      "format": "WAV PCM 16-bit, 24 kHz, stereo, 12 s, fades 20 ms",
+      "sha256": "26f89ec30064f6167a51181d8a15e89bdc634c0c36c08329c25f2b321862d555",
+      "bytes": 1152176
+    },
+    {
+      "file": "v021/audio/melancholic_nocturne.wav",
+      "profile": "mélancolique",
+      "title": "Chopin — Nocturne op. 32 no. 1",
+      "author": "Constantin Stephan (piano)",
+      "license": "CC BY-SA 4.0",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Chopin,_Nocturne_op_32_no_1.ogg",
+      "window_seconds": [
+        10.0,
+        22.0
+      ],
+      "format": "WAV PCM 16-bit, 24 kHz, stereo, 12 s, fades 20 ms",
+      "sha256": "b3b51c845d5a80209522f86cf8bd61844565c129cd58a9edabb36f26e0acc39d",
+      "bytes": 1152078
+    },
+    {
+      "file": "v021/audio/epic_orchestra.wav",
+      "profile": "épique / orchestral",
+      "title": "Beethoven — Symphony No. 5 in C minor, I. Allegro con brio",
+      "author": "OldakQuill (upload)",
+      "license": "Public domain",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_Symphonie_5_c-moll_-_1._Allegro_con_brio.ogg",
+      "window_seconds": [
+        0.0,
+        12.0
+      ],
+      "format": "WAV PCM 16-bit, 24 kHz, stereo, 12 s, fades 20 ms",
+      "sha256": "283e16755ed620f7a8515bf25fab6ff0a382e477eef5823c10ca0765baa4af22",
+      "bytes": 1152078
+    },
+    {
+      "file": "v021/audio/dynamic_orchestra.wav",
+      "profile": "changements de dynamique / orchestral",
+      "title": "Beethoven — Symphony No. 5 in C minor, I. Allegro con brio (14–26 s)",
+      "author": "OldakQuill (upload)",
+      "license": "Public domain",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_Symphonie_5_c-moll_-_1._Allegro_con_brio.ogg",
+      "window_seconds": [
+        14.0,
+        26.0
+      ],
+      "format": "WAV PCM 16-bit, 24 kHz, stereo, 12 s, fades 20 ms",
+      "sha256": "307b1685fb5c6b59a7d4374a052220b1b46f3d478780235dd4148c04f52ad81a",
+      "bytes": 1152078
+    },
+    {
+      "file": "v021/audio/voice_choir.wav",
+      "profile": "avec voix",
+      "title": "Choral Compline (29 May 2016) — chœur",
+      "author": "Trinity Church Boston",
+      "license": "CC BY 3.0",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Choral_Compline_29_May_2016.ogg",
+      "window_seconds": [
+        42.0,
+        54.0
+      ],
+      "format": "WAV PCM 16-bit, 24 kHz, stereo, 12 s, fades 20 ms",
+      "sha256": "fb9f5f16ecba59dbf3cd9b51713bf8491c4f874a48e09d4a0900efd68800c54d",
+      "bytes": 1152078
+    },
+    {
+      "file": "v021/audio/electronic_dense.wav",
+      "profile": "électronique",
+      "title": "Monroeville Music Center — 01 — A001",
+      "author": "Monroeville Music Center",
+      "license": "CC BY 3.0",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Monroeville_Music_Center_-_01_-_A001.ogg",
+      "window_seconds": [
+        0.0,
+        12.0
+      ],
+      "format": "WAV PCM 16-bit, 24 kHz, stereo, 12 s, fades 20 ms",
+      "sha256": "a313b8f6786a458b8e96367d04e870db9548875b8179767c55265e354abb2efb",
+      "bytes": 1152078
+    },
+    {
+      "file": "v021/audio/wide_stereo_electronic.wav",
+      "profile": "électronique / stéréo large",
+      "title": "Under The Spell",
+      "author": "Peter Ironlock",
+      "license": "CC BY 4.0",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Under_The_Spell.wav",
+      "window_seconds": [
+        4.0,
+        16.0
+      ],
+      "format": "WAV PCM 16-bit, 24 kHz, stereo, 12 s, fades 20 ms",
+      "sha256": "26724ff4081b5e55a86eb9a24fcfb98ac0236fc3184a5bb879cb5bc1bf84ea74",
+      "bytes": 1152078
+    },
+    {
+      "file": "v021/audio/wide_decay_stereo.wav",
+      "profile": "forte séparation stéréo / retrait dynamique",
+      "title": "Under The Spell (42–54 s : fin et retrait)",
+      "author": "Peter Ironlock",
+      "license": "CC BY 4.0",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Under_The_Spell.wav",
+      "window_seconds": [
+        42.0,
+        54.0
+      ],
+      "format": "WAV PCM 16-bit, 24 kHz, stereo, 12 s, fades 20 ms",
+      "sha256": "c9331bbe1499908f226b4782e1ed9e730ecfb9cb188293c0666017a7509b9b87",
+      "bytes": 1152078
+    }
+  ]
+}

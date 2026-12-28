@@ -431,6 +431,9 @@ class EngineHub private constructor(private val appContext: Context) {
     private var diagLastEventsPlayed = 0L
     private var diagLastRenderedEvent = ""
     private var diagLastRenderedEventAtMs = 0L
+    private var diagLastSpherePlayed = 0L
+    private var diagLastRenderedSphere = ""
+    private var diagLastRenderedSphereAtMs = 0L
     private var diagLastEnabled = false
     private var lastSmartTrackId: String? = null
     private var lastLayersForConflicts: List<LayerConfig>? = null
@@ -729,6 +732,9 @@ class EngineHub private constructor(private val appContext: Context) {
     private fun eventLabel(ordinal: Int): String =
         AtmosphereEventKind.entries.getOrNull(ordinal)?.label ?: ""
 
+    private fun sphereLabel(ordinal: Int): String =
+        com.sonicsphere.core.atmosphere.SpatialBloomKind.entries.getOrNull(ordinal)?.label ?: ""
+
     /** True when SMART runs and the user enabled the SMART Immersive ambience (UI helper/tests). */
     val smartImmersiveActive: Boolean
         get() = automation == "SMART" && smartConfig.atmosphereEnabled
@@ -746,6 +752,9 @@ class EngineHub private constructor(private val appContext: Context) {
             diagLastEventsPlayed = engine.atmosphereEventsPlayed()
             diagLastRenderedEvent = ""
             diagLastRenderedEventAtMs = 0L
+            diagLastSpherePlayed = engine.atmosphereSpheresPlayed()
+            diagLastRenderedSphere = ""
+            diagLastRenderedSphereAtMs = 0L
         }
         val dBlocks = (blocks - diagLastActiveBlocks).coerceAtLeast(0L)
         val dLim = (limBlocks - diagLastLimiterBlocks).coerceAtLeast(0L)
@@ -799,6 +808,20 @@ class EngineHub private constructor(private val appContext: Context) {
             plan.events.isNotEmpty() -> plan.events.last().kind.label
             else -> ""
         }
+        // v0.21 spherical propagation: what was requested vs what the audio thread really played.
+        val spheresPlayed = engine.atmosphereSpheresPlayed()
+        if (spheresPlayed > diagLastSpherePlayed) {
+            diagLastSpherePlayed = spheresPlayed
+            diagLastRenderedSphere = sphereLabel(engine.atmosphereLastSphereKind())
+            diagLastRenderedSphereAtMs = nowMs
+        }
+        val activeSphere = engine.atmosphereActiveSphereKind()
+        val renderedSphere = when {
+            activeSphere >= 0 -> sphereLabel(activeSphere)
+            diagLastRenderedSphere.isNotEmpty() && nowMs - diagLastRenderedSphereAtMs < 14_000L -> diagLastRenderedSphere
+            else -> ""
+        }
+        val selectedSphere = if (plan != null && plan.appliedToAudio && plan.spherePending && plan.sphereKind >= 0) sphereLabel(plan.sphereKind) else ""
         val bedRms = t.atmoBedRms
         val outPeak = t.atmoOutPeak
         val ageMs = if (t.atmoLastBlockNanos > 0L) {
@@ -838,6 +861,17 @@ class EngineHub private constructor(private val appContext: Context) {
             eventsCompleted = engine.atmosphereEventsCompleted(),
             activeBlocks = blocks,
             lastActivityAgeMs = ageMs,
+            character = plan?.character?.label ?: "",
+            characterConfidence = plan?.characterConfidence ?: 0f,
+            characterReason = plan?.characterReason ?: "",
+            scene = plan?.scene ?: "",
+            sceneRemainingSec = if (plan != null && plan.sceneEndsAtMs > nowMs) ((plan.sceneEndsAtMs - nowMs + 999) / 1000).toInt() else 0,
+            rest = plan?.rest ?: false,
+            restRemainingSec = if (plan != null && plan.rest) ((plan.restRemainingMs + 999) / 1000).toInt() else 0,
+            sphereSelected = selectedSphere,
+            sphereRendered = renderedSphere,
+            spheresPlayed = spheresPlayed,
+            spheresCompleted = engine.atmosphereSpheresCompleted(),
         )
         diagLastEnabled = true
     }
@@ -880,8 +914,22 @@ class EngineHub private constructor(private val appContext: Context) {
             eventsCompleted = engine.atmosphereEventsCompleted(),
             activeBlocks = 0L,
             lastActivityAgeMs = -1L,
+            character = plan?.character?.label ?: "",
+            characterConfidence = plan?.characterConfidence ?: 0f,
+            characterReason = plan?.characterReason ?: "",
+            scene = plan?.scene ?: "",
+            sceneRemainingSec = 0,
+            rest = plan?.rest ?: false,
+            restRemainingSec = if (plan != null && plan.rest) ((plan.restRemainingMs + 999) / 1000).toInt() else 0,
+            sphereSelected = "",
+            sphereRendered = "",
+            spheresPlayed = engine.atmosphereSpheresPlayed(),
+            spheresCompleted = engine.atmosphereSpheresCompleted(),
         )
         diagLastEnabled = false
+        diagLastSpherePlayed = 0L
+        diagLastRenderedSphere = ""
+        diagLastRenderedSphereAtMs = 0L
         diagLastActiveBlocks = 0L
         diagLastLimiterBlocks = 0L
         diagLimiterPct = 0f
@@ -1004,6 +1052,10 @@ class EngineHub private constructor(private val appContext: Context) {
             if (atmoPlan != null && atmoPlan.appliedToAudio && atmoPlan.eventPending) {
                 if (atmoPlan.eventKind >= 0) engine.triggerAtmosphereEvent(atmoPlan.eventKind, atmoPlan.eventIntensity)
                 else engine.triggerAtmosphereEvent()
+            }
+            // v0.21: spherical propagation bloom decided by the scene director (bounded, synced).
+            if (atmoPlan != null && atmoPlan.appliedToAudio && atmoPlan.spherePending && atmoPlan.sphereKind >= 0) {
+                engine.triggerAtmosphereSphere(atmoPlan.sphereKind, atmoPlan.sphereIntensity)
             }
             updateAtmosphereDiagnostics(atmoPlan, now)
         } else {

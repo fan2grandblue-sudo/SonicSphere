@@ -196,6 +196,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     /** v0.17 hand-off from the control thread: target levels (copy) + enabled flag. */
     data class AtmosphereUpdate(val enabled: Boolean, val levels: FloatArray?, val bedCap: Float = 0f, val style: AtmosphereStyle? = null)
     private data class AtmosphereEventRequest(val kind: Int, val gain: Float)
+    private data class AtmosphereSphereRequest(val kind: Int, val gain: Float)
 
     /** v0.17 diagnostics for tests. */
     val atmosphereMixerEnabled: Boolean get() = atmosphereMixer.isEnabled
@@ -211,6 +212,11 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     fun atmosphereCopyTargetMix(dest: FloatArray): Int = atmosphereMixer.copyTargetMix(dest)
     fun atmosphereCopySmoothMix(dest: FloatArray): Int = atmosphereMixer.copySmoothMix(dest)
     fun atmosphereStyle(): AtmosphereStyle? = atmosphereMixer.style()
+    // v0.21 spherical propagation layer.
+    fun atmosphereActiveSphereKind(): Int = atmosphereMixer.activeSphereKind()
+    fun atmosphereLastSphereKind(): Int = atmosphereMixer.lastSphereKind()
+    fun atmosphereSpheresPlayed(): Long = atmosphereMixer.spheresPlayedCount()
+    fun atmosphereSpheresCompleted(): Long = atmosphereMixer.spheresCompletedCount()
 
     companion object {
         // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
@@ -261,6 +267,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     @Volatile private var atmoPending: AtmosphereUpdate? = null
     // v0.18: one-shot atmosphere event request and smooth music ducking (no allocation in render).
     private val atmoEventPending = AtomicReference<AtmosphereEventRequest?>(null)
+    // v0.21: spherical propagation bloom request (separate from the 10 atmospheric events).
+    private val atmoSpherePending = AtomicReference<AtmosphereSphereRequest?>(null)
     private var atmoDuck = 1f
     /** v0.20 slow gain keeping the bed below the music (music-priority headroom), naive 1.0. */
     private var atmoLevelGain = 1f
@@ -488,6 +496,14 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     }
 
     /**
+     * v0.21: requests one spherical propagation bloom on the audio thread. [kind] is a
+     * [com.sonicsphere.core.atmosphere.SpatialBloomKind] ordinal.
+     */
+    fun triggerAtmosphereSphere(kind: Int = 0, gain: Float = 1f) {
+        atmoSpherePending.set(AtmosphereSphereRequest(kind, if (gain.isFinite()) gain.coerceIn(0.25f, 1.25f) else 1f))
+    }
+
+    /**
      * Seeds the normaliser for a new track (control thread): loudness estimate (LUFS) from
      * ReplayGain/R128 tags or a cached measurement, peak (linear) when known, and its origin.
      */
@@ -541,6 +557,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         atmosphereMixer.reset()
         atmosphereMixer.clearSourceCharacter()
         atmoEventPending.set(null)
+        atmoSpherePending.set(null)
         atmoDuck = 1f
         atmoLevelGain = 1f
         telemetry.atmoRenderedMask = 0
@@ -931,6 +948,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 // longer wake up for a stale event. Source character fades smoothly on its own.
                 atmosphereMixer.setEnabled(false)
                 atmoEventPending.set(null)
+                atmoSpherePending.set(null)
                 // Keep atmoDuck: when the bus stops, the small duck releases smoothly over
                 // ~220 ms on the music (no gain step / click); telemetry reports no duck.
                 telemetry.atmoRenderedMask = 0
@@ -944,6 +962,12 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             // An event may arrive between two texture targets: wake the bus for the one-shot.
             if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
             atmosphereMixer.triggerEvent(evReq.kind, evReq.gain)
+        }
+        val sphReq = atmoSpherePending.getAndSet(null)
+        if (sphReq != null) {
+            // A spherical bloom may arrive between two texture targets: wake the bus for it.
+            if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
+            atmosphereMixer.triggerSphere(sphReq.kind, sphReq.gain)
         }
         val pl = plan
 
@@ -1003,6 +1027,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             if (atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(false)
             atmosphereMixer.clearSourceCharacter()
             atmoEventPending.set(null)
+            atmoSpherePending.set(null)
             atmoDuck = 1f
         atmoLevelGain = 1f
             telemetry.atmoRenderedMask = 0
@@ -1543,7 +1568,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         val maxDuckDb = if (styleDuckDb > 0f) styleDuckDb else 1.2f
         val minDuck = 10f.pow(-maxDuckDb / 20f)
         val duckLimit = 0.97f * 0.985f
-        val bedWanted = atmosphereMixer.hasActiveTarget()
+        val bedWanted = atmosphereMixer.hasActiveTarget() || atmosphereMixer.activeSphereKind() >= 0
         // v0.20 music-priority gain staging: the bed is a fixed-level layer, so on a quiet
         // passage it would otherwise equal or exceed the music. A slow (250 ms) gain keeps the
         // bed RMS under a style-specific fraction of the music RMS, which preserves the music
@@ -1591,7 +1616,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             musicL[i] = if (l.isFinite()) l else 0f
             musicR[i] = if (r.isFinite()) r else 0f
         }
-        val bedAudible = bedGain > 1e-4f || atmosphereMixer.activeEventKind() >= 0
+        val bedAudible = bedGain > 1e-4f || atmosphereMixer.activeEventKind() >= 0 || atmosphereMixer.activeSphereKind() >= 0
         telemetry.atmoMusicPeak = musicPeak
         telemetry.atmoBedPeak = if (bedAudible) bedPeak * bedGain else 0f
         telemetry.atmoBedRms = if (bedAudible) bedRmsRaw * bedGain else 0f
@@ -1617,6 +1642,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         if (atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(false)
         atmosphereMixer.clearSourceCharacter()
         atmoEventPending.set(null)
+        atmoSpherePending.set(null)
         atmoDuck = 1f
         atmoLevelGain = 1f
         telemetry.atmoRenderedMask = 0

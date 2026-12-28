@@ -3,6 +3,33 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.21.0-alpha01] - 2026-12-28
+
+Pré-release de test GitHub (`v0.21.0-alpha01`, versionCode 28). **Aucune écoute réelle, aucune validation Pixel 6a / Android 16.** Refonte SMART : intelligence musicale, mise en scène, silence artistique, bibliothèque en 8 familles, propagation sphérique, onglet SMART autonome.
+
+### Corrigé
+- **Biais oreille droite DREAMSCAPE** : suppression de la rotation gauche/droite de la musique et du panoramique d'amplitude du lit ; respiration du canal side seul (±4 %) et allpass du side pour le lit (énergie conservée, mid/side indépendants). Δ balance mesuré ≤ 0,51 dB sur 8 extraits réels (≤ 0,36 dB CINEMATIC, ≤ 0,17 dB DIRECTOR), contre jusqu'à −1,75 dB auparavant.
+- **Bruit de vagues / grésillement permanent** : `air_sheen` réécrite (plus de souffle 3–7 kHz permanent), `crystal_chimes` en grains rares, LFO de vagues remplacés par des marches aléatoires, scènes bornées puis repos artistique.
+
+### Ajouté — Intelligence musicale, mise en scène, spatialisation
+- 8 contextes musicaux estimés par heuristiques explicites avec confiance et raison lisible ; incertitude → observation silencieuse (10–14,5 s) puis scène discrète à 1 couche ou NO_OP.
+- Scènes contextuelles bornées (CINEMATIC 14–28 s, ≤ 2 couches ; DREAMSCAPE 16–28 s, ≤ 3 couches) puis repos artistique de 18–36 s sans aucun effet ; un DROP/BUILD réel peut écourter le repos ; Voice Anchor, cooldowns, mémoire anti-répétition, incompatibilités, budgets stricts.
+- Propagation sphérique : 4 blooms non tonaux (7–10 s), centre → déploiement → éloignement → diffusion → disparition, 1 par scène au plus, file d'attente, aucun panoramique permanent, aucune prétention binaurale.
+- Bibliothèque en 8 familles (`TextureFamily`), métadonnées contextuelles des 12 textures et 10 événements, audit critère par critère (`SOUND_LIBRARY_V021.md`) ; identifiants et palettes v0.20 inchangés.
+- **DIRECTOR strictement inchangé** (golden v0.20, 126 ticks identiques).
+- **Onglet SMART autonome** : navigation Home · Modes · Studio · Presets · SMART ; Visualiseur déplacé dans Réglages → VISUALISATION ; Modes allégé ; panneaux Analyse musicale, Mise en scène, État réel des effets, Spatialisation sphérique, Réglages des styles, diagnostic replié ; sélection ≠ activation ≠ appliqué ≠ rendu.
+
+### Mesures, tests, documentation
+- Banc A/B sur **8 extraits réels libres** (Wikimedia Commons, 6 sources, licences vérifiées, aucun morceau commercial) × 3 styles : 24 lignes × 45 colonnes (`docs/measurements/v021/`) ; sorties −16,57 à −0,26 dBFS, limiteur max 0,35 dB, 9 événements/9 rendus et 5 sphères/5 rendues par style, 0 répétition entre scènes en CINEMATIC/DREAMSCAPE ; CPU JVM : analyse 31,8–37,0 µs/bloc, rendu 93,0–155,7 µs/bloc.
+- **559 tests JVM, 0 échec** (75 suites, dont 28 v0.21 : `V021AbComparisonTest` 1, `V021DirectorRegressionTest` 1, `V021DreamscapeBiasTest` 3, `V021MusicalIntelligenceTest` 10, `V021SpatialPropagationTest` 6, `V021UiContractTest` 7) ; suites v0.18/v0.19/v0.20 conservées vertes.
+- **13 tests instrumentés Android sur émulateur API 35, 0 échec** (8 Compose, 1 WebView réelle, 1 hub réel, 3 CLAP2) ; captures `docs/screenshots/v021/`.
+- `lintDebug` 0 erreur / 19 avertissements ; APK Release v2 `arm64-v8a`, 144 295 697 octets, SHA-256 `0b1e3c233e3a910dc6dd35cbcc1c87114643710338e5420999b87cf5fee03371`.
+- Recherche open source de 28 dépôts GitHub dans 8 domaines (`OPEN_SOURCE_V021.md`) ; aucune nouvelle dépendance.
+- Documentation : `AUDIT_V021.md`, `AUDIO_PIPELINE_V021.md`, `SOUND_LIBRARY_V021.md`, `AB_COMPARISONS_V021.md`, `UI_VALIDATION_V021.md`, `TEST_REPORT_V021.md`, `TEST_PROTOCOL_V021.md`, `OPEN_SOURCE_V021.md`, `RELEASE_NOTES_V021.md`, `releases/v0.21.0-alpha01.md`.
+
+### Non fait / limites
+- Aucune écoute humaine ni test Pixel 6a / Android 16 physique (émulateur API 35 sans audio uniquement) ; pas de mesure CPU/RAM/batterie/latence sur appareil ; niveau isolé des événements absent du CSV ; 5 familles sur 8 n'ont qu'une texture ; accessibilité et sessions longues non testées ; captures non refaites pour le panneau Compose ; pas de release stable.
+
 ## [0.20.0-alpha01] - 2026-12-28
 
 Pré-release de test GitHub (`v0.20.0-alpha01`, versionCode 27). **Aucune écoute réelle, aucune validation Pixel 6a / Android 16.** Correctif majeur de la mission SMART Immersive 2.0 après audit de la v0.19.

@@ -36,10 +36,15 @@ class EngineHubImmersiveInstrumentedTest {
         waitUntil("ambience disabled") { !hub.state.value.smartConfig.atmosphereEnabled }
 
         // 1. Selecting a style neither starts SMART nor enables the ambience.
+        // Deterministic baseline: the style persisted by a previous run may already be CINEMATIC.
+        hub.selectAtmosphereStyle(AtmosphereStyle.DIRECTOR)
+        waitUntil("baseline style selected") { hub.state.value.smartConfig.atmosphereStyle == AtmosphereStyle.DIRECTOR }
         hub.selectAtmosphereStyle(AtmosphereStyle.CINEMATIC)
         waitUntil("style selected") {
             hub.state.value.smartConfig.atmosphereStyle == AtmosphereStyle.CINEMATIC &&
-                hub.state.value.atmosphereDiag.selectedStyle == AtmosphereStyle.CINEMATIC
+                hub.state.value.atmosphereDiag.selectedStyle == AtmosphereStyle.CINEMATIC &&
+                (hub.state.value.message.contains("Activez SMART Immersive", ignoreCase = true) ||
+                    hub.state.value.message.contains("Démarrez SMART Immersive", ignoreCase = true))
         }
         assertEquals("SMART must stay stopped on style selection", "NONE", hub.state.value.automation)
         assertFalse("Ambience must stay disabled on style selection", hub.state.value.smartConfig.atmosphereEnabled)
