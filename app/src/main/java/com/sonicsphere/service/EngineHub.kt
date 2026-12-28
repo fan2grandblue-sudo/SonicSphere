@@ -77,6 +77,10 @@ import com.sonicsphere.core.atmosphere.AtmosphereEventKind
 import com.sonicsphere.core.atmosphere.AtmosphereLibrary
 import com.sonicsphere.core.atmosphere.AtmospherePlanSummary
 import com.sonicsphere.core.atmosphere.AtmosphereStyle
+import com.sonicsphere.core.stage.StageCueSpec
+import com.sonicsphere.core.stage.StageMovement
+import com.sonicsphere.core.stage.StagePlan
+import com.sonicsphere.core.stage.StageSound
 import com.sonicsphere.core.musicai.MusicAiSnapshot
 import com.sonicsphere.core.smart.Atmosphere
 import com.sonicsphere.core.smart.ContentClass
@@ -423,6 +427,15 @@ class EngineHub private constructor(private val appContext: Context) {
     private var lastAtmoPushed: Boolean = false
     // v0.20 SMART Immersive 2.0 diagnostics (control thread snapshots).
     private val diagTargetMix = FloatArray(AtmosphereLibrary.SIZE)
+    // v0.23 Cinematic stage bus: pending cues scheduled by the director + diagnostics.
+    // Time-ordered (earliest atMs first, seed breaks ties): a late event is never queued behind a later scene cue.
+    private val stageCueQueue = java.util.PriorityQueue<StageCueSpec>(compareBy<StageCueSpec> { it.atMs }.thenBy { it.seed })
+    private var stageQueueStyle: AtmosphereStyle? = null
+    private var lastStagePushed = false
+    private var diagLastStageCuesPlayed = 0L
+    private var diagLastStageRenderedSound = ""
+    private var diagLastStageRenderedMovement = ""
+    private var diagLastStageRenderedAtMs = 0L
     private val diagSmoothMix = FloatArray(AtmosphereLibrary.SIZE)
     private var atmosphereDiag = AtmosphereDiagnostics()
     private var diagLastLimiterBlocks = 0L
@@ -739,6 +752,108 @@ class EngineHub private constructor(private val appContext: Context) {
     val smartImmersiveActive: Boolean
         get() = automation == "SMART" && smartConfig.atmosphereEnabled
 
+    /** v0.23: honest snapshot of the Cinematic stage bus (plan vs really rendered). */
+    private fun updateStageDiagnostics(plan: StagePlan?, nowMs: Long) {
+        val t = engine.telemetry
+        val played = engine.stageCuesPlayed()
+        if (played > diagLastStageCuesPlayed) {
+            diagLastStageCuesPlayed = played
+            diagLastStageRenderedSound = StageSound.entries.getOrNull(engine.stageLastSoundKind())?.label ?: ""
+            diagLastStageRenderedMovement = StageMovement.entries.getOrNull(engine.stageLastMovementKind())?.label ?: ""
+            diagLastStageRenderedAtMs = nowMs
+        }
+        val busOn = engine.stageBusEnabled
+        val voices = t.stageActiveVoices
+        val bedPeak = t.stageBedPeak
+        val recentlyRendered = nowMs - diagLastStageRenderedAtMs < 8_000L
+        val busActive = busOn && (voices > 0 || bedPeak > 1e-5f || (recentlyRendered && nowMs - diagLastStageRenderedAtMs < 2_500L))
+        val renderedSound = if (busOn && (voices > 0 || bedPeak > 1e-5f) || (busOn && recentlyRendered && engine.stageCuesPlayed() > 0L && nowMs - diagLastStageRenderedAtMs < 5_000L)) diagLastStageRenderedSound else ""
+        val renderedMovement = if (renderedSound.isNotEmpty()) diagLastStageRenderedMovement else ""
+        val sel = plan?.sound
+        val mv = plan?.movement
+        val restRemaining = if (plan != null && plan.rest) ((plan.restRemainingMs + 999) / 1000).toInt() else 0
+        val sceneRemaining = if (plan != null && plan.sceneEndsAtMs > nowMs) ((plan.sceneEndsAtMs - nowMs + 999) / 1000).toInt() else 0
+        val active = plan?.enabled == true && (!plan.noOp || plan.cues.isNotEmpty())
+        atmosphereDiag = AtmosphereDiagnostics(
+            selectedStyle = smartConfig.atmosphereStyle,
+            appliedStyle = plan?.style,
+            engineStyle = engine.stageBusStyle(),
+            requestedActive = true,
+            busEnabled = busOn,
+            busActive = busActive,
+            analysisSource = smartDecision?.atmospherePlan?.source ?: "",
+            analysisConfidence = smartDecision?.atmospherePlan?.analysisConfidence ?: 0f,
+            usesLocalFallback = smartDecision?.atmospherePlan?.usesLocalFallback ?: true,
+            phase = if (plan?.rest == true) "repos" else if (plan?.noOp == true) "abstention" else "scene",
+            section = smartDecision?.metrics?.let { "" } ?: "",
+            noOp = plan?.noOp ?: true,
+            appliedToAudio = active,
+            justification = plan?.reason ?: "",
+            detectedEvent = plan?.event?.label ?: "",
+            selectedEvent = plan?.cues?.firstOrNull()?.let { it.sound.label } ?: sel?.label ?: "",
+            renderedEvent = renderedSound,
+            selectedTextures = listOfNotNull(sel?.label),
+            renderedTextures = if (renderedSound.isNotEmpty()) listOf(renderedSound) else emptyList(),
+            requestedLayerGains = plan?.cues?.joinToString(" · ") { it.sound.label + " " + "%.2f".format(it.gain) } ?: "",
+            renderedLayerGains = if (renderedSound.isNotEmpty()) "$renderedSound · $renderedMovement · ${voices} voix" else "",
+            bedRmsDb = if (t.stageBedRms > 1e-6f) 20f * kotlin.math.log10(t.stageBedRms) else -120f,
+            bedPeak = t.stageBedPeak,
+            musicPeak = t.stageMusicPeak,
+            outputPeak = t.stageOutPeak,
+            headroomDb = if (t.stageOutPeak > 1e-6f) -20f * kotlin.math.log10(t.stageOutPeak) else 0f,
+            limiterActivityPct = if (t.stageBlocks > 0) (100f * t.stageLimiterBlocks / t.stageBlocks).coerceIn(0f, 100f) else 0f,
+            limiterGrDb = t.stageLimiterGrDb,
+            musicDuckDb = t.stageDuckDb,
+            eventsPlayed = played,
+            eventsCompleted = engine.stageCuesCompleted(),
+            activeBlocks = t.stageBlocks,
+            lastActivityAgeMs = if (t.stageLastBlockNanos > 0L) ((System.nanoTime() - t.stageLastBlockNanos) / 1_000_000L).coerceAtLeast(0L) else -1L,
+            character = plan?.character ?: "",
+            characterConfidence = 0f,
+            characterReason = "",
+            scene = plan?.scene ?: "",
+            sceneRemainingSec = sceneRemaining,
+            rest = plan?.rest ?: false,
+            restRemainingSec = restRemaining,
+            stageMode = "CINEMATIC (scène événementielle)", // overwritten below with the real style name
+            stageDetectedEvent = plan?.event?.label ?: "",
+            stageEventConfidence = plan?.eventConfidence ?: 0f,
+            stageEventLatencyMs = plan?.eventLatencyMs ?: -1,
+            stageEventReason = plan?.eventReason ?: "",
+            stageScene = plan?.scene ?: "",
+            stageSceneRemainingSec = sceneRemaining,
+            stageRest = plan?.rest ?: false,
+            stageRestRemainingSec = restRemaining,
+            stageNoOp = plan?.noOp ?: true,
+            stageReason = plan?.reason ?: "",
+            stageSoundSelected = sel?.label ?: "",
+            stageMovementSelected = mv?.label ?: "",
+            stageSoundFamily = sel?.family?.label ?: "",
+            stageSoundRendered = renderedSound,
+            stageMovementRendered = renderedMovement,
+            stageRenderedAgeMs = if (diagLastStageRenderedAtMs > 0L) (nowMs - diagLastStageRenderedAtMs).coerceAtLeast(0L) else -1L,
+            stageBusEnabled = busOn,
+            stageBusActive = busActive,
+            stageBedRmsDb = if (t.stageBedRms > 1e-6f) 20f * kotlin.math.log10(t.stageBedRms) else -120f,
+            stageBedPeak = t.stageBedPeak,
+            stageMusicPeak = t.stageMusicPeak,
+            stageDuckDb = t.stageDuckDb,
+            stageActiveVoices = voices,
+            stageCuesPlayed = played,
+            stageCuesCompleted = engine.stageCuesCompleted(),
+            stageCuesDropped = engine.stageCuesDropped(),
+            stageCuesInWindow = plan?.cuesInWindow ?: 0,
+        ).let { d ->
+            d.copy(
+                stageMode = when (smartConfig.atmosphereStyle) {
+                    AtmosphereStyle.DREAMSCAPE -> "DREAMSCAPE (scène événementielle)"
+                    AtmosphereStyle.CINEMATIC -> "CINEMATIC (scène événementielle)"
+                    AtmosphereStyle.DIRECTOR -> "DIRECTOR (bus d'ambiance v0.22)"
+                },
+            )
+        }
+    }
+
     /** v0.20: builds a control-thread snapshot of what the audio thread really rendered. */
     private fun updateAtmosphereDiagnostics(plan: AtmospherePlanSummary?, nowMs: Long) {
         val t = engine.telemetry
@@ -1043,32 +1158,68 @@ class EngineHub private constructor(private val appContext: Context) {
         }
 
         // v0.17: Artistic Atmosphere bus — only when SMART runs AND the user enabled it.
-        // v0.18: the three styles (Director/Cinematic/Dreamscape) drive the bed and, for the two
-        // styles that allow it, real one-shot events ("bruitages") on detected transitions.
+        // v0.23: DIRECTOR keeps this unchanged reference path. CINEMATIC and DREAMSCAPE now use
+        // the event-driven Cinematic stage bus (real sound library + SpatialUnit + ReverbUnit):
+        // the legacy noise-bed mixer is stopped in these two styles so no continuous hiss plays.
         val atmoOn = automation == "SMART" && smartConfig.atmosphereEnabled
         val atmoPlan = smartDecision?.atmospherePlan
-        if (atmoOn) {
-            engine.setAtmosphere(true, smart.atmosphereLevels(), atmoPlan?.maxBedLevel ?: 0f, smartConfig.atmosphereStyle)
-            if (atmoPlan != null && atmoPlan.appliedToAudio && atmoPlan.eventPending) {
-                if (atmoPlan.eventKind >= 0) engine.triggerAtmosphereEvent(atmoPlan.eventKind, atmoPlan.eventIntensity)
-                else engine.triggerAtmosphereEvent()
-            }
-            // v0.21: spherical propagation bloom decided by the scene director (bounded, synced).
-            if (atmoPlan != null && atmoPlan.appliedToAudio && atmoPlan.spherePending && atmoPlan.sphereKind >= 0) {
-                engine.triggerAtmosphereSphere(atmoPlan.sphereKind, atmoPlan.sphereIntensity)
-            }
-            updateAtmosphereDiagnostics(atmoPlan, now)
-        } else {
+        val stagePlan = smart.stagePlan
+        val stageOn = atmoOn && smartConfig.atmosphereStyle != AtmosphereStyle.DIRECTOR
+        if (stageOn) {
             if (lastAtmoPushed) {
                 engine.setAtmosphere(false, null)
-                // Stop right now on the control thread side too: the next engine block is silent.
                 engine.telemetry.atmoRenderedMask = 0
                 engine.telemetry.atmoBedRms = 0f; engine.telemetry.atmoBedPeak = 0f
                 engine.telemetry.atmoDuckDb = 0f; engine.telemetry.atmoLimiterGrDb = 0f
             }
-            resetAtmosphereDiagnostics(atmoPlan)
+            engine.setStage(true, smartConfig.atmosphereStyle)
+            if (stageQueueStyle != smartConfig.atmosphereStyle) {
+                stageCueQueue.clear()
+                stageQueueStyle = smartConfig.atmosphereStyle
+            }
+            if (stagePlan != null) {
+                for (c in stagePlan.cues) if (stageCueQueue.size < 32) stageCueQueue.add(c)
+            }
+            while (stageCueQueue.isNotEmpty() && stageCueQueue.peek().atMs <= now) {
+                val c = stageCueQueue.poll()
+                val phase = ((c.seed.toLong() * 2654435761L) and 0xFFFFL).toFloat() / 65536f
+                engine.triggerStageCue(c.sound.ordinal, c.movement.ordinal, c.gain, phase, c.seed)
+            }
+            while (stageCueQueue.isNotEmpty() && now - stageCueQueue.peek().atMs > 2_500L) stageCueQueue.poll()
+            updateStageDiagnostics(stagePlan, now)
+            lastAtmoPushed = false
+            lastStagePushed = true
+        } else {
+            if (lastStagePushed) {
+                engine.setStage(false)
+                stageCueQueue.clear()
+                stageQueueStyle = null
+                lastStagePushed = false
+            }
+            if (atmoOn) {
+                engine.setAtmosphere(true, smart.atmosphereLevels(), atmoPlan?.maxBedLevel ?: 0f, smartConfig.atmosphereStyle)
+                if (atmoPlan != null && atmoPlan.appliedToAudio && atmoPlan.eventPending) {
+                    if (atmoPlan.eventKind >= 0) engine.triggerAtmosphereEvent(atmoPlan.eventKind, atmoPlan.eventIntensity)
+                    else engine.triggerAtmosphereEvent()
+                }
+                // v0.21: spherical propagation bloom decided by the scene director (bounded, synced).
+                if (atmoPlan != null && atmoPlan.appliedToAudio && atmoPlan.spherePending && atmoPlan.sphereKind >= 0) {
+                    engine.triggerAtmosphereSphere(atmoPlan.sphereKind, atmoPlan.sphereIntensity)
+                }
+                updateAtmosphereDiagnostics(atmoPlan, now)
+                lastAtmoPushed = true
+            } else {
+                if (lastAtmoPushed) {
+                    engine.setAtmosphere(false, null)
+                    // Stop right now on the control thread side too: the next engine block is silent.
+                    engine.telemetry.atmoRenderedMask = 0
+                    engine.telemetry.atmoBedRms = 0f; engine.telemetry.atmoBedPeak = 0f
+                    engine.telemetry.atmoDuckDb = 0f; engine.telemetry.atmoLimiterGrDb = 0f
+                }
+                resetAtmosphereDiagnostics(atmoPlan)
+                lastAtmoPushed = false
+            }
         }
-        lastAtmoPushed = atmoOn
 
         // Real onset pulse (all modes) and tempo, from the always-on streaming analyzer.
         val analyzed = smart.analyzer.current()

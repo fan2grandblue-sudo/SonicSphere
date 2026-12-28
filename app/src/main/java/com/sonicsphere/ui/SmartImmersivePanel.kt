@@ -255,35 +255,57 @@ fun SmartImmersiveV020Panel(
         StatRow("Ducking musique", "%.2f dB".format(diag.musicDuckDb))
         StatRow("Événements (joués / terminés)", "${diag.eventsPlayed} / ${diag.eventsCompleted} · blocs actifs ${diag.activeBlocks}")
 
-        // -------- v0.21: intelligence musicale, mise en scène, propagation sphérique --------
-        Text("Intelligence musicale & mise en scène (v0.21)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+        // -------- v0.23: event-driven staging, spatial engine reuse, honest rendered state --------
+        Text("Mise en scène événementielle (v0.23)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+        StatRow("Voie de rendu active", diag.stageMode.ifBlank {
+            if (selected == AtmosphereStyle.DIRECTOR) "DIRECTOR (bus d'ambiance v0.22, inchangé)" else "Scène événementielle (démarrage…)"
+        })
         StatRow(
-            "Contexte musical estimé",
-            if (diag.character.isBlank()) "—" else "${diag.character} · ${(diag.characterConfidence * 100).roundToInt()} %",
+            "Analyse musicale",
+            "${diag.analysisSource.ifBlank { "—" }} · ${(diag.analysisConfidence * 100).roundToInt()} %" +
+                (diag.section.takeIf { it.isNotBlank() }?.let { " · section $it" } ?: ""),
         )
-        if (diag.characterReason.isNotBlank()) {
-            Text(diag.characterReason, style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary)
-        }
         StatRow(
-            "Mise en scène",
+            "Événement détecté",
+            if (diag.stageDetectedEvent.isBlank()) "Aucun" else
+                "${diag.stageDetectedEvent} · confiance ${(diag.stageEventConfidence * 100).roundToInt()} %" +
+                    (if (diag.stageEventLatencyMs >= 0) " · latence ${diag.stageEventLatencyMs} ms" else ""),
+        )
+        StatRow(
+            "Scène choisie · repos / NO_OP",
             when {
-                diag.scene.isBlank() -> "—"
-                diag.rest -> "Repos artistique · encore ${diag.restRemainingSec} s sans aucun ajout"
-                else -> "${diag.scene} · ${diag.sceneRemainingSec} s avant le repos"
+                diag.stageRest -> "Repos artistique · encore ${diag.stageRestRemainingSec} s sans aucun ajout"
+                diag.stageScene.isNotBlank() -> "${diag.stageScene} · ${diag.stageSceneRemainingSec} s restantes"
+                diag.stageNoOp -> "NO_OP · le morceau reste seul"
+                else -> "—"
             },
         )
+        StatRow("Texture choisie (son)", if (diag.stageSoundSelected.isBlank()) "Aucune" else "${diag.stageSoundSelected} · ${diag.stageSoundFamily}")
+        StatRow("Mouvement spatial choisi", diag.stageMovementSelected.ifBlank { "Aucun" })
         StatRow(
-            "Propagation sphérique (sélection / rendu)",
-            "${diag.sphereSelected.ifBlank { "—" }} / ${diag.sphereRendered.ifBlank { "—" }} · jouées ${diag.spheresPlayed} · terminées ${diag.spheresCompleted}",
+            "Effet réellement rendu",
+            if (diag.stageSoundRendered.isBlank()) "Aucun (silence sur le bus de scène)"
+            else "${diag.stageSoundRendered} · ${diag.stageMovementRendered} · ${diag.stageActiveVoices} voix" +
+                (if (diag.stageRenderedAgeMs >= 0) " · il y a ${diag.stageRenderedAgeMs / 1000} s" else ""),
         )
+        StatRow(
+            "Bus de scène (état / RMS / crête)",
+            "${if (diag.stageBusEnabled) "activé" else "désactivé"} · ${if (diag.stageBusActive) "rendu actif" else "silence"} · " +
+                "${if (diag.stageBedRmsDb <= -119f) "—" else "%.1f dBFS".format(diag.stageBedRmsDb)} / %.3f FS".format(diag.stageBedPeak),
+        )
+        StatRow("Cues (jouées / terminées / refusées)", "${diag.stageCuesPlayed} / ${diag.stageCuesCompleted} / ${diag.stageCuesDropped} · fenêtre 20 s : ${diag.stageCuesInWindow}")
+        StatRow("Musique crête · ducking · limiteur", "%.3f FS · %.2f dB · %.2f dB GR".format(diag.stageMusicPeak, diag.stageDuckDb, diag.limiterGrDb))
+        if (diag.stageReason.isNotBlank()) {
+            Text(diag.stageReason, style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary)
+        }
         Text("Réglages des styles", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
-        StatRow("DIRECTOR", "Chemin v0.20 inchangé · continu, sans événement ni sphère · plafond 6 % FS")
-        StatRow("CINEMATIC", "Scènes 14–28 s (1–2 couches) puis repos 20–36 s · plafond 8,5 % FS")
-        StatRow("DREAMSCAPE", "Scènes 16–28 s (jusqu'à 3 couches) puis repos 18–34 s · plafond 10,5 % FS")
+        StatRow("DIRECTOR", "Chemin v0.22 inchangé (bus d'ambiance discret, aucun cue) · référence de fidélité")
+        StatRow("CINEMATIC", "Cues événementiels : montée → voile + riser, drop → impact + sub-drop + expansion, break → dispersion, reprise → convergence, cut → traversées L/R alternées, fin de phrase → dissolution · repos en passage calme")
+        StatRow("DREAMSCAPE", "Scènes « pierre dans l'eau calme » (goutte au centre → anneau → verre en spirale → souffle en profondeur → brume radiale → disparition), puis repos · trajectoires complexes")
         Text(
-            "Spatialisation : illumination stéréo psychoacoustique (source centrée → déploiement → éloignement → diffusion → disparition). " +
-                "Aucune prétention au binaural 3D ; les textures restent centrées et la balance L/R est contrôlée à chaque bloc. " +
-                "Les diagnostics ci-dessus sont des instantanés hors temps réel pris sur le thread de contrôle.",
+            "Spatialisation : moteur existant réutilisé (SpatialUnit : panoramique equal-power avec lit d'oreille lointaine, ITD et ombre de tête ; trajectoires orbitales ; un seul ReverbUnit partagé pour les envois de scène). " +
+                "Aucun lit de bruit continu en CINEMATIC / DREAMSCAPE. Aucune prétention au binaural 3D mesuré. " +
+                "Les diagnostics ci-dessus sont des instantanés hors temps réel pris sur le thread de contrôle ; la colonne « réellement rendu » vient de la télémétrie du thread audio.",
             style = MaterialTheme.typography.labelSmall,
             color = SonicColors.TextSecondary,
         )

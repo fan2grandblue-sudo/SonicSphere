@@ -4,6 +4,8 @@ import com.sonicsphere.core.atmosphere.AtmospherePlanSummary
 import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.atmosphere.EmotionAtmosphereBridge
 import com.sonicsphere.core.atmosphere.SmartImmersiveSystem
+import com.sonicsphere.core.stage.CinematicStageSystem
+import com.sonicsphere.core.stage.StagePlan
 import com.sonicsphere.core.dsp.DspMath
 import com.sonicsphere.core.dsp.Fft
 import com.sonicsphere.core.dsp.OnePole
@@ -700,6 +702,9 @@ class SmartEngine(val sampleRate: Int = 48000) {
     val musicAi = MusicAiAnalyzer()
     // v0.19: SMART Immersive 2.0 — analysis → direction → smoothing (control thread only).
     private val immersiveSystem = SmartImmersiveSystem()
+    // v0.23: event detection + Cinematic/Dreamscape stage director (control thread only).
+    private val stageSystem = CinematicStageSystem()
+    private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
     private val switchTimes = ArrayDeque<Long>()
@@ -722,6 +727,12 @@ class SmartEngine(val sampleRate: Int = 48000) {
 
     /** v0.20 diagnostics: last musical event detected by the analysis (label, may be empty). */
     val detectedAtmosphereEvent: String get() = immersiveSystem.detectedEventLabel
+
+    /** v0.23: last Cinematic stage plan (detected event, scene, scheduled cues). Control thread only. */
+    val stagePlan: StagePlan? get() = lastStagePlan
+
+    /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
+    val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot? get() = stageSystem.lastSnapshot
 
     /** v0.19: clears direction state (track change, pause/resume reset by the host). */
     fun resetAtmosphereDirection() {
@@ -822,6 +833,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
         java.util.Arrays.fill(musicAiRing, 0f)
         musicAi.reset()
         immersiveSystem.reset()
+        stageSystem.reset()
+        lastStagePlan = null
         lastEmotion = null
         lastAtmospherePlan = null
         currentDecision = null
@@ -896,6 +909,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
             artisticState.hold("Analyse indisponible : intention artistique précédente conservée")
             lastEmotion = null
             lastAtmospherePlan = immersiveSystem.stop(nowMs, "Analyse indisponible", config.atmosphereStyle)
+            lastStagePlan = stageSystem.stop(nowMs, config.atmosphereStyle)
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
             )
@@ -985,6 +999,13 @@ class SmartEngine(val sampleRate: Int = 48000) {
         )
         val atmoApplied = config.atmosphereEnabled && plan.targets.isNotEmpty() && !plan.noOp && plan.phase != "arret"
         lastAtmospherePlan = if (plan.appliedToAudio == atmoApplied) plan else plan.copy(appliedToAudio = atmoApplied)
+        // v0.23: music events -> staged cues (CINEMATIC / DREAMSCAPE). DIRECTOR keeps the v0.22 path.
+        lastStagePlan = stageSystem.update(
+            m = m, section = section.name, sectionConfidence = structure.confidence,
+            character = plan.character, characterConfidence = plan.characterConfidence,
+            analysisConfidence = plan.analysisConfidence, voiceAnchor = voiceAnchorActive,
+            style = config.atmosphereStyle, enabled = config.atmosphereEnabled, nowMs = nowMs,
+        )
         val candidate = baseCandidate.copy(
             profile = advice.profile,
             intensity = advice.intensity,

@@ -165,13 +165,17 @@ class V021UiContractTest {
     @Test
     fun composeSmartPanelAddsV021BlocksAfterExistingDiagnosticsAndKeepsV020Tags() {
         val panel = source("src/main/java/com/sonicsphere/ui/SmartImmersivePanel.kt")
+        // v0.23: the Compose SMART panel now shows the event-driven staging diagnostics
+        // (selected vs really rendered); the v0.21 static labels were replaced by the v0.23 ones.
         for (needle in listOf(
-            "Intelligence musicale & mise en scène (v0.21)",
+            "Mise en scène événementielle (v0.23)",
+            "Événement détecté",
+            "Scène choisie · repos / NO_OP",
+            "Mouvement spatial choisi",
+            "Effet réellement rendu",
+            "Bus de scène (état / RMS / crête)",
             "Repos artistique",
-            "Propagation sphérique (sélection / rendu)",
-            "Scènes 14–28 s",
-            "plafond 10,5 % FS",
-            "Mise en scène",
+            "NO_OP",
         )) assertTrue("panel must contain $needle", panel.contains(needle))
         // All v0.20 identifiers/texts are kept.
         for (needle in listOf(

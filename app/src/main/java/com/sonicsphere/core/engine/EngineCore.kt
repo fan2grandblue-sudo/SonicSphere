@@ -20,6 +20,7 @@ import com.sonicsphere.core.dsp.ReverbUnit
 import com.sonicsphere.core.atmosphere.AtmosphereLibrary
 import com.sonicsphere.core.atmosphere.AtmosphereMixer
 import com.sonicsphere.core.atmosphere.AtmosphereStyle
+import com.sonicsphere.core.stage.SpatialStageV023
 import com.sonicsphere.core.dsp.Widener
 import com.sonicsphere.core.spatial.AmbisonicsUnit
 import com.sonicsphere.core.spatial.ImmersiveUnit
@@ -106,6 +107,21 @@ class EngineTelemetry {
     @Volatile var atmoLimiterGrDb: Float = 0f
     /** System.nanoTime() of the last atmosphere-active block. */
     @Volatile var atmoLastBlockNanos: Long = 0L
+    // v0.23 Cinematic stage bus diagnostics (control-thread snapshot of the audio thread).
+    /** Blocks where the v0.23 stage bus was enabled and rendered. */
+    @Volatile var stageBlocks: Long = 0L
+    /** Blocks where the final limiter applied > 0.05 dB while the stage bus was active. */
+    @Volatile var stageLimiterBlocks: Long = 0L
+    /** RMS of the rendered stage bus (dry cues + single reverb return) in the last block. */
+    @Volatile var stageBedRms: Float = 0f
+    @Volatile var stageBedPeak: Float = 0f
+    @Volatile var stageMusicPeak: Float = 0f
+    @Volatile var stageOutPeak: Float = 0f
+    /** Bounded music duck applied for the stage bus (dB, <= 0). */
+    @Volatile var stageDuckDb: Float = 0f
+    @Volatile var stageLimiterGrDb: Float = 0f
+    @Volatile var stageActiveVoices: Int = 0
+    @Volatile var stageLastBlockNanos: Long = 0L
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +213,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     data class AtmosphereUpdate(val enabled: Boolean, val levels: FloatArray?, val bedCap: Float = 0f, val style: AtmosphereStyle? = null)
     private data class AtmosphereEventRequest(val kind: Int, val gain: Float)
     private data class AtmosphereSphereRequest(val kind: Int, val gain: Float)
+    private data class StageUpdate(val enabled: Boolean, val style: AtmosphereStyle?)
 
     /** v0.17 diagnostics for tests. */
     val atmosphereMixerEnabled: Boolean get() = atmosphereMixer.isEnabled
@@ -217,6 +234,17 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     fun atmosphereLastSphereKind(): Int = atmosphereMixer.lastSphereKind()
     fun atmosphereSpheresPlayed(): Long = atmosphereMixer.spheresPlayedCount()
     fun atmosphereSpheresCompleted(): Long = atmosphereMixer.spheresCompletedCount()
+    // v0.23 stage bus diagnostics.
+    val stageBusEnabled: Boolean get() = stage.isEnabled
+    fun stageBusStyle(): AtmosphereStyle? = stage.style()
+    fun stageRenderedSoundMask(): Int = stage.renderedSoundMask()
+    fun stageLastSoundKind(): Int = stage.lastSoundKind()
+    fun stageLastMovementKind(): Int = stage.lastMovementKind()
+    fun stageCuesPlayed(): Long = stage.cuesPlayedCount()
+    fun stageCuesCompleted(): Long = stage.cuesCompletedCount()
+    fun stageCuesDropped(): Long = stage.cuesDroppedCount()
+    fun stageLastBlockRms(): Float = stage.lastBlockRms()
+    fun stageLastBlockPeak(): Float = stage.lastBlockPeak()
 
     companion object {
         // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
@@ -269,6 +297,19 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private val atmoEventPending = AtomicReference<AtmosphereEventRequest?>(null)
     // v0.21: spherical propagation bloom request (separate from the 10 atmospheric events).
     private val atmoSpherePending = AtomicReference<AtmosphereSphereRequest?>(null)
+    // v0.23: Cinematic stage bus (one-shot cues rendered through SpatialUnit + ReverbUnit).
+    private val stage = SpatialStageV023(sampleRate, maxFrames)
+    private val stagePending = AtomicReference<StageUpdate?>(null)
+    private class StageCueRequest(val sound: Int, val movement: Int, val gain: Float, val phase: Float, val seed: Int)
+    private val stageCueRing = arrayOfNulls<StageCueRequest>(32)
+    private val stageCueWrite = java.util.concurrent.atomic.AtomicLong(0L)
+    private val stageCueRead = java.util.concurrent.atomic.AtomicLong(0L)
+    private val stageL = FloatArray(maxFrames)
+    private val stageR = FloatArray(maxFrames)
+    private var stageDuck = 1f
+    private var stageLevelGain = 1f
+    // Solo listening of the stage bus: the music is still analysed for the level reference, then muted in the output.
+    @Volatile private var stageSolo = false
     private var atmoDuck = 1f
     /** v0.20 slow gain keeping the bed below the music (music-priority headroom), naive 1.0. */
     private var atmoLevelGain = 1f
@@ -504,6 +545,38 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     }
 
     /**
+     * v0.23: enables/disables the Cinematic stage bus and sets its style (control thread).
+     * Disabling is immediate: the next block is exact digital silence on this bus.
+     */
+    fun setStage(enabled: Boolean, style: AtmosphereStyle? = null) {
+        stagePending.set(StageUpdate(enabled, style))
+    }
+
+    /**
+     * v0.23: solos the Cinematic stage bus (listening / A-B bench). The music keeps feeding the
+     * level reference and the AGC of the bus, but is muted in the output, so the soloed bus has
+     * exactly the level it has in the real mix (never boosted).
+     */
+    fun setStageSolo(on: Boolean) {
+        stageSolo = on
+    }
+
+    /**
+     * v0.23: queues one shot on the Cinematic stage bus (control thread, lock-free SPSC ring).
+     * The audio thread drains the ring at the next block boundary and renders the cue through
+     * the existing SpatialUnit panner + the single shared ReverbUnit.
+     */
+    fun triggerStageCue(soundOrdinal: Int, movementOrdinal: Int, gain: Float, phase: Float, seed: Int) {
+        val w = stageCueWrite.get()
+        val r = stageCueRead.get()
+        if (w - r >= stageCueRing.size) return
+        val g = if (gain.isFinite()) gain.coerceIn(0.2f, 1.25f) else 1f
+        val p = if (phase.isFinite()) phase else 0f
+        stageCueRing[(w and (stageCueRing.size - 1).toLong()).toInt()] = StageCueRequest(soundOrdinal, movementOrdinal, g, p, seed)
+        stageCueWrite.lazySet(w + 1)
+    }
+
+    /**
      * Seeds the normaliser for a new track (control thread): loudness estimate (LUFS) from
      * ReplayGain/R128 tags or a cached measurement, peak (linear) when known, and its origin.
      */
@@ -560,6 +633,16 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         atmoSpherePending.set(null)
         atmoDuck = 1f
         atmoLevelGain = 1f
+        stage.setEnabled(false)
+        stage.reset()
+        stagePending.set(null)
+        stageCueRead.set(stageCueWrite.get())
+        stageDuck = 1f
+        stageLevelGain = 1f
+        telemetry.stageBlocks = 0L; telemetry.stageLimiterBlocks = 0L
+        telemetry.stageBedRms = 0f; telemetry.stageBedPeak = 0f; telemetry.stageMusicPeak = 0f
+        telemetry.stageOutPeak = 0f; telemetry.stageDuckDb = 0f; telemetry.stageLimiterGrDb = 0f
+        telemetry.stageActiveVoices = 0; telemetry.stageLastBlockNanos = 0L
         telemetry.atmoRenderedMask = 0
         telemetry.atmoBedRms = 0f; telemetry.atmoBedPeak = 0f; telemetry.atmoMusicPeak = 0f
         telemetry.atmoOutPeak = 0f; telemetry.atmoDuckDb = 0f; telemetry.atmoLimiterGrDb = 0f
@@ -969,6 +1052,32 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
             atmosphereMixer.triggerSphere(sphReq.kind, sphReq.gain)
         }
+        // v0.23: Cinematic stage bus hand-off (control thread -> audio thread).
+        val stg = stagePending.getAndSet(null)
+        if (stg != null) {
+            if (stg.enabled) {
+                stage.setStyle(stg.style)
+                if (!stage.isEnabled) stage.setEnabled(true)
+            } else {
+                stage.setEnabled(false)
+                stageCueRead.set(stageCueWrite.get())
+                telemetry.stageBedRms = 0f; telemetry.stageBedPeak = 0f; telemetry.stageMusicPeak = 0f
+                telemetry.stageOutPeak = 0f; telemetry.stageDuckDb = 0f; telemetry.stageLimiterGrDb = 0f
+                telemetry.stageActiveVoices = 0; telemetry.stageLastBlockNanos = 0L
+            }
+        }
+        if (stage.isEnabled) {
+            var rd = stageCueRead.get()
+            val wr = stageCueWrite.get()
+            while (rd < wr) {
+                val idx = (rd and (stageCueRing.size - 1).toLong()).toInt()
+                val req = stageCueRing[idx]
+                stageCueRing[idx] = null
+                if (req != null) stage.trigger(req.sound, req.movement, req.gain, req.phase, req.seed)
+                rd++
+            }
+            stageCueRead.set(rd)
+        }
         val pl = plan
 
         if (masterGainCoeff <= 0f) { masterGainCoeff = 0.002f; bypassCoeff = 0.02f }
@@ -1029,7 +1138,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             atmoEventPending.set(null)
             atmoSpherePending.set(null)
             atmoDuck = 1f
-        atmoLevelGain = 1f
+            atmoLevelGain = 1f
+            silenceStageForBypass()
             telemetry.atmoRenderedMask = 0
             telemetry.atmoBedRms = 0f; telemetry.atmoBedPeak = 0f; telemetry.atmoMusicPeak = 0f
             telemetry.atmoOutPeak = 0f; telemetry.atmoDuckDb = 0f; telemetry.atmoLimiterGrDb = 0f
@@ -1380,14 +1490,18 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         if (!outputStageActive) {
             // Historical path: effects -> master gain -> atmosphere -> limiter -> bypass crossfade.
             if (!pl.bypass) {
-                atmoActiveForLimiter = mixAtmosphereBeforeLimiter(workL, workR, n)
+                val a1 = mixAtmosphereBeforeLimiter(workL, workR, n)
+                val a2 = mixStageBeforeLimiter(workL, workR, n)
+                atmoActiveForLimiter = a1 || a2
             } else {
                 silenceAtmosphereForBypass()
+                silenceStageForBypass()
             }
             limiter.process(workL, workR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
             if (atmoActiveForLimiter) recordAtmosphereAfterLimiter(workL, workR, n, limGr)
+            recordStageAfterLimiter(n, limGr)
             if (bypassBlend != bypassTarget) {
                 for (i in 0 until n) {
                     bypassBlend += (bypassTarget - bypassBlend) * bypassCoeff
@@ -1503,16 +1617,21 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 }
             }
             // v0.20: atmosphere is mixed BEFORE the safety limiter, never after it.
+            // v0.23: the Cinematic stage bus is mixed at the same point (music-priority headroom).
             if (!pl.bypass) {
-                atmoActiveForLimiter = mixAtmosphereBeforeLimiter(outL, outR, n)
+                val a1 = mixAtmosphereBeforeLimiter(outL, outR, n)
+                val a2 = mixStageBeforeLimiter(outL, outR, n)
+                atmoActiveForLimiter = a1 || a2
             } else {
                 silenceAtmosphereForBypass()
+                silenceStageForBypass()
             }
             // 9. Mandatory safety limiter on the final signal (normalisation + volume included).
             limiter.process(outL, outR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
             if (atmoActiveForLimiter) recordAtmosphereAfterLimiter(outL, outR, n, limGr)
+            recordStageAfterLimiter(n, limGr)
             applySwapFade(n, outL, outR)
             telemetry.loudnessMatchGain = if (pl.loudnessMatch) (if (pl.bypass) dryGain else wetGain) else 1f
             telemetry.loudnessGainDb = if (smoothNormGain > 1e-6f) DspMath.gainToDb(smoothNormGain) else -120f
@@ -1624,6 +1743,125 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         telemetry.atmoDuckDb = if (duck < 0.9999f) 20f * kotlin.math.log10(duck) else 0f
         telemetry.atmoBlocks++
         return true
+    }
+
+    /**
+     * v0.23: mixes the Cinematic stage bus into [musicL]/[musicR] BEFORE the safety limiter.
+     * The music stays the priority: the stage bus is bounded by its own style ceiling, the
+     * bounded duck is <= 1.2 dB, and if the sum would still exceed the pre-limiter headroom the
+     * STAGE is scaled down for this block (never the music). Allocation-free.
+     * @return true when the stage bus contributed audible samples.
+     */
+    private fun mixStageBeforeLimiter(musicL: FloatArray, musicR: FloatArray, n: Int): Boolean {
+        if (!stage.isEnabled) return false
+        stage.render(stageL, stageR, n)
+        val bedPeak = stage.lastBlockPeak()
+        val bedRms = stage.lastBlockRms()
+        val voices = stage.activeVoices()
+        if (bedPeak < 1e-6f && bedRms < 1e-6f) {
+            // Reverb tail only / silence: no stage content, smooth release of any previous duck.
+            telemetry.stageActiveVoices = voices
+            if (stageSolo) {
+                // Isolated bus listening (bench / diagnostics): the music is muted in the output in
+                // every block, including the silent ones, so the soloed output is the stage bus only.
+                java.util.Arrays.fill(musicL, 0, n, 0f)
+                java.util.Arrays.fill(musicR, 0, n, 0f)
+                return false
+            }
+            if (stageDuck < 0.9999f) {
+                val coeff = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.220f))
+                for (i in 0 until n) {
+                    stageDuck += (1f - stageDuck) * coeff
+                    musicL[i] *= stageDuck; musicR[i] *= stageDuck
+                }
+                if (stageDuck > 0.9999f) stageDuck = 1f
+            }
+            return false
+        }
+        var musicPeak = 0f
+        var musicSq = 0.0
+        for (i in 0 until n) {
+            val a = kotlin.math.abs(musicL[i]); if (a > musicPeak) musicPeak = a
+            val b = kotlin.math.abs(musicR[i]); if (b > musicPeak) musicPeak = b
+            musicSq += (musicL[i].toDouble() * musicL[i] + musicR[i].toDouble() * musicR[i]) * 0.5
+        }
+        val musicRms = kotlin.math.sqrt(musicSq / n)
+        // Music priority: the stage bus RMS is capped at -7.5 dB (Cinematic) / -8.4 dB (Dreamscape)
+        // relative to the music RMS. It can never dominate the music; the limiter is never asked to fix it.
+        val relCeiling = when (stage.style()) {
+            AtmosphereStyle.CINEMATIC -> 0.42f
+            AtmosphereStyle.DREAMSCAPE -> 0.38f
+            else -> 0.35f
+        }
+        var levelTarget = 1f
+        if (bedRms > 1e-6f && musicRms > 2e-4f) {
+            val maxBed = (musicRms * relCeiling).toFloat()
+            if (bedRms > maxBed) levelTarget = (maxBed / bedRms).coerceIn(0.10f, 1f)
+        }
+        // Fast attack (35 ms) when a cue asks for more level than the music-priority ceiling allows,
+        // slower release (250 ms): the bus RMS stays under its ceiling even on impact-like onsets.
+        val levelTau = if (levelTarget < stageLevelGain) 0.035f else 0.250f
+        val levelCoeff = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * levelTau))
+        stageLevelGain += (levelTarget - stageLevelGain) * levelCoeff
+        if (kotlin.math.abs(levelTarget - stageLevelGain) < 1e-4f) stageLevelGain = levelTarget
+        val bedGain0 = stageLevelGain
+        val bedPeakL = bedPeak * bedGain0
+        val maxDuckDb = if (stage.style() == AtmosphereStyle.DREAMSCAPE) 1.2f else 1.0f
+        val minDuck = 10f.pow(-maxDuckDb / 20f)
+        val duckLimit = 0.97f * 0.985f
+        val need = if (bedPeakL > 1e-5f && musicPeak > 1e-5f && musicPeak + bedPeakL > duckLimit && musicPeak < 0.97f)
+            ((duckLimit - bedPeakL) / musicPeak).coerceIn(minDuck, 1f) else 1f
+        val duckCoeff = if (need < stageDuck) 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.012f))
+            else 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.220f))
+        stageDuck += (need - stageDuck) * duckCoeff
+        val duck = stageDuck
+        val musicAfter = musicPeak * duck
+        val peakGain = if (bedPeakL > 1e-5f) {
+            if (musicAfter >= duckLimit) 0f
+            else if (musicAfter + bedPeakL > duckLimit) ((duckLimit - musicAfter) / bedPeakL).coerceIn(0f, 1f)
+            else 1f
+        } else 1f
+        val bedGain = bedGain0 * peakGain
+        val solo = stageSolo
+        for (i in 0 until n) {
+            val l = (if (solo) 0f else musicL[i] * duck) + stageL[i] * bedGain
+            val r = (if (solo) 0f else musicR[i] * duck) + stageR[i] * bedGain
+            musicL[i] = if (l.isFinite()) l else 0f
+            musicR[i] = if (r.isFinite()) r else 0f
+        }
+        val audible = bedGain > 1e-4f
+        telemetry.stageMusicPeak = musicPeak
+        telemetry.stageBedPeak = if (audible) bedPeak * bedGain else 0f
+        telemetry.stageBedRms = if (audible) bedRms * bedGain else 0f
+        telemetry.stageDuckDb = if (duck < 0.9999f) 20f * kotlin.math.log10(duck) else 0f
+        telemetry.stageActiveVoices = voices
+        telemetry.stageBlocks++
+        return audible
+    }
+
+    private fun recordStageAfterLimiter(n: Int, limGrDb: Float) {
+        if (!stage.isEnabled) return
+        var outPeak = 0f
+        for (i in 0 until n) {
+            val a = kotlin.math.abs(stageL[i]); if (a > outPeak) outPeak = a
+            val b = kotlin.math.abs(stageR[i]); if (b > outPeak) outPeak = b
+        }
+        @Suppress("UNUSED_VARIABLE") val stageOnly = outPeak
+        telemetry.stageOutPeak = telemetry.stageBedPeak
+        telemetry.stageLimiterGrDb = limGrDb
+        telemetry.stageLastBlockNanos = System.nanoTime()
+        if (limGrDb > 0.05f && telemetry.stageBedPeak > 1e-5f) telemetry.stageLimiterBlocks++
+    }
+
+    private fun silenceStageForBypass() {
+        if (stage.isEnabled) stage.setEnabled(false)
+        stageCueRead.set(stageCueWrite.get())
+        stageDuck = 1f
+        stageLevelGain = 1f
+        stageSolo = false
+        telemetry.stageActiveVoices = 0
+        telemetry.stageBedRms = 0f; telemetry.stageBedPeak = 0f; telemetry.stageMusicPeak = 0f
+        telemetry.stageOutPeak = 0f; telemetry.stageDuckDb = 0f; telemetry.stageLimiterGrDb = 0f
     }
 
     private fun recordAtmosphereAfterLimiter(outL: FloatArray, outR: FloatArray, n: Int, limGrDb: Float) {
