@@ -1,24 +1,20 @@
 package com.sonicsphere.core.atmosphere
 
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tanh
 
 /**
- * Artistic director of the atmosphere chain (control thread only).
- *
- * Maps fused [AtmosphereCue] + [AtmosphereStyle] to a target mix per library texture. Rules:
- *  - never guess: low confidence, unknown emotion, silence or clipping -> no atmosphere;
- *  - respect the song: Director selects at most one texture and no events;
- *  - minimise masking: textures that occupy the voice band duck when a voice anchor is detected;
- *  - avoid permanent, useless changes: minimum hold time between active-set changes.
- *
- * All working arrays are preallocated: [plan] never allocates.
+ * Legacy v0.15 director of the atmosphere chain (control thread only), kept intact for its
+ * dedicated regression tests. v0.19 uses [SoundDirectionEngine] + [SmartImmersiveSystem].
  */
 class AtmosphereDirector(
     private val minConfidence: Float = 0.25f,
@@ -34,11 +30,8 @@ class AtmosphereDirector(
     private var lastSwitchMs: Long = 0L
     private var lastEventMs: Long = Long.MIN_VALUE / 4
 
-    /** True when the style allows atmospheric events (Cinematic, Dreamscape). */
     var eventsEnabled: Boolean = false
         private set
-
-    /** True when an atmospheric transition event is proposed on the last [plan] call. */
     var eventPending: Boolean = false
         private set
 
@@ -53,10 +46,6 @@ class AtmosphereDirector(
         eventsEnabled = false
     }
 
-    /**
-     * Computes the target mixes for [cue] under [style]. Returns the internal array (valid until
-     * the next call; copy it if needed). Never allocates.
-     */
     fun plan(cue: AtmosphereCue, style: AtmosphereStyle): FloatArray {
         eventPending = false
         eventsEnabled = style.allowsEvents
@@ -68,20 +57,18 @@ class AtmosphereDirector(
         val valence = cue.valence.coerceIn(0f, 1f)
         val energy = (0.65f * arousal + 0.35f * cue.energy.coerceIn(0f, 1f)).coerceIn(0f, 1f)
 
-        // Candidate scores in 0..1 per texture (deterministic, explainable).
-        scores[0] = (1f - energy) * 0.85f + (1f - valence) * 0.15f                    // sub_drone
-        scores[1] = (0.45f + 0.55f * valence) * (1f - 0.5f * energy)                  // air_sheen
-        scores[2] = (0.25f + 0.35f * (1f - valence)) * (0.35f + 0.65f * energy)       // night_haze
-        scores[3] = (0.20f + 0.50f * valence) * (1f - abs(energy - 0.55f) * 1.2f).coerceAtLeast(0f) // distant_choir
+        scores.fill(0f)
+        scores[0] = (1f - energy) * 0.85f + (1f - valence) * 0.15f
+        scores[1] = (0.45f + 0.55f * valence) * (1f - 0.5f * energy)
+        scores[2] = (0.25f + 0.35f * (1f - valence)) * (0.35f + 0.65f * energy)
+        scores[3] = (0.20f + 0.50f * valence) * (1f - abs(energy - 0.55f) * 1.2f).coerceAtLeast(0f)
 
-        // Voice protection: duck textures that share the 300 Hz - 4 kHz vocal band.
         if (cue.voiceAnchor) {
             for (i in 0 until AtmosphereLibrary.SIZE) {
                 if (AtmosphereLibrary.textures[i].masksVoice) scores[i] *= 0.05f
             }
         }
 
-        // Rank indices by score (deterministic selection sort, index tie-break).
         for (i in 0 until AtmosphereLibrary.SIZE) order[i] = i
         for (a in 0 until AtmosphereLibrary.SIZE) {
             for (b in a + 1 until AtmosphereLibrary.SIZE) {
@@ -91,7 +78,6 @@ class AtmosphereDirector(
             }
         }
 
-        // Candidate set: highest scores above threshold, limited by the style.
         var candCount = 0
         for (k in 0 until min(style.maxTextures, AtmosphereLibrary.SIZE)) {
             val idx = order[k]
@@ -99,7 +85,6 @@ class AtmosphereDirector(
             picked[candCount++] = idx
         }
 
-        // Hysteresis: the active set only changes after holdMs (avoids endless layer churn).
         val withinHold = hasSwitched && (cue.timestampMs - lastSwitchMs) in 0 until holdMs
         if (!withinHold) {
             var changed = candCount != activeCount
@@ -120,7 +105,6 @@ class AtmosphereDirector(
             target[idx] = scores[idx].coerceIn(0f, 1f) * scale
         }
 
-        // Transition events (Cinematic / Dreamscape only, bounded rate).
         if (style.allowsEvents && cue.transition && (cue.timestampMs - lastEventMs) >= 8_000L) {
             eventPending = true
             lastEventMs = cue.timestampMs
@@ -132,20 +116,20 @@ class AtmosphereDirector(
 /**
  * Independent atmosphere bus (audio thread contract: no allocation, no lock, no I/O).
  *
- * It synthesises the library textures locally and renders them into its own buffers. The
- * original DSP chain is never restarted or rebuilt: the caller simply mixes this bus on top of
- * the music (or feeds it into the existing master stage). Textures are phase-coherent between
- * channels (mono compatible), band-limited and peak-bounded. v0.18: the bed renders at its own
- * level (style ceiling via [setBedCap], hard cap 0.35 FS); EngineCore ducks the music by the bed
- * peak so the sum stays below 0.97 FS.
+ * v0.19: 12 procedural textures, style-specific identities:
+ *  - DIRECTOR: light, no motion, no space tail, no event generated by the director;
+ *  - CINEMATIC: deep pads/strings/brass/tension, soft space, dramatic synchronized events;
+ *  - DREAMSCAPE: crystalline/ethereal/organic, slow symmetric stereo motion, long soft space,
+ *    crystalline events.
+ * Peak ceiling is smoothed on style changes (except the first cap, applied immediately). The bus
+ * never restarts the DSP chain; EngineCore ducks the music by the bed peak so music + bed <= 0.97.
  */
 class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     private val n = AtmosphereLibrary.SIZE
     private val mix = FloatArray(n)
     private val targetMix = FloatArray(n)
-    private val smoothCoeff = (1f - exp(-1.0 / (sampleRate * 0.8))).toFloat() // ~0.8 s crossfade
+    private val smoothCoeff = (1f - exp(-1.0 / (sampleRate * 0.8))).toFloat()
 
-    // Per-texture synthesis state (all preallocated).
     private val phase = DoubleArray(n)
     private val noiseState = LongArray(n) { 0x9E3779B97F4A7C15uL.toLong() + it * 0x100000001B3L }
     private val lpL = FloatArray(n)
@@ -155,24 +139,47 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     private var enabled = false
     private var bedPeak = 0f
     @Volatile private var bedCap = 0.35f
+    private var capSmoothed = 0.35f
+    private var capInitialized = false
+    @Volatile private var styleOrdinal = -1 // -1 = legacy / no style (default test contract)
     var processedBlocks: Long = 0L
         private set
 
-    /** v0.18: hard peak ceiling of the whole bed for the current style (Director 0.10, Cinematic
-     *  0.18, Dreamscape 0.26), clamped to 0.05..0.35 FS. 0 restores the default 0.35 FS cap. */
-    fun setBedCap(cap: Float) {
-        bedCap = if (cap.isFinite() && cap > 0f) cap.coerceIn(0.05f, 0.35f) else 0.35f
-    }
+    // Style motion oscillator (only Dreamscape).
+    private var motionPhase = 0.0
 
-    // v0.18: transitional "bruitage" events (Cinematic / Dreamscape). One-shot, bounded, centred.
-    private val eventPending = AtomicBoolean(false)
+    // Soft stereo space (feedback delay) sized in the constructor; zero allocation while rendering.
+    private val spaceLen = sampleRate * 2 + 1
+    private val spaceL = FloatArray(spaceLen)
+    private val spaceR = FloatArray(spaceLen)
+    private var spacePos = 0
+    private var lastSpaceWet = 0f
+
+    private val eventPending = AtomicReference<EventRequest?>(null)
     private var eventActive = false
     private var eventPos = 0
     private var eventKind = 0
+    private var eventLen = (EVENT_SECONDS * sampleRate).toInt()
+    private var eventGain = 1f
+    private var eventNoiseState = 0x2545F4914F6CDD1DL
+    private var eventNoiseLp = 0f
     private var eventCount = 0L
     var eventsPlayed: Long = 0L
         private set
-    private val eventLen = (EVENT_SECONDS * sampleRate).toInt()
+
+    private data class EventRequest(val kind: Int, val gain: Float)
+
+    /** Style used by the mixer; null keeps the legacy v0.18 behaviour (legacy events, no motion). */
+    fun setStyle(style: AtmosphereStyle?) {
+        styleOrdinal = style?.ordinal ?: -1
+    }
+
+    fun style(): AtmosphereStyle? = AtmosphereStyle.entries.getOrNull(styleOrdinal)
+
+    /** Hard peak ceiling of the whole bed for the current style, clamped to 0.05..0.35 FS. */
+    fun setBedCap(cap: Float) {
+        bedCap = if (cap.isFinite() && cap > 0f) cap.coerceIn(0.05f, 0.35f) else 0.35f
+    }
 
     /** Enables or disables the whole bed. Disabling is immediate (next block is silent). */
     fun setEnabled(on: Boolean) {
@@ -183,12 +190,12 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     val isEnabled: Boolean get() = enabled
 
     /**
-     * v0.18: requests one short atmospheric event (soft chime / air swell / sparkle). The next
-     * rendered block starts it if the bus is enabled and no event is playing yet. Lock-free and
-     * allocation-free: safe to call from the control thread.
+     * Requests one short atmospheric event. Lock-free and allocation-free on the audio thread:
+     * the control thread allocates only this small request object when an event is scheduled.
+     * [kind] is an [AtmosphereEventKind] ordinal, or -1 to use the style's automatic cycle.
      */
-    fun triggerEvent() {
-        if (enabled) eventPending.set(true)
+    fun triggerEvent(kind: Int = -1, gain: Float = 1f) {
+        if (enabled) eventPending.set(EventRequest(kind, if (gain.isFinite()) gain.coerceIn(0.25f, 1.25f) else 1f))
     }
 
     /** Copies a director target (copy, no shared mutable state across threads). */
@@ -202,11 +209,14 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
     fun disableImmediate() {
         mix.fill(0f); targetMix.fill(0f)
         lpL.fill(0f); lpR.fill(0f)
-        eventPending.set(false); eventActive = false; eventPos = 0
+        spaceL.fill(0f); spaceR.fill(0f); spacePos = 0; lastSpaceWet = 0f
+        eventPending.set(null); eventActive = false; eventPos = 0; eventGain = 1f
+        eventNoiseState = 0x2545F4914F6CDD1DL; eventNoiseLp = 0f
         for (i in 0 until n) {
             phase[i] = 0.0; modPhase[i] = 0.0
             noiseState[i] = 0x9E3779B97F4A7C15uL.toLong() + i * 0x100000001B3L
         }
+        motionPhase = 0.0
         bedPeak = 0f
     }
 
@@ -214,13 +224,11 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
 
     /**
      * Renders the atmosphere bed into [outL]/[outR] (overwrites them, does not read music).
-     * v0.18: the bed is rendered at its own bounded level (targets are already capped by the
-     * style, hard cap 0.35 FS). The old design computed `room = ceiling - musicPeak`; because the
-     * music comes out of the limiter at ~0.97 FS, room was ~0 and the whole atmosphere was muted
-     * on any loud music. The caller (EngineCore) now ducks the music by the bed peak so that
-     * `music + bed <= 0.97`. [musicPeak] is kept for API compatibility. Returns the bed peak.
+     * The bed is rendered at its own level, bounded by the style ceiling via [setBedCap]; the
+     * caller (EngineCore) ducks the music so music + bed <= 0.97. [musicPeak] is kept for API
+     * compatibility. [@Suppress] unused parameter is intentional.
      */
-    @Suppress("UNUSED_PARAMETER")
+    @Suppress("UNUSED_PARAMETER", "LongMethod", "CyclomaticComplexMethod")
     fun render(outL: FloatArray, outR: FloatArray, frames: Int, musicPeak: Float): Float {
         if (!enabled) {
             for (i in 0 until frames) { outL[i] = 0f; outR[i] = 0f }
@@ -228,19 +236,39 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
             processedBlocks++
             return 0f
         }
-        val room = min(min(0.35f, ceiling), bedCap)
-        if (eventPending.getAndSet(false) && !eventActive) {
-            eventActive = true
-            eventPos = 0
-            eventKind = (eventsPlayed % EVENT_TYPES).toInt()
-            eventsPlayed++
+        val targetCap = min(min(0.35f, ceiling), bedCap)
+        if (!capInitialized) {
+            capSmoothed = targetCap
+            capInitialized = true
+        } else if (capSmoothed != targetCap) {
+            val coeff = (1f - exp(-frames.toFloat() / (sampleRate * 1.5f))).toFloat()
+            capSmoothed += (targetCap - capSmoothed) * coeff
+            if (abs(targetCap - capSmoothed) < 1e-4f) capSmoothed = targetCap
         }
+        val room = capSmoothed.coerceIn(0.01f, targetCap.coerceAtLeast(0.01f))
+        val style = AtmosphereStyle.entries.getOrNull(styleOrdinal)
+
+        val req = eventPending.getAndSet(null)
+        if (req != null && !eventActive) startEvent(req, style)
+
+        val spaceMix: Float
+        val spaceDelay: Int
+        val spaceFb: Float
+        val spaceCross: Float
+        when (style) {
+            AtmosphereStyle.CINEMATIC -> { spaceMix = 0.16f; spaceDelay = (0.21f * sampleRate).toInt(); spaceFb = 0.26f; spaceCross = 0.10f }
+            AtmosphereStyle.DREAMSCAPE -> { spaceMix = 0.28f; spaceDelay = (0.43f * sampleRate).toInt(); spaceFb = 0.40f; spaceCross = 0.16f }
+            else -> { spaceMix = 0f; spaceDelay = 0; spaceFb = 0f; spaceCross = 0f }
+        }
+        val motionDepth = if (style == AtmosphereStyle.DREAMSCAPE) 0.14f else 0f
+        val motionStep = 2.0 * PI * 0.045 / sampleRate
+
         var peak = 0f
+        var maxWet = 0f
         for (s in 0 until frames) {
             var l = 0f
             var r = 0f
             for (t in 0 until n) {
-                // Per-sample smoothed mix (~0.8 s time constant): progressive crossfade.
                 mix[t] += (targetMix[t] - mix[t]) * smoothCoeff
                 val m = mix[t]
                 if (m < 1e-5f) continue
@@ -274,7 +302,6 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                         lpR[t] += (rIn - lpR[t]) * 0.18f
                         modPhase[t] += 2.0 * PI * 0.13 / sampleRate
                         val mod = (0.65 + 0.35 * sin(modPhase[t])).toFloat()
-                        // Band-pass approximation: remove the low part and keep a low-passed top.
                         sl = ((lpL[t] - lpL[t] * 0.6f) * mod * tex.basePeak).coerceIn(-1f, 1f)
                         sr = ((lpR[t] - lpR[t] * 0.6f) * mod * tex.basePeak).coerceIn(-1f, 1f)
                     }
@@ -288,16 +315,124 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                         val side = 0.08f * mono * sin(phase[t] * 0.5).toFloat() * (1f - tex.stereoCoherence)
                         sl = mono + side; sr = mono - side
                     }
+                    TextureKind.CINEMA_STRINGS -> {
+                        modPhase[t] += 2.0 * PI * 0.21 / sampleRate
+                        val swell = (0.72 + 0.28 * sin(modPhase[t])).toFloat()
+                        val vib = 1.0 + 0.0035 * sin(modPhase[t] * 17.0)
+                        phase[t] += 2.0 * PI * 110.0 * vib / sampleRate
+                        val p = phase[t]
+                        val v = (0.42 * sin(p) + 0.24 * sin(p * 1.5) + 0.18 * sin(p * 2.0)
+                            + 0.10 * sin(p * 3.0) + 0.06 * sin(p * 4.0)).toFloat()
+                        val mono = v * tex.basePeak * swell
+                        // Independent zero-mean side signal: equal energy L/R (no ear bias).
+                        val side = whiteNoise(t + 3 * n) * tex.basePeak * (1f - tex.stereoCoherence) * 0.22f
+                        sl = mono + side; sr = mono - side
+                    }
+                    TextureKind.DEEP_BRASS -> {
+                        modPhase[t] += 2.0 * PI * 0.08 / sampleRate
+                        phase[t] += 2.0 * PI * 55.0 / sampleRate
+                        val p = phase[t]
+                        val v = (0.46 * sin(p) + 0.24 * sin(p * 1.5) + 0.16 * sin(p * 2.0)
+                            + 0.09 * sin(p * 3.0) + 0.05 * sin(p * 4.0)).toFloat()
+                        val mono = v * tex.basePeak * (0.78 + 0.22 * sin(modPhase[t])).toFloat()
+                        val side = whiteNoise(t + 3 * n) * tex.basePeak * 0.035f
+                        sl = mono + side; sr = mono - side
+                    }
+                    TextureKind.TENSION_RISER -> {
+                        modPhase[t] += 2.0 * PI * 0.055 / sampleRate
+                        phase[t] += 2.0 * PI * 146.83 / sampleRate
+                        val p = phase[t]
+                        val v = (0.40 * sin(p) + 0.28 * sin(p * 1.06) + 0.18 * sin(p * 2.0) + 0.10 * sin(p * 3.0)).toFloat()
+                        val nz = correlatedNoise(t, tex.stereoCoherence)
+                        lpL[t] += (nz - lpL[t]) * 0.12f
+                        val sw = (0.55 + 0.45 * sin(modPhase[t] - 1.2)).toFloat()
+                        val mono = (v + 0.35f * lpL[t]) * tex.basePeak * sw
+                        val side = whiteNoise(t + 3 * n) * tex.basePeak * (1f - tex.stereoCoherence) * 0.20f
+                        sl = mono + side; sr = mono - side
+                    }
+                    TextureKind.CRYSTAL_CHIMES -> {
+                        modPhase[t] += 2.0 * PI * 0.07 / sampleRate
+                        phase[t] += 2.0 * PI * 1568.0 / sampleRate
+                        val p = phase[t]
+                        val v = (0.36 * sin(p) + 0.26 * sin(p * 1.335) + 0.20 * sin(p * 1.682)
+                            + 0.12 * sin(p * 2.0) + 0.06 * sin(p * 2.52)).toFloat()
+                        val shimmer = (0.58 + 0.42 * sin(modPhase[t])).toFloat() *
+                            (0.70 + 0.30 * sin(modPhase[t] * 0.37 + 1.1)).toFloat()
+                        val mono = v * tex.basePeak * shimmer
+                        val side = whiteNoise(t + 3 * n) * tex.basePeak * (1f - tex.stereoCoherence) * 0.65f
+                        sl = mono + side; sr = mono - side
+                    }
+                    TextureKind.ORGANIC_BREATH -> {
+                        modPhase[t] += 2.0 * PI * 0.11 / sampleRate
+                        val c = correlatedNoise(t, tex.stereoCoherence)
+                        val own = whiteNoise(t + 7 * n + 3)
+                        lpL[t] += (c - lpL[t]) * 0.10f
+                        val rIn = c * tex.stereoCoherence + own * sqrt(max(0f, 1f - tex.stereoCoherence * tex.stereoCoherence))
+                        lpR[t] += (rIn - lpR[t]) * 0.10f
+                        val breath = (0.35 + 0.65 * (0.5 + 0.5 * sin(modPhase[t]))).toFloat()
+                        sl = ((lpL[t] - 0.55f * lpL[t]) * tex.basePeak * breath).coerceIn(-1f, 1f)
+                        sr = ((lpR[t] - 0.55f * lpR[t]) * tex.basePeak * breath).coerceIn(-1f, 1f)
+                    }
+                    TextureKind.ETHEREAL_CHOIR -> {
+                        modPhase[t] += 2.0 * PI * 3.6 / sampleRate
+                        val vib = 1.0 + 0.003 * sin(modPhase[t])
+                        phase[t] += 2.0 * PI * 329.63 * vib / sampleRate
+                        val p = phase[t]
+                        val v = (0.44 * sin(p) + 0.24 * sin(p * 1.5) + 0.16 * sin(p * 2.0)
+                            + 0.10 * sin(p * 3.0) + 0.06 * sin(p * 4.0)).toFloat()
+                        val air = correlatedNoise(t + 9 * n + 1, tex.stereoCoherence) * 0.06f
+                        val mono = (v + air) * tex.basePeak * (0.76 + 0.24 * sin(modPhase[t] * 0.11)).toFloat()
+                        val side = whiteNoise(t + 3 * n) * tex.basePeak * (1f - tex.stereoCoherence) * 0.30f
+                        sl = mono + side; sr = mono - side
+                    }
+                    TextureKind.NOCTURNAL_PAD -> {
+                        modPhase[t] += 2.0 * PI * 0.05 / sampleRate
+                        phase[t] += 2.0 * PI * 73.42 / sampleRate
+                        val p = phase[t]
+                        val v = (0.46 * sin(p) + 0.24 * sin(p * 1.5) + 0.18 * sin(p * 2.38)
+                            + 0.08 * sin(p * 3.0) + 0.04 * sin(p * 4.0)).toFloat()
+                        val mono = v * tex.basePeak * (0.78 + 0.22 * sin(modPhase[t])).toFloat()
+                        val side = whiteNoise(t + 3 * n) * tex.basePeak * (1f - tex.stereoCoherence) * 0.20f
+                        sl = mono + side; sr = mono - side
+                    }
+                    TextureKind.SUB_PULSE -> {
+                        modPhase[t] += 2.0 * PI * 0.35 / sampleRate
+                        phase[t] += 2.0 * PI * 41.2 / sampleRate
+                        val pulse = (0.68 + 0.32 * sin(modPhase[t])).toFloat()
+                        val mono = (0.80 * sin(phase[t]) + 0.20 * sin(phase[t] * 2.0)).toFloat() * tex.basePeak * pulse
+                        sl = mono; sr = mono
+                    }
                 }
                 l += sl * m
                 r += sr * m
             }
-            // v0.18: the procedural textures have a high crest factor (measured peak ~0.45 x the
-            // requested bed level). BED_GAIN makes the requested level match the real FS peak so
-            // the style ceilings (10/18/26 %) are truthful and the bed is audible over music.
             l *= BED_GAIN
             r *= BED_GAIN
-            // v0.18: one-shot event, identical in both channels (centred, no L/R bias).
+
+            // Style identity: soft stereo space + gentle, zero-mean spatial motion for Dreamscape.
+            if (spaceMix > 0f) {
+                val read = (spacePos - spaceDelay + spaceLen) % spaceLen
+                val wetL = spaceL[read]
+                val wetR = spaceR[read]
+                spaceL[spacePos] = (l + wetL * spaceFb + wetR * spaceCross).coerceIn(-2f, 2f)
+                spaceR[spacePos] = (r + wetR * spaceFb + wetL * spaceCross).coerceIn(-2f, 2f)
+                l += wetL * spaceMix
+                r += wetR * spaceMix
+                lastSpaceWet = max(abs(wetL), abs(wetR))
+                if (spacePos + 1 >= spaceLen) spacePos = 0 else spacePos++
+            } else {
+                lastSpaceWet = 0f
+            }
+            if (motionDepth > 0f) {
+                motionPhase += motionStep
+                if (motionPhase > 2.0 * PI) motionPhase -= 2.0 * PI
+                val pan = (motionDepth * sin(motionPhase)).toFloat()
+                // Constant-power-ish balance: symmetric over one full cycle, zero mean, no bias.
+                l *= sqrt(1f - pan)
+                r *= sqrt(1f + pan)
+            }
+
+            // One-shot event, identical in both channels (centred, no L/R bias).
             if (eventActive) {
                 val ev = eventSample(eventKind, eventPos)
                 l += ev
@@ -305,11 +440,10 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                 eventPos++
                 if (eventPos >= eventLen) { eventActive = false; eventPos = 0 }
             }
-            // Keep the bed strictly inside its own hard cap (never masks or clips the music).
-            if (l > room) l = room
-            if (l < -room) l = -room
-            if (r > room) r = room
-            if (r < -room) r = -room
+
+            // Soft ceiling: smooth knee, bounded to [room], no hard clipping artefact.
+            l = softLimit(l, room)
+            r = softLimit(r, room)
             outL[s] = l; outR[s] = r
             val a = max(abs(l), abs(r))
             if (a > peak) peak = a
@@ -317,48 +451,137 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         bedPeak = peak
         processedBlocks++
         // Auto-disable once a clean fade-out (or end of event) leaves nothing to render.
-        if (!eventActive && mix.all { it < 1e-4f } && targetMix.all { it <= 0f }) {
+        if (!eventActive && mix.all { it < 1e-4f } && targetMix.all { it <= 0f } && lastSpaceWet < 1e-4f) {
             enabled = false
             bedPeak = 0f
         }
         return peak
     }
 
+    private fun softLimit(x: Float, room: Float): Float {
+        if (!x.isFinite()) return 0f
+        if (room <= 1e-5f) return 0f
+        val ax = abs(x)
+        if (ax <= room * 0.55f) return x
+        return room * tanh(x / room)
+    }
+
     /** Sample peak of the last rendered block. */
     fun lastBlockPeak(): Float = bedPeak
 
+    private fun startEvent(req: EventRequest, style: AtmosphereStyle?) {
+        val styleKinds = AtmosphereLibrary.styleEventKinds(style)
+        val kind: AtmosphereEventKind = when {
+            req.kind in AtmosphereEventKind.entries.indices -> AtmosphereEventKind.entries[req.kind]
+            else -> styleKinds[(eventCount % styleKinds.size).toInt()]
+        }
+        eventKind = kind.ordinal
+        eventLen = (kind.durationSec * sampleRate).toInt().coerceAtLeast(1)
+        eventGain = req.gain
+        eventActive = true
+        eventPos = 0
+        eventNoiseState = 0x2545F4914F6CDD1DL
+        eventNoiseLp = 0f
+        eventCount++
+        eventsPlayed++
+    }
+
     /**
-     * One bounded event sample. Attack/release envelope avoids any click; the peak stays around
-     * [EVENT_PEAK] (-16 dBFS) so the sound effect is clearly audible over music without masking it.
+     * One bounded event sample. Every kind has a smooth attack/release envelope (no click) and a
+     * peak around its library level times [eventGain]. Kinds 0..2 keep the exact v0.18 formulas.
      */
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     private fun eventSample(kind: Int, pos: Int): Float {
+        val kindEnum = AtmosphereEventKind.entries.getOrElse(kind) { AtmosphereEventKind.CHIME }
+        val dur = kindEnum.durationSec.toDouble()
+        val peakLimit = kindEnum.peak
         val t = pos.toDouble() / sampleRate
-        val dur = EVENT_SECONDS
-        val attack = 0.12
-        val release = 0.9
+        // Envelope with a soft attack and a smooth release, no discontinuity.
+        val attack = when (kindEnum) {
+            AtmosphereEventKind.CINEMATIC_RISER -> 0.35
+            AtmosphereEventKind.CINEMATIC_SWELL, AtmosphereEventKind.DREAM_SWEEP, AtmosphereEventKind.ORGANIC_BLOOM -> 0.55
+            AtmosphereEventKind.CRYSTAL_SHOWER -> 0.25
+            AtmosphereEventKind.SOFT_IMPACT -> 0.06
+            AtmosphereEventKind.CINEMATIC_MARK -> 0.08
+            else -> 0.12
+        }.coerceAtMost(dur * 0.35)
+        val release = when (kindEnum) {
+            AtmosphereEventKind.DREAM_SWEEP, AtmosphereEventKind.ORGANIC_BLOOM, AtmosphereEventKind.CRYSTAL_SHOWER -> 1.3
+            else -> 0.9
+        }.coerceAtMost(dur * 0.45)
         val env = when {
             t < attack -> (t / attack).toFloat()
             t > dur - release -> ((dur - t) / release).coerceAtLeast(0.0).toFloat()
             else -> 1f
         }
-        val decay = exp(-t / (dur * 0.42)).toFloat()
-        val v = when (kind) {
-            0 -> { // soft chime (D5 / A5 / D6)
-                0.55 * sin(2.0 * PI * 587.33 * t) + 0.30 * sin(2.0 * PI * 880.0 * t) +
-                    0.15 * sin(2.0 * PI * 1174.66 * t)
-            }
-            1 -> { // slow air swell (A3 / E4 / A4) with gentle vibrato
+        val decay = exp(-t / (dur * 0.46)).toFloat()
+        // Deterministic smooth noise for airy/impact events (one-pole low-pass, no clicks).
+        eventNoiseState = eventNoiseState xor (eventNoiseState shl 13)
+        eventNoiseState = eventNoiseState xor (eventNoiseState ushr 7)
+        eventNoiseState = eventNoiseState xor (eventNoiseState shl 17)
+        val rawNoise = (((eventNoiseState ushr 40) and 0xFFFFFF).toInt() / 8388608f - 1f).coerceIn(-1f, 1f)
+        eventNoiseLp += (rawNoise - eventNoiseLp) * 0.035f
+        val v: Double = when (kindEnum) {
+            AtmosphereEventKind.CHIME -> 0.55 * sin(2.0 * PI * 587.33 * t) + 0.30 * sin(2.0 * PI * 880.0 * t) +
+                0.15 * sin(2.0 * PI * 1174.66 * t)
+            AtmosphereEventKind.AIR_SWELL -> {
                 val vib = 1.0 + 0.003 * sin(2.0 * PI * 0.7 * t)
                 0.50 * sin(2.0 * PI * 220.0 * t * vib) + 0.32 * sin(2.0 * PI * 329.63 * t) +
                     0.18 * sin(2.0 * PI * 440.0 * t)
             }
-            else -> { // high sparkle (E6 / A6 / E7) with fast shimmer
+            AtmosphereEventKind.SPARKLE -> {
                 val sh = 0.75 + 0.25 * sin(2.0 * PI * 5.5 * t)
                 0.45 * sin(2.0 * PI * 1318.5 * t) + 0.35 * sin(2.0 * PI * 1760.0 * t) +
                     0.20 * sin(2.0 * PI * 2637.0 * t) * sh
             }
+            AtmosphereEventKind.SOFT_IMPACT -> {
+                // Soft sub drop 58 -> 34 Hz with a low-passed thump, no hard transient.
+                val f = 34.0 + 24.0 * exp(-t * 1.4)
+                val sub = 0.78 * sin(2.0 * PI * f * t) + 0.14 * sin(2.0 * PI * 2.0 * f * t)
+                val thump = eventNoiseLp * 0.55 * exp(-t * 2.8)
+                sub + thump
+            }
+            AtmosphereEventKind.CINEMATIC_SWELL -> {
+                // Low brass-like chord swell: 146.83 / 220 / 293.66 / 440 Hz with slow beating.
+                val trem = 0.82 + 0.18 * sin(2.0 * PI * 0.31 * t)
+                0.34 * sin(2.0 * PI * 146.83 * t) + 0.26 * sin(2.0 * PI * 220.0 * t + 0.4) +
+                    0.22 * sin(2.0 * PI * 293.66 * t + 1.1) + 0.13 * sin(2.0 * PI * 440.0 * t) * trem +
+                    0.08 * sin(2.0 * PI * 587.33 * t)
+            }
+            AtmosphereEventKind.CINEMATIC_RISER -> {
+                // Rising air sweep 70 -> 340 Hz + filtered noise, crescendo then soft release.
+                val x = (t / dur).coerceIn(0.0, 1.0)
+                val f = 70.0 * (340.0 / 70.0).pow(x)
+                val sweep = 0.44 * sin(2.0 * PI * f * t) + 0.16 * sin(2.0 * PI * f * 2.0 * t)
+                sweep + eventNoiseLp * 2.4 * (0.3 + 0.7 * x)
+            }
+            AtmosphereEventKind.CRYSTAL_SHOWER -> {
+                // High crystalline partials with slow bell shimmer, never harsh.
+                val sh = 0.72 + 0.28 * sin(2.0 * PI * 0.37 * t + 0.6)
+                val sh2 = 0.70 + 0.30 * sin(2.0 * PI * 0.23 * t + 1.9)
+                0.32 * sin(2.0 * PI * 1568.0 * t) * sh + 0.24 * sin(2.0 * PI * 2093.0 * t + 0.5) * sh2 +
+                    0.18 * sin(2.0 * PI * 2637.0 * t + 1.2) + 0.12 * sin(2.0 * PI * 3136.0 * t) * sh2
+            }
+            AtmosphereEventKind.DREAM_SWEEP -> {
+                val x = (t / dur).coerceIn(0.0, 1.0)
+                val f = 196.0 + 110.0 * x
+                val tone = 0.40 * sin(2.0 * PI * f * t) + 0.24 * sin(2.0 * PI * f * 1.5 * t) +
+                    0.12 * sin(2.0 * PI * f * 2.0 * t)
+                tone + eventNoiseLp * 2.6 * (0.4 + 0.6 * x)
+            }
+            AtmosphereEventKind.ORGANIC_BLOOM -> {
+                val breath = 0.55 + 0.45 * sin(2.0 * PI * 0.18 * t + 0.3)
+                0.42 * sin(2.0 * PI * 130.81 * t) + 0.26 * sin(2.0 * PI * 196.0 * t) +
+                    0.16 * sin(2.0 * PI * 261.63 * t) * breath + eventNoiseLp * 1.8 * breath
+            }
+            AtmosphereEventKind.CINEMATIC_MARK -> {
+                // Short, soft low-mid mark for phrase ends.
+                0.50 * sin(2.0 * PI * 220.0 * t) + 0.30 * sin(2.0 * PI * 330.0 * t) +
+                    0.20 * sin(2.0 * PI * 440.0 * t) * exp(-t * 1.2)
+            }
         }
-        return (v * env * decay * EVENT_PEAK).toFloat().coerceIn(-EVENT_PEAK, EVENT_PEAK)
+        val out = (v * env * decay * peakLimit * eventGain).toFloat()
+        return out.coerceIn(-peakLimit * eventGain * 1.05f, peakLimit * eventGain * 1.05f)
     }
 
     private fun whiteNoise(t: Int): Float {
@@ -369,7 +592,6 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         return (((x ushr 40) and 0xFFFFFF).toInt() / 8388608f - 1f).coerceIn(-1f, 1f)
     }
 
-    /** Noise with a controllable common component so channels stay correlated, never anti-phase. */
     private fun correlatedNoise(t: Int, coherence: Float): Float {
         val common = whiteNoise(t + 1)
         val own = whiteNoise(t + 11)
@@ -380,7 +602,6 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         const val EVENT_SECONDS = 2.6
         const val EVENT_TYPES = 3
         const val EVENT_PEAK = 0.16f
-        /** v0.18: texture level calibration (actual peak ~ 0.45 x target before gain). */
         const val BED_GAIN = 2.2f
     }
 }

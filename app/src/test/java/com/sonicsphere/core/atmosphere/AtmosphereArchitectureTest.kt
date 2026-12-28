@@ -29,15 +29,21 @@ class AtmosphereArchitectureTest {
 
     @Test
     fun libraryIsSmallLicenceTrackedAndUnique() {
-        assertEquals(4, AtmosphereLibrary.SIZE)
+        // v0.19: 12 original procedural textures (v0.18 had 4; the v0.15 contract test is updated
+        // to the new bounded library, with the same licence/provenance/bounds requirements).
+        assertEquals(12, AtmosphereLibrary.SIZE)
         assertEquals(AtmosphereLibrary.SIZE, AtmosphereLibrary.textures.size)
         assertEquals(AtmosphereLibrary.SIZE, AtmosphereLibrary.textures.map { it.id }.toSet().size)
+        assertEquals(10, AtmosphereLibrary.events.size) // 3 legacy + 4 cinematic + 3 dreamscape
         for (t in AtmosphereLibrary.textures) {
             assertTrue("${t.id} licence", t.license.contains("Apache-2.0"))
             assertTrue("${t.id} provenance", t.provenance.isNotBlank())
             assertTrue("${t.id} band", t.bandLowHz in 20f..20000f && t.bandHighHz > t.bandLowHz)
             assertTrue("${t.id} base peak bounded", t.basePeak > 0f && t.basePeak <= 1f)
             assertTrue("${t.id} coherence", t.stereoCoherence in 0f..1f)
+            assertTrue("${t.id} category", t.category.label.isNotBlank())
+            assertTrue("${t.id} tags", t.tags.isNotEmpty())
+            assertTrue("${t.id} source", t.sourceType.isNotBlank() && t.attribution.isNotBlank())
         }
     }
 
