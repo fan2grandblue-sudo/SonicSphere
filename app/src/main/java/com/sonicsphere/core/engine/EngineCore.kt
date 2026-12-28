@@ -19,6 +19,7 @@ import com.sonicsphere.core.dsp.LoudnessSettings
 import com.sonicsphere.core.dsp.ReverbUnit
 import com.sonicsphere.core.atmosphere.AtmosphereLibrary
 import com.sonicsphere.core.atmosphere.AtmosphereMixer
+import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.dsp.Widener
 import com.sonicsphere.core.spatial.AmbisonicsUnit
 import com.sonicsphere.core.spatial.ImmersiveUnit
@@ -27,6 +28,7 @@ import com.sonicsphere.core.spatial.SpatialPose
 import com.sonicsphere.core.spatial.SpatialUnit
 import java.util.Arrays
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.log10
@@ -171,7 +173,8 @@ internal class CompiledPlan(
 class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
 
     /** v0.17 hand-off from the control thread: target levels (copy) + enabled flag. */
-    data class AtmosphereUpdate(val enabled: Boolean, val levels: FloatArray?, val bedCap: Float = 0f)
+    data class AtmosphereUpdate(val enabled: Boolean, val levels: FloatArray?, val bedCap: Float = 0f, val style: AtmosphereStyle? = null)
+    private data class AtmosphereEventRequest(val kind: Int, val gain: Float)
 
     /** v0.17 diagnostics for tests. */
     val atmosphereMixerEnabled: Boolean get() = atmosphereMixer.isEnabled
@@ -225,7 +228,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private val zeroAtmo = FloatArray(AtmosphereLibrary.SIZE)
     @Volatile private var atmoPending: AtmosphereUpdate? = null
     // v0.18: one-shot atmosphere event request and smooth music ducking (no allocation in render).
-    private val atmoEventPending = AtomicBoolean(false)
+    private val atmoEventPending = AtomicReference<AtmosphereEventRequest?>(null)
     private var atmoDuck = 1f
 
     // --- Scratch buffers (maxFrames, no allocation in render) ---
@@ -438,13 +441,16 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
      * v0.17: hands the independent atmosphere bus its target levels (control thread).
      * v0.18: [bedCap] is the style's hard peak ceiling in FS (0 = default 0.35 FS).
      */
-    fun setAtmosphere(enabled: Boolean, levels: FloatArray?, bedCap: Float = 0f) {
-        atmoPending = AtmosphereUpdate(enabled, levels?.copyOf(), bedCap)
+    fun setAtmosphere(enabled: Boolean, levels: FloatArray?, bedCap: Float = 0f, style: AtmosphereStyle? = null) {
+        atmoPending = AtmosphereUpdate(enabled, levels?.copyOf(), bedCap, style)
     }
 
-    /** v0.18: requests one short atmospheric event (soft chime/swell/sparkle) on the audio thread. */
-    fun triggerAtmosphereEvent() {
-        atmoEventPending.set(true)
+    /**
+     * v0.19: requests one short atmospheric event on the audio thread. [kind] is an
+     * [com.sonicsphere.core.atmosphere.AtmosphereEventKind] ordinal, or -1 for the style cycle.
+     */
+    fun triggerAtmosphereEvent(kind: Int = -1, gain: Float = 1f) {
+        atmoEventPending.set(AtmosphereEventRequest(kind, if (gain.isFinite()) gain.coerceIn(0.25f, 1.25f) else 1f))
     }
 
     /**
@@ -499,7 +505,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         bypassOutputLatched = false
         atmosphereMixer.setEnabled(false)
         atmosphereMixer.reset()
-        atmoEventPending.set(false)
+        atmoEventPending.set(null)
         atmoDuck = 1f
         queuedPlan = null
         fadeOutActive = false
@@ -875,6 +881,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         if (atmo != null) {
             atmoPending = null
             if (atmo.enabled && atmo.levels != null) {
+                atmosphereMixer.setStyle(atmo.style)
                 atmosphereMixer.setTarget(atmo.levels)
                 atmosphereMixer.setBedCap(atmo.bedCap)
                 if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
@@ -882,10 +889,11 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 atmosphereMixer.setTarget(zeroAtmo)
             }
         }
-        if (atmoEventPending.getAndSet(false)) {
+        val evReq = atmoEventPending.getAndSet(null)
+        if (evReq != null) {
             // An event may arrive between two texture targets: wake the bus for the one-shot.
             if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
-            atmosphereMixer.triggerEvent()
+            atmosphereMixer.triggerEvent(evReq.kind, evReq.gain)
         }
         val pl = plan
 
@@ -943,7 +951,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
             // v0.17: bypass means the original signal, so the atmosphere bus is silenced immediately.
             if (atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(false)
-            atmoEventPending.set(false)
+            atmoEventPending.set(null)
             atmoDuck = 1f
             applySwapFade(n, outL, outR)
             publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)

@@ -3,6 +3,7 @@ package com.sonicsphere.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
 import com.sonicsphere.core.atmosphere.AtmosphereStyle
+import com.sonicsphere.core.atmosphere.DirectionStatus
 import com.sonicsphere.core.musicai.MusicAiState
 import com.sonicsphere.core.smart.SectionType
 import com.sonicsphere.core.smart.SmartConfig
@@ -125,6 +127,122 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     )
                 } else if (decision == null) {
                     Text("Analyse en cours… (le premier diagnostic arrive après quelques centaines de millisecondes de signal.)", style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                }
+            }
+
+            // ------------------------------------------------------------ SMART Immersive 2.0 (v0.19)
+            run {
+                val style = state.smartConfig.atmosphereStyle
+                val activeNow = running && state.smartConfig.atmosphereEnabled
+                val plan = if (running) decision?.atmospherePlan else null
+                SectionCard(
+                    title = "SMART Immersive 2.0 — Direction sonore",
+                    subtitle = "Trois styles réellement appliqués au moteur : DIRECTOR, CINEMATIC, DREAMSCAPE",
+                    accent = SonicColors.Violet,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        for (s in AtmosphereStyle.entries) {
+                            val selected = style == s
+                            Button(
+                                onClick = {
+                                    hub.selectAtmosphereStyle(s)
+                                    cfg = cfg.copy(atmosphereEnabled = true, atmosphereStyle = s)
+                                    notify("SMART Immersive : ${s.displayName} sélectionné")
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (selected) SonicColors.Violet else SonicColors.Graphite700,
+                                    contentColor = if (selected) Color.White else SonicColors.TextPrimary,
+                                ),
+                            ) {
+                                Text(
+                                    s.displayName,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PillBadge("Sélection : ${style.displayName}", SonicColors.Violet)
+                        if (activeNow && plan?.appliedToAudio == true) {
+                            PillBadge("ACTIF dans le moteur", SonicColors.Success)
+                        } else if (activeNow && plan?.noOp == true) {
+                            PillBadge("Actif — aucun ajout", SonicColors.TextSecondary)
+                        } else {
+                            PillBadge("Non appliqué", SonicColors.Warning)
+                        }
+                    }
+                    Text(style.shortDescription, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextPrimary)
+                    Text(
+                        "DIRECTOR reste discret et s'abstient sur un morceau déjà riche. CINEMATIC ajoute des nappes profondes, de la tension, des montées et des accents doux sur les événements musicaux (refrain, drop, rupture). DREAMSCAPE privilégie cristaux, chœur éthéré, souffle organique et un flottement spatial lent (jusqu'à 3 textures).",
+                        style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary,
+                    )
+                    ToggleRow(
+                        title = "Activer SMART Immersive",
+                        subtitle = "Désactivé par défaut. Un clic sur un style active l'ambiance, démarre SMART si besoin et mémorise le choix après redémarrage.",
+                        checked = cfg.atmosphereEnabled,
+                        onCheckedChange = { enabled ->
+                            push(cfg.copy(atmosphereEnabled = enabled))
+                            notify(if (enabled) "SMART Immersive : activé" else "SMART Immersive : désactivé")
+                        },
+                    )
+                    val statusText: String
+                    val statusColor: Color
+                    when {
+                        !activeNow && !running -> {
+                            statusText = "Analyse en cours : SMART est arrêté. Choisissez un style pour démarrer la direction sonore."
+                            statusColor = SonicColors.Warning
+                        }
+                        !activeNow -> {
+                            statusText = "SMART Immersive désactivé : sélectionnez un style ou activez l'ambiance pour appliquer ${style.displayName}."
+                            statusColor = SonicColors.Warning
+                        }
+                        plan == null || plan.status == DirectionStatus.ANALYZING -> {
+                            statusText = "Analyse en cours… (premier diagnostic après quelques centaines de millisecondes de signal)"
+                            statusColor = SonicColors.Blue
+                        }
+                        plan.status == DirectionStatus.STOPPED -> {
+                            statusText = "Aucun enrichissement nécessaire — ${plan.reason}"
+                            statusColor = SonicColors.Warning
+                        }
+                        plan.noOp || plan.status == DirectionStatus.NO_OP -> {
+                            statusText = "Aucun enrichissement nécessaire — ${plan.reason}"
+                            statusColor = SonicColors.TextSecondary
+                        }
+                        plan.appliedToAudio && plan.usesLocalFallback -> {
+                            statusText = "Mode local de secours utilisé — direction ${plan.style.displayName} appliquée · ${plan.source}"
+                            statusColor = SonicColors.Cyan
+                        }
+                        plan.appliedToAudio -> {
+                            statusText = "Direction sonore appliquée — ${plan.style.displayName} · ${plan.source}"
+                            statusColor = SonicColors.Success
+                        }
+                        else -> {
+                            statusText = "Analyse en cours… ${plan.reason}"
+                            statusColor = SonicColors.Blue
+                        }
+                    }
+                    InfoBanner(statusText, color = statusColor)
+                    if (plan != null) {
+                        StatRow("Style actif (moteur)", "${plan.style.displayName} · plafond ${(plan.maxBedLevel * 100).roundToInt()} % FS")
+                        StatRow(
+                            "Section estimée",
+                            if (plan.section != "UNKNOWN" && plan.section.isNotBlank())
+                                (SectionType.entries.firstOrNull { it.name == plan.section }?.label ?: plan.section) +
+                                    " (confiance ${(plan.sectionConfidence * 100).roundToInt()} %)"
+                            else "Indéterminée",
+                        )
+                        StatRow("Confiance de l'analyse", "${(plan.analysisConfidence * 100).roundToInt()} % — ${plan.source}")
+                        StatRow("Tempo estimé (heuristique)", if (plan.bpm > 0f) "${plan.bpm.roundToInt()} BPM" else "Non estimé")
+                        StatRow("Textures actives", if (plan.targets.isEmpty()) "Aucune" else plan.targets.joinToString(" · ") { "${it.name} ${(it.level * 100).toInt()} % FS" })
+                        val ev = plan.events.firstOrNull()
+                        StatRow("Événement synchronisé", if (ev != null) "${ev.kind.label} (intensité ${(ev.intensity * 100).roundToInt()} %)" else "Aucun")
+                        if (plan.justification.isNotBlank()) {
+                            Text(plan.justification, style = MaterialTheme.typography.bodySmall, color = SonicColors.TextSecondary)
+                        }
+                    }
                 }
             }
 
@@ -391,46 +509,6 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                         style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary,
                     )
                 }
-            }
-
-            // ------------------------------------------------------------ Artistic Atmosphere (v0.17)
-            SectionCard(title = "SMART Immersive — Artistic Atmosphere (3 modes)", subtitle = "Textures et bruitages synthétisés, mixés sur la musique (opt-in, désactivé par défaut)", accent = SonicColors.Violet) {
-                InfoBanner(
-                    "Bus audio indépendant ajouté par-dessus la musique. Le signal original reste intact quand il est désactivé ou en bypass A/B. Trois modes : Director (une texture discrète, sans bruitage), Cinematic (jusqu'à deux textures + bruitages doux sur transitions), Dreamscape (jusqu'à trois textures + bruitages).",
-                    color = SonicColors.TextSecondary,
-                )
-                ToggleRow(
-                    title = "Activer l'ambiance artistique",
-                    subtitle = "Désactivé par défaut. L'ambiance ne s'active que si SMART tourne et si l'IA propose une intervention pertinente.",
-                    checked = cfg.atmosphereEnabled,
-                    onCheckedChange = { enabled ->
-                        push(cfg.copy(atmosphereEnabled = enabled))
-                        notify(if (enabled) "Ambiance artistique : activée (opt-in)" else "Ambiance artistique : désactivée")
-                    },
-                )
-                Text("Style", style = MaterialTheme.typography.labelSmall, color = SonicColors.Violet, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    for (s in AtmosphereStyle.entries) {
-                        val selected = cfg.atmosphereStyle == s
-                        OutlinedButton(
-                            onClick = {
-                                push(cfg.copy(atmosphereStyle = s))
-                                notify("Style d'ambiance : ${s.label}")
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected) SonicColors.Violet else SonicColors.TextSecondary),
-                        ) { Text(s.label) }
-                    }
-                }
-                Text(
-                    when (cfg.atmosphereStyle) {
-                        AtmosphereStyle.DIRECTOR -> "Mode Director : une seule texture, plafond 10 %, aucun bruitage — respect maximal du morceau."
-                        AtmosphereStyle.CINEMATIC -> "Mode Cinematic : jusqu'à deux textures, plafond 18 %, bruitages doux (carillon, nappe, étincelle) sur les transitions détectées."
-                        AtmosphereStyle.DREAMSCAPE -> "Mode Dreamscape : jusqu'à trois textures, plafond 26 %, bruitages sur les transitions détectées."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SonicColors.TextSecondary,
-                )
             }
 
             // ------------------------------------------------------------ Lock

@@ -1,9 +1,9 @@
 package com.sonicsphere.core.smart
 
-import com.sonicsphere.core.atmosphere.AtmosphereConductor
 import com.sonicsphere.core.atmosphere.AtmospherePlanSummary
 import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.atmosphere.EmotionAtmosphereBridge
+import com.sonicsphere.core.atmosphere.SmartImmersiveSystem
 import com.sonicsphere.core.dsp.DspMath
 import com.sonicsphere.core.dsp.Fft
 import com.sonicsphere.core.dsp.OnePole
@@ -698,8 +698,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
     val aiHost = AiAnalysisHost()
     // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), attached by EngineHub.
     val musicAi = MusicAiAnalyzer()
-    // v0.16: Artistic Atmosphere preview conductor (control thread only, NEVER applied to audio).
-    private val atmosphereConductor = AtmosphereConductor()
+    // v0.19: SMART Immersive 2.0 — analysis → direction → smoothing (control thread only).
+    private val immersiveSystem = SmartImmersiveSystem()
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
     private val switchTimes = ArrayDeque<Long>()
@@ -717,8 +717,14 @@ class SmartEngine(val sampleRate: Int = 48000) {
     /** Latest artistic intention (Level C) with its smoothed targets and layers. */
     val artistic: ArtisticIntent get() = artisticState.value
 
-    /** v0.17: smoothed levels of the independent atmosphere bus (copy, control thread only). */
-    fun atmosphereLevels(): FloatArray = atmosphereConductor.levels()
+    /** v0.19: smoothed levels of the independent atmosphere bus (copy, control thread only). */
+    fun atmosphereLevels(): FloatArray = immersiveSystem.levels()
+
+    /** v0.19: clears direction state (track change, pause/resume reset by the host). */
+    fun resetAtmosphereDirection() {
+        immersiveSystem.reset()
+        lastAtmospherePlan = null
+    }
 
     /** v0.17: whether the atmosphere bus is enabled by the user settings. */
     val atmosphereEnabled: Boolean get() = config.atmosphereEnabled
@@ -812,7 +818,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         musicAiRingFilled = 0
         java.util.Arrays.fill(musicAiRing, 0f)
         musicAi.reset()
-        atmosphereConductor.reset()
+        immersiveSystem.reset()
         lastEmotion = null
         lastAtmospherePlan = null
         currentDecision = null
@@ -886,7 +892,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
             // Level D safe fallback: keep the previous artistic intention and its layers.
             artisticState.hold("Analyse indisponible : intention artistique précédente conservée")
             lastEmotion = null
-            lastAtmospherePlan = atmosphereConductor.stop(nowMs, "Analyse indisponible")
+            lastAtmospherePlan = immersiveSystem.stop(nowMs, "Analyse indisponible", config.atmosphereStyle)
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
             )
@@ -964,14 +970,17 @@ class SmartEngine(val sampleRate: Int = 48000) {
         } else {
             artisticState.hold("Compréhension musicale indisponible : intention précédente conservée")
         }
-        // v0.16/v0.17: Artistic Atmosphere — valence, arousal and confidence come ONLY from the
-        // real model result; DSP only supplies energy, silence/clipping and the voice anchor. The
-        // plan is sent to the independent atmosphere bus of EngineCore only when the user enabled
-        // it in SMART settings (opt-in, off by default); otherwise it stays a preview.
-        val cue = EmotionAtmosphereBridge.cue(m, emotion, voiceAnchorActive, section.name, nowMs)
-        val atmoStyle = config.atmosphereStyle
-        val plan = atmosphereConductor.update(cue, atmoStyle)
-        val atmoApplied = config.atmosphereEnabled && plan.targets.isNotEmpty() && !cue.silence && !cue.clipping
+        // v0.19 SMART Immersive 2.0: Level 1 local analysis (always available offline) + optional
+        // Level 2 model (CLAP2-M + emotion42) → Level 3 direction. Without a fresh model result
+        // the local analysis drives the direction (never silent because of a missing prediction)
+        // once the user enabled SMART Immersive. While disabled, only the model preview is kept
+        // (legacy preview contract: no target without model).
+        val plan = immersiveSystem.update(
+            m = m, mem = mem, section = section, sectionConfidence = structure.confidence,
+            emotion = emotion, voiceAnchor = voiceAnchorActive, style = config.atmosphereStyle,
+            allowLocalFallback = config.atmosphereEnabled, nowMs = nowMs,
+        )
+        val atmoApplied = config.atmosphereEnabled && plan.targets.isNotEmpty() && !plan.noOp && plan.phase != "arret"
         lastAtmospherePlan = if (plan.appliedToAudio == atmoApplied) plan else plan.copy(appliedToAudio = atmoApplied)
         val candidate = baseCandidate.copy(
             profile = advice.profile,

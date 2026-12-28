@@ -6,10 +6,55 @@ import kotlin.math.max
 /** One texture target of an atmosphere plan (level is a linear mix target, 0..maxBedLevel). */
 data class TextureTarget(val id: String, val name: String, val level: Float)
 
+/** Full representation of one sound-direction decision (v0.19, control thread / UI). */
+data class TextureDecision(
+    val id: String,
+    val name: String,
+    val category: TextureCategory,
+    /** Wall-clock timestamp of the decision that introduced this texture. */
+    val entryAtMs: Long,
+    /** 0 = sustained until the director changes the set; events use their real duration. */
+    val durationMs: Long,
+    /** Requested intensity 0..1 relative to the style ceiling. */
+    val intensity: Float,
+    /** Linear FS target (before the mixer crossfade). */
+    val targetLevel: Float,
+    /** -1 = left, 0 = centre, +1 = right (slow motion is symmetric over time). */
+    val spatialPosition: Float,
+    val spatialMotionHz: Float,
+    val filter: String,
+    val envelopeAttackMs: Int,
+    val envelopeReleaseMs: Int,
+    val transition: String,
+    val confidence: Float,
+    val reason: String,
+)
+
+/** Full representation of one one-shot event decision. */
+data class EventDecision(
+    val kind: AtmosphereEventKind,
+    val atMs: Long,
+    val durationMs: Long,
+    val intensity: Float,
+    val spatialPosition: Float,
+    val confidence: Float,
+    val reason: String,
+)
+
+/** Honest direction status shown by the UI. */
+enum class DirectionStatus(val label: String) {
+    ANALYZING("Analyse en cours"),
+    APPLIED("Direction sonore appliquée"),
+    LOCAL_FALLBACK("Mode local de secours utilisé"),
+    NO_OP("Aucun enrichissement nécessaire"),
+    STOPPED("Traitement arrêté"),
+    DISABLED("Ambiance désactivée"),
+}
+
 /**
- * Read-only summary of the atmosphere plan computed by [AtmosphereConductor]. v0.16 NEVER applies
- * it to audio ([appliedToAudio] is always false): it is exposed for review and for a future
- * listening-validated release.
+ * Read-only summary of the atmosphere plan computed by [AtmosphereConductor] or by the v0.19
+ * SmartImmersiveSystem. [appliedToAudio] is set by SmartEngine from the real user setting and the
+ * presence of targets; the UI never claims a direction is applied when this flag is false.
  */
 data class AtmospherePlanSummary(
     val timestampMs: Long,
@@ -23,9 +68,28 @@ data class AtmospherePlanSummary(
     val phase: String,
     val reason: String,
     val eventPending: Boolean = false,
-    /** Always false in v0.16: the plan is not wired to the atmosphere mixer. */
     val appliedToAudio: Boolean = false,
     val maxBedLevel: Float = style.maxBedLevel,
+    // ---- v0.19 SMART Immersive 2.0 details (defaults keep old conductors compatible).
+    val status: DirectionStatus = DirectionStatus.ANALYZING,
+    /** Human-readable analysis source: local DSP fallback or real CLAP2-M + emotion42 model. */
+    val source: String = "Analyse locale légère (DSP)",
+    val usesLocalFallback: Boolean = true,
+    val analysisConfidence: Float = confidence,
+    val sourceIsModel: Boolean = false,
+    val section: String = "UNKNOWN",
+    val sectionConfidence: Float = 0f,
+    val bpm: Float = 0f,
+    val energy: Float = 0f,
+    val richness: Float = 0f,
+    val noOp: Boolean = false,
+    val textures: List<TextureDecision> = emptyList(),
+    val events: List<EventDecision> = emptyList(),
+    /** Explicit event requested for the audio thread (-1 = none). */
+    val eventKind: Int = -1,
+    val eventIntensity: Float = 0f,
+    val eventReason: String = "",
+    val justification: String = "",
 )
 
 /**

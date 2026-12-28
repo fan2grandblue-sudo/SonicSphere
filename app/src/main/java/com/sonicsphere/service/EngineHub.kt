@@ -415,6 +415,7 @@ class EngineHub private constructor(private val appContext: Context) {
     private var lastMixFrame: com.sonicsphere.core.mix.MixFrame? = null
     private var lastSmartSig: String = ""
     private var lastAtmoPushed: Boolean = false
+    private var lastSmartTrackId: String? = null
     private var lastLayersForConflicts: List<LayerConfig>? = null
     private var conflicts: List<Conflict> = emptyList()
     private var effectiveLayers: List<LayerConfig> = emptyList()
@@ -714,6 +715,12 @@ class EngineHub private constructor(private val appContext: Context) {
         var displayName = Modes.spec(activeMode).name
         var stateBypass = bypass
         val musicSnap = music.snapshot
+        // v0.19: a real track change clears the direction state (no leftover layer from the old song).
+        if (musicSnap.trackId != lastSmartTrackId) {
+            val previousTrack = lastSmartTrackId
+            lastSmartTrackId = musicSnap.trackId
+            if (previousTrack != null && automation == "SMART") smart.resetAtmosphereDirection()
+        }
         syncLoudnessTrackLocked(musicSnap, now)
         val anyPlaying = playing || musicSnap.playing
 
@@ -811,9 +818,10 @@ class EngineHub private constructor(private val appContext: Context) {
         val atmoOn = automation == "SMART" && smartConfig.atmosphereEnabled
         if (atmoOn) {
             val plan = smartDecision?.atmospherePlan
-            engine.setAtmosphere(true, smart.atmosphereLevels(), plan?.maxBedLevel ?: 0f)
+            engine.setAtmosphere(true, smart.atmosphereLevels(), plan?.maxBedLevel ?: 0f, smartConfig.atmosphereStyle)
             if (plan != null && plan.appliedToAudio && plan.eventPending) {
-                engine.triggerAtmosphereEvent()
+                if (plan.eventKind >= 0) engine.triggerAtmosphereEvent(plan.eventKind, plan.eventIntensity)
+                else engine.triggerAtmosphereEvent()
             }
         } else if (lastAtmoPushed) {
             engine.setAtmosphere(false, null)
@@ -1365,6 +1373,29 @@ class EngineHub private constructor(private val appContext: Context) {
             smartConfig = cfg
             smart.updateConfig(cfg)
             lastSmartSig = ""
+            saveSettings()
+            tick()
+        }
+    }
+
+    /**
+     * v0.19: directly selects one of the three SMART Immersive styles, enables the bus, persists
+     * the choice and starts SMART if needed so the selected button always matches the engine.
+     */
+    fun selectAtmosphereStyle(style: AtmosphereStyle) {
+        post {
+            val wasSmart = automation == "SMART"
+            smartConfig = smartConfig.copy(atmosphereEnabled = true, atmosphereStyle = style)
+            smart.updateConfig(smartConfig)
+            if (!wasSmart) {
+                automation = "SMART"
+                smart.reset()
+                smartDecision = null
+            }
+            // If SMART was already running, the active bed is kept and smoothly crossfades to the
+            // new style palette (SmartImmersiveSystem smoothing + mixer cap ramp).
+            lastSmartSig = ""
+            message = "SMART Immersive : ${style.displayName} sélectionné"
             saveSettings()
             tick()
         }
