@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -28,8 +29,7 @@ class V090ArtisticDirectorTest {
         const val SR = 48000
         val ALLOWED = setOf(
             EffectType.SPATIAL_3D, EffectType.IMMERSIVE, EffectType.REVERB, EffectType.HAAS_SPACE,
-            EffectType.ORBIT_4D, EffectType.CROSSFEED, EffectType.VOCAL_CLARITY, EffectType.TREBLE_DETAIL,
-            EffectType.BASS_ENHANCE,
+            EffectType.ORBIT_4D, EffectType.CROSSFEED,
         )
         val FORBIDDEN_IN_ART = setOf(
             EffectType.COMPRESSOR, EffectType.LOUDNESS_BALANCE, EffectType.NIGHT_MODE, EffectType.LIMITER,
@@ -212,8 +212,8 @@ class V090ArtisticDirectorTest {
     @Test fun directorBuildsBoundedNonPresetCombinations() {
         val layers = ArtisticDirector.buildLayers(SmartPersonality.IMMERSIVE, richIntent(), lowRatio = 0.15f)
         val ids = layers.map { it.id }
-        assertTrue("should combine many effects: $ids", layers.size >= 6)
-        assertTrue(ids.containsAll(listOf("art_space", "art_envelop", "art_ambience", "art_relief", "art_motion", "art_air", "art_warmth")))
+        assertTrue("should combine many effects: $ids", layers.size >= 5)
+        assertTrue(ids.containsAll(listOf("art_space", "art_envelop", "art_ambience", "art_relief", "art_motion")))
         assertLayerCaps(layers)
         assertTrue(layers.first { it.id == "art_motion" }.params["speed"]!! in 0.02f..ArtisticDirector.MAX_MOTION_SPEED_HZ)
         // Warmth layer is skipped when the material already has enough bass.
@@ -226,7 +226,8 @@ class V090ArtisticDirectorTest {
         val rawVoice = ArtisticDirector.compose(calmVoice, mem(samples = 60, novelty = 0.1f), SectionType.VERSE, uVoice, SmartPersonality.IMMERSIVE, voiceAnchor = true, intervene = true)
         val voiceLayers = ArtisticDirector.buildLayers(SmartPersonality.IMMERSIVE, rawVoice.copy(voiceAnchor = true), lowRatio = 0.15f)
         assertLayerCaps(voiceLayers)
-        assertTrue("voice protection layer", voiceLayers.any { it.type == EffectType.VOCAL_CLARITY })
+        // v0.22: no tone-shaping voice-clarity layer (music preservation).
+        assertTrue("no voice-colouring layer under voice anchor", voiceLayers.none { it.type == EffectType.VOCAL_CLARITY })
         assertTrue("no orbit under Voice Anchor", voiceLayers.none { it.type == EffectType.ORBIT_4D })
         val intense = metrics(rmsDb = -10f, percussiveness = 0.85f, tempoConfidence = 0.85f, dynamicSpreadDb = 6f, lowRatio = 0.3f, sideMidRatio = 0.35f, fluxAverage = 0.08f)
         val uIntense = MusicalUnderstandingEngine.estimate(intense, mem(samples = 60, novelty = 0.5f, tension = 0.5f), SectionType.CLIMAX)
@@ -261,10 +262,9 @@ class V090ArtisticDirectorTest {
         assertLayerCaps(layers)
         assertTrue(layers.none { it.type == EffectType.ORBIT_4D })
         assertTrue(layers.none { it.type == EffectType.TREBLE_DETAIL })
+        // v0.22: no tone-shaping voice-clarity layer is added (music preservation).
         val voice = layers.firstOrNull { it.type == EffectType.VOCAL_CLARITY }
-        assertNotNull("voice preservation layer expected", voice)
-        assertTrue((voice!!.params["presence"] ?: 0f) <= ArtisticDirector.MAX_VOICE_PRESENCE_DB + 1e-3f)
-        assertTrue(voice.mix <= 0.35f + 1e-4f)
+        assertNull("no voice-colouring layer expected in v0.22", voice)
     }
 
     @Test fun clippingReducesInterventionAndNeverAggravates() {

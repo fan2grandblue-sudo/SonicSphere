@@ -472,8 +472,10 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
         val style = AtmosphereStyle.entries.getOrNull(styleOrdinal)
         val hasSpace = style == AtmosphereStyle.CINEMATIC || style == AtmosphereStyle.DREAMSCAPE
         val wetSend = when (style) {
-            AtmosphereStyle.CINEMATIC -> 0.16f
-            AtmosphereStyle.DREAMSCAPE -> 0.26f
+            // v0.22: slightly stronger source-derived diffusion so spatialisation is actually
+            // perceptible on headphones (still bounded, still mixed before the safety limiter).
+            AtmosphereStyle.CINEMATIC -> 0.22f
+            AtmosphereStyle.DREAMSCAPE -> 0.32f
             else -> 0f
         }
         val bedMotionDepth = if (style == AtmosphereStyle.DREAMSCAPE) 0.07f else 0f
@@ -561,8 +563,11 @@ class AtmosphereMixer(val sampleRate: Int, val ceiling: Float = 0.97f) {
                         rawR = f2R[t].process(f1R[t].process(inR))
                     }
                     TextureKind.AIR_SHEEN -> {
-                        rawL = 0.85f * f1L[t].process(f2L[t].process(inL)) + 0.12f * f3L[t].process(inL)
-                        rawR = 0.85f * f1R[t].process(f2R[t].process(inR)) + 0.12f * f3R[t].process(inR)
+                        // v0.22: removed the continuous 2.6 kHz "air" band that produced the
+                        // permanent hiss reported on real listening. Only the soft 180-1100 Hz
+                        // breath remains.
+                        rawL = 0.85f * f1L[t].process(f2L[t].process(inL))
+                        rawR = 0.85f * f1R[t].process(f2R[t].process(inR))
                     }
                     TextureKind.NIGHT_HAZE -> {
                         rawL = 0.60f * f1L[t].process(inL) + 0.40f * f2L[t].process(inL) + 0.20f * f3L[t].process(inL)

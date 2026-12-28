@@ -669,34 +669,10 @@ object ArtisticDirector {
             )
         }
 
-        // ---- Voice preservation: bounded presence / de-harsh, only when voice is anchored ----
-        if (voiceAnchor && gate("art_voice", vi.proximity, 0.25f, 0.15f)) {
-            out += LayerConfig(
-                id = "art_voice", type = EffectType.VOCAL_CLARITY, enabled = true,
-                mix = (0.35f * (0.45f + 0.55f * vi.proximity)).coerceIn(0f, 0.35f), gainDb = 0f,
-                params = mapOf(
-                    "presence" to (0.8f + 1.6f * vi.proximity).coerceIn(0f, MAX_VOICE_PRESENCE_DB),
-                    "warmth" to 0.7f,
-                    "deharsh" to 0.75f,
-                ),
-            )
-        }
-
-        // ---- Texture: air / detail on aerial passages, warmth on bass-light material ---------
-        if (!clipping && !voiceAnchor && vi.textureAir >= 0.18f && gate("art_air", vi.textureAir, 0.20f, 0.12f)) {
-            out += LayerConfig(
-                id = "art_air", type = EffectType.TREBLE_DETAIL, enabled = true,
-                mix = (0.30f * vi.textureAir).coerceIn(0f, 0.30f), gainDb = 0f,
-                params = mapOf("presence" to (0.5f * vi.textureAir).coerceIn(0f, 1.0f), "air" to (MAX_AIR_DB * vi.textureAir).coerceIn(0f, MAX_AIR_DB)),
-            )
-        }
-        if (!clipping && low < 0.32f && vi.textureWarmth >= 0.18f && gate("art_warmth", vi.textureWarmth, 0.22f, 0.13f)) {
-            out += LayerConfig(
-                id = "art_warmth", type = EffectType.BASS_ENHANCE, enabled = true,
-                mix = (0.60f * vi.textureWarmth).coerceIn(0f, 0.60f), gainDb = 0f,
-                params = mapOf("boost" to (MAX_WARMTH_DB * vi.textureWarmth).coerceIn(0f, MAX_WARMTH_DB), "harmonics" to 0.18f),
-            )
-        }
+        // v0.22: tone-shaping layers (voice clarity, treble detail, bass enhancement) are removed
+        // from the artistic director. They coloured the original music (reported bass saturation and
+        // voice coloration on electronic passages). Spatial/envelopment/reverb remain; the music
+        // keeps its native timbre and bass balance.
         return out.mapIndexed { i, l -> l.copy(order = i) }
     }
 
