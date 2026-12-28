@@ -1,0 +1,55 @@
+{
+  "version": "v0.16.0-capturelab",
+  "timestampMs": 1798391690175,
+  "device": "Google sdk_gphone64_x86_64",
+  "sdkInt": 35,
+  "sessionDurationMs": 0,
+  "capture": {
+    "active": false,
+    "sampleRate": 48000,
+    "channels": 2,
+    "encoding": "PCM_FLOAT",
+    "bufferFrames": 0,
+    "configUsages": [
+      "USAGE_MEDIA",
+      "USAGE_GAME",
+      "USAGE_UNKNOWN"
+    ],
+    "excludeOwnUid": true,
+    "ownUid": 10212,
+    "recordingStarted": false,
+    "projectionStopped": false,
+    "totalFrames": 0,
+    "capturedSeconds": 0,
+    "capturedPcmBytes": 0,
+    "zeroReads": 0,
+    "shortReads": 0,
+    "readErrors": 0,
+    "phases": {}
+  },
+  "processing": {
+    "dsp": "M\/S widening x1.35 + low shelf 160 Hz +0.8 + gain 0.85 + soft limiter 0.95",
+    "processedFramesWritten": 0,
+    "processedSeconds": 0,
+    "trackUsage": "USAGE_ALARM",
+    "trackEncode": "PCM_FLOAT",
+    "trackUnderruns": -1,
+    "trackErrors": 0,
+    "trackShortWrites": 0
+  },
+  "volumeMuteTest": {
+    "initialIndex": 5,
+    "initialMuted": false,
+    "journalPending": false,
+    "restore": {
+      "reason": "startup_journal",
+      "beforeRestoreIndex": 0,
+      "initialIndex": 5,
+      "initialMuted": false,
+      "restoredIndex": 5,
+      "restoredMuted": false,
+      "exactRestore": true,
+      "error": ""
+    }
+  }
+}

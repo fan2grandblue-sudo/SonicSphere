@@ -167,25 +167,30 @@ class AtmosphereArchitectureTest {
     }
 
     @Test
-    fun mixerRespectsHeadroomAndCeilingWithLoudMusic() {
+    fun mixerStaysAudibleAndBoundedWithLoudMusic() {
+        // v0.18: the bed is no longer muted by the post-limiter music peak. It renders at its own
+        // bounded level (hard cap 0.35 FS); EngineCore ducks the music by the bed peak so that
+        // music + bed <= 0.97 (covered by V018AtmosphereAudibleTest).
         val mixer = AtmosphereMixer(sr, ceiling = 0.97f)
         val outL = FloatArray(block); val outR = FloatArray(block)
-        val target = FloatArray(AtmosphereLibrary.SIZE) { 0.30f }
+        val target = FloatArray(AtmosphereLibrary.SIZE) { 0.10f }
         mixer.setTarget(target); mixer.setEnabled(true)
         var worst = 0f
         for (b in 0 until 400) { // ~2.1 s: mixes reach their targets
             mixer.render(outL, outR, block, 0.95f)
             for (i in 0 until block) {
                 worst = maxOf(worst, abs(outL[i]), abs(outR[i]))
-                assertTrue("music + bed stays below ceiling", 0.95f + abs(outL[i]) <= 0.97f + 1e-4f)
+                assertTrue("bed never exceeds its hard cap", abs(outL[i]) <= 0.35f + 1e-4f && abs(outR[i]) <= 0.35f + 1e-4f)
             }
         }
-        assertTrue("bed is ducked under loud music (worst=$worst)", worst <= 0.0201f)
-        // Without music the hard bed cap (0.35) holds too.
+        assertTrue("bed is audible with loud music (worst=$worst)", worst > 0.02f)
+        // Saturated targets are still bounded by the hard cap.
+        val hot = FloatArray(AtmosphereLibrary.SIZE) { 1f }
+        mixer.setTarget(hot)
         var peak = 0f
-        for (b in 0 until 100) peak = maxOf(peak, mixer.render(outL, outR, block, 0f))
+        for (b in 0 until 100) peak = maxOf(peak, mixer.render(outL, outR, block, 0.95f))
         assertTrue("bed stays below hard cap (peak=$peak)", peak <= 0.35f + 1e-4f)
-        assertTrue("bed is audible", peak > 0.01f)
+        assertTrue("hot bed is audible", peak > 0.02f)
     }
 
     @Test
