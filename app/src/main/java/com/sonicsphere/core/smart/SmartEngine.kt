@@ -720,6 +720,9 @@ class SmartEngine(val sampleRate: Int = 48000) {
     /** v0.19: smoothed levels of the independent atmosphere bus (copy, control thread only). */
     fun atmosphereLevels(): FloatArray = immersiveSystem.levels()
 
+    /** v0.20 diagnostics: last musical event detected by the analysis (label, may be empty). */
+    val detectedAtmosphereEvent: String get() = immersiveSystem.detectedEventLabel
+
     /** v0.19: clears direction state (track change, pause/resume reset by the host). */
     fun resetAtmosphereDirection() {
         immersiveSystem.reset()

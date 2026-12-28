@@ -1,15 +1,15 @@
 # Sonic Sphere
 
-## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.19.0-alpha01/SonicSphere.apk)
+## ⬇️ [**TÉLÉCHARGER SONIC SPHERE**](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.20.0-alpha01/SonicSphere.apk)
 
-[![Version publiée](https://img.shields.io/badge/version-0.19.0--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.19.0-alpha01)
+[![Version publiée](https://img.shields.io/badge/version-0.20.0--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.20.0-alpha01)
 [![Android CI](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/android-ci.yml)
 [![README Release Check](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/readme-release-check.yml/badge.svg?branch=main)](https://github.com/fan2grandblue-sudo/SonicSphere/actions/workflows/readme-release-check.yml)
 
 <!-- HISTORICAL-START -->
 ## Version de test précédente — v0.17.0-alpha01
 
-> **Version de test précédente (pré-release GitHub), remplacée par les versions suivantes, dont la v0.19.0-alpha01.** Ce n'est **pas** une release officielle. La dernière release officielle reste **v0.10.0-alpha01** ; la version de test en cours est la v0.19.0-alpha01 (voir ci-dessous).
+> **Version de test précédente (pré-release GitHub), remplacée par les versions suivantes, dont la v0.20.0-alpha01.** Ce n'est **pas** une release officielle. La dernière release officielle reste **v0.10.0-alpha01** ; la version de test en cours est la v0.20.0-alpha01 (voir ci-dessous).
 
 | Information | Valeur |
 |---|---|
@@ -59,35 +59,45 @@ Installation de la version de test :
 <!-- RELEASE-CURRENT-START -->
 ## Dernière version publiée
 
-**Version publiée : `0.19.0-alpha01`** · **Date de publication : 2026-12-28** (28 décembre 2026, UTC) · **versionCode : 26**
+**Version publiée : `0.20.0-alpha01`** · **Date de publication : 2026-12-28** (28 décembre 2026, UTC) · **versionCode : 27**
 
-**Release GitHub :** [v0.19.0-alpha01 — pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.19.0-alpha01) · **Notes de version :** [notes détaillées](docs/RELEASE_NOTES_V019.md) · [fiche de release](docs/releases/v0.19.0-alpha01.md) · [protocole de test Pixel 6a](docs/TEST_PROTOCOL_V019.md) · [audit v0.19](docs/AUDIT_V019.md)
+**Release GitHub :** [v0.20.0-alpha01 — pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.20.0-alpha01) · **Notes de version :** [notes détaillées](docs/RELEASE_NOTES_V020.md) · [fiche de release](docs/releases/v0.20.0-alpha01.md) · [protocole de test Pixel 6a](docs/TEST_PROTOCOL_V020.md) · [audit correctif v0.20](docs/AUDIT_V020_CORRECTIVE.md)
 
 **Téléchargement direct (APK Release signé) :**  
-👉 **[SonicSphere.apk — v0.19.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.19.0-alpha01/SonicSphere.apk)** 👈
+👉 **[SonicSphere.apk — v0.20.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.20.0-alpha01/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.19.0-alpha01`** (versionCode 26) · **144 171 179 octets**  
-SHA-256 : `2980e8ad338be3321c47ad6b5a04950b0ac235084712e7554a17820fdc220d3b` (fichier `SonicSphere.apk.sha256` joint à la release)
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.20.0-alpha01`** (versionCode 27) · **144 223 919 octets**  
+SHA-256 : `0b24abdf1e4366d8478e2e17adc1d2cc7b4b998b0d515a93dee51a9f428fce66` (fichier `SonicSphere.apk.sha256` joint à la release)
 <!-- RELEASE-CURRENT-END -->
 
-L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.19.0-alpha01` (commit de code `5726e158e7c0fb1039bf2eb8b909de2dacee88c1`, documentation dans le commit suivant du même tag) : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : [docs/releases/v0.19.0-alpha01.md](docs/releases/v0.19.0-alpha01.md) et [docs/TEST_REPORT_V019.md](docs/TEST_REPORT_V019.md)).
+L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.20.0-alpha01` (commit de code `743af053e60f7ef500226d281b1337b7ec632756`, documentation dans le commit suivant du même tag) : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : [docs/releases/v0.20.0-alpha01.md](docs/releases/v0.20.0-alpha01.md) et [docs/TEST_REPORT_V020.md](docs/TEST_REPORT_V020.md)).
 
-> **Pré-release alpha.** Les releases v0.5.1+ sont marquées **pré-release** sur GitHub : l'API « latest release » ne retient que les versions stables et pointe encore sur v0.5.0-alpha01. Le lien ci-dessus pointe directement sur le tag `v0.19.0-alpha01`, **dernière version effectivement publiée** (assets vérifiés : `SonicSphere.apk` et `SonicSphere.apk.sha256`, digest GitHub identique au SHA-256). La dernière release officielle reste **v0.10.0-alpha01** ; la v0.19.0-alpha01 est une pré-release de test, **non encore validée sur appareil physique**. Règle et contrôle automatique : [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md).
+> **Pré-release alpha.** Les releases v0.5.1+ sont marquées **pré-release** sur GitHub : l'API « latest release » ne retient que les versions stables et pointe encore sur v0.5.0-alpha01. Le lien ci-dessus pointe directement sur le tag `v0.20.0-alpha01`, **dernière version effectivement publiée** (assets vérifiés : `SonicSphere.apk` et `SonicSphere.apk.sha256`, digest GitHub identique au SHA-256). La dernière release officielle reste **v0.10.0-alpha01** ; la v0.20.0-alpha01 est une pré-release de test, **non encore validée sur appareil physique**. Règle et contrôle automatique : [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md).
 
 **Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, **32 modes** + 2 modes Intelligence, MIX, SMART Music Director à 2 personnalités, **SMART Immersive 2.0** à trois styles réels DIRECTOR / CINEMATIC / DREAMSCAPE avec analyse locale et repli sans modèle, 12 textures et 10 événements procéduraux, et **direction artistique continue** `ArtisticDirector` — combinaisons d'effets adaptatives, analyse probabiliste locale sans ML, Auto EQ), un **lecteur de musique local** (import sans copie, file d'attente, lecture en arrière-plan avec MediaSession et notification, A/B fiable dans tous les modes, SMART sur PCM réel), un **Studio** (égaliseur 10 bandes, Bass Engine, Clarté, comparaison A/B), **10 profils audio**, le **Sonic Core** et **6 visualiseurs**, un **Head Tracking honnête** (capteurs du téléphone = approximation, natif/caméra non disponibles), un overlay flottant en service de premier plan (`specialUse`) et deux widgets. Traitement **100 % local** : aucune permission `INTERNET`.
 
-**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.19.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.19.0-alpha01) · **Notes de version :** [docs/RELEASE_NOTES_V019.md](docs/RELEASE_NOTES_V019.md) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Protocole de test Pixel 6a :** [docs/TEST_PROTOCOL_V019.md](docs/TEST_PROTOCOL_V019.md) · **Audit v0.19 :** [docs/AUDIT_V019.md](docs/AUDIT_V019.md) · **Maintenance README :** [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md).
+**Dépôt :** [github.com/fan2grandblue-sudo/SonicSphere](https://github.com/fan2grandblue-sudo/SonicSphere) · **Release :** [v0.20.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.20.0-alpha01) · **Notes de version :** [docs/RELEASE_NOTES_V020.md](docs/RELEASE_NOTES_V020.md) · **Toutes les releases :** [Releases](https://github.com/fan2grandblue-sudo/SonicSphere/releases) (les anciennes versions sont conservées) · **Protocole de test Pixel 6a :** [docs/TEST_PROTOCOL_V020.md](docs/TEST_PROTOCOL_V020.md) · **Audit v0.20 :** [docs/AUDIT_V020_CORRECTIVE.md](docs/AUDIT_V020_CORRECTIVE.md) · **Maintenance README :** [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md).
 
 ## Installer sur Android
 
-1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.19.0-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
+1. Touchez **[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/v0.20.0-alpha01/SonicSphere.apk)** : le téléchargement de `SonicSphere.apk` démarre directement.
 2. Ouvrez le fichier téléchargé. Si Android le demande, autorisez l'installation depuis cette source.
 3. Touchez **Installer**, puis ouvrez **Sonic Sphere**.
 4. Au premier lancement, l'accueil affiche la barre **« Importer de la musique — Appuyer pour importer »** : touchez-la → **+ Importer** → choisissez vos fichiers audio (MP3, M4A/AAC, OGG/Vorbis, FLAC, WAV ; aucune copie). Touchez un morceau pour l'écouter ; autorisez les notifications au premier lancement de la lecture pour voir les commandes média. Sans fichier importé, l'orbe **ON** lance le générateur interne (démo, aucune permission nécessaire). Appui long sur le logo → tiroir **Outils Sonic Sphere** (MIX, SMART détaillé, Appareils, Diagnostic, Guide, overlay, démo).
 
-Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 26 > 25 ; mise à jour possible depuis la v0.10, la v0.17 et la v0.18). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit afficher `2980e8ad338be3321c47ad6b5a04950b0ac235084712e7554a17820fdc220d3b  SonicSphere.apk`, identique au fichier `SonicSphere.apk.sha256` joint à la release.
+Mise à jour : installez le nouvel APK par-dessus l'ancien (même clé de signature, versionCode 27 > 26 ; mise à jour possible depuis la v0.10, la v0.17, la v0.18 et la v0.19). Vérification de l'intégrité : `sha256sum SonicSphere.apk` doit afficher `0b24abdf1e4366d8478e2e17adc1d2cc7b4b998b0d515a93dee51a9f428fce66  SonicSphere.apk`, identique au fichier `SonicSphere.apk.sha256` joint à la release.
 
-## Nouveautés v0.19.0-alpha01 (SMART Immersive 2.0 — trois styles réels, repli local, 12 textures, 10 événements)
+## Nouveautés v0.20.0-alpha01 (correctif SMART Immersive 2.0 — UI, audio réel, musique prioritaire)
+
+- **UI en haut de SMART** : section « SMART IMMERSIVE 2.0 » avec **3 grandes cartes** DIRECTOR / CINEMATIC / DREAMSCAPE et les descriptions imposées ; sélection distincte de l'activation (badge « EN ATTENTE » / « transition progressive » tant que le style appliqué diffère), **bouton d'activation explicite**, bannière honnête (arrêté, actif sans ambiance, NO_OP, analyse).
+- **Correctif WebView** : panneau réellement créé (`IMMERSIVE2_STYLES` déclaré avant usage) et clic `smartImmersive` routé ; validé par test WebView réelle.
+- **Audio** : 12 textures bruit non tonales (aucun oscillateur/accord fixe), 10 événements dont 7 nouveaux non tonaux, synchronisés/rares, centrés ; ambiance réellement rendue et télémétrée (bus RMS, ducking, crête, limiteur, textures/événements rendus).
+- **Musique prioritaire** : mixage avant limiteur, plafond RMS relatif du lit (0,35 / 0,45 / 0,50), ducking borné (0,8 / 1,2 / 1,5 dB), headroom pré-limiteur 0,955 qui réduit le lit et jamais la musique ; limiteur en protection (≤ 0,7 % des blocs mesurés, 0 % sur 14/15 cas).
+- **Réverbération symétrique** : double banque FDN 4 lignes gauche/droite (wet 0,16 CINEMATIC / 0,26 DREAMSCAPE / 0 DIRECTOR) ; largeur CINEMATIC ramenée à +5 % ; DREAMSCAPE en rotation d'énergie conservée ±0,18 rad à 0,045 Hz (plein cycle < 0,05 dB, extrait partiel ≤ 2,18 dB).
+- **Transitions sans coupure** : fondu de style progressif, désactivation au bloc suivant + relâchement du ducking 220 ms + fondu du caractère source 100–120 ms.
+- **Validation** : **531 tests JVM, 0 échec** ; **10 tests instrumentés Android sur émulateur API 35** (8 Compose + 1 WebView réelle + 1 hub réel, tous verts) ; `lintDebug` 0 erreur / 19 avertissements ; captures réelles `docs/screenshots/v020/` ; banc A/B hors temps réel 20 lignes CSV `docs/measurements/v020/ab_measurements.csv` (crêtes ≤ −0,3 dBFS, pas de biais permanent). APK Release v2, versionCode 27, 144 223 919 octets, SHA-256 `0b24abdf1e4366d8478e2e17adc1d2cc7b4b998b0d515a93dee51a9f428fce66`. **Aucune écoute humaine ni test Pixel 6a / Android 16 physique.** Détails : [docs/RELEASE_NOTES_V020.md](docs/RELEASE_NOTES_V020.md), [docs/AUDIT_V020_CORRECTIVE.md](docs/AUDIT_V020_CORRECTIVE.md), [docs/AUDIO_PIPELINE_V020.md](docs/AUDIO_PIPELINE_V020.md), [docs/AB_COMPARISONS_V020.md](docs/AB_COMPARISONS_V020.md), [docs/UI_VALIDATION_V020.md](docs/UI_VALIDATION_V020.md), [docs/TEST_REPORT_V020.md](docs/TEST_REPORT_V020.md), [docs/TEST_PROTOCOL_V020.md](docs/TEST_PROTOCOL_V020.md), [docs/OPEN_SOURCE_V020.md](docs/OPEN_SOURCE_V020.md).
+
+## Nouveautés v0.19.0-alpha01 (version précédente conservée : trois styles réels, repli local, 12 textures, 10 événements)
 
 - **Trois boutons visibles et actifs** : carte « SMART Immersive 2.0 — Direction sonore » en haut de SMART avec **DIRECTOR**, **CINEMATIC**, **DREAMSCAPE**, descriptions, badge « ACTIF dans le moteur » ; un clic active l'ambiance, démarre SMART si besoin, persiste le choix et l'applique progressivement (fondu, sans clic). L'ancienne carte de styles en bas de page est supprimée.
 - **Statuts honnêtes** : « Analyse en cours… », « Direction sonore appliquée », « Mode local de secours utilisé », « Aucun enrichissement nécessaire » ; jamais « appliqué » si le moteur n'applique rien.
@@ -357,6 +367,16 @@ Détails : [docs/releases/v0.4.0-alpha01.md](docs/releases/v0.4.0-alpha01.md) ·
 
 ## Documentation
 
+- [docs/RELEASE_NOTES_V020.md](docs/RELEASE_NOTES_V020.md) — notes de version détaillées v0.20.0-alpha01 (correctif SMART Immersive 2.0)
+- [docs/releases/v0.20.0-alpha01.md](docs/releases/v0.20.0-alpha01.md) — fiche de release v0.20.0-alpha01 (SHA-256, APK, signature)
+- [docs/AUDIT_V020_CORRECTIVE.md](docs/AUDIT_V020_CORRECTIVE.md) — audit correctif v0.20 (écarts v0.19, corrections, limites)
+- [docs/AUDIO_PIPELINE_V020.md](docs/AUDIO_PIPELINE_V020.md) — pipeline audio v0.20 (textures, événements, FDN, ducking, musique prioritaire)
+- [docs/AB_COMPARISONS_V020.md](docs/AB_COMPARISONS_V020.md) — comparaisons A/B mesurées v0.20 (CSV 20 lignes)
+- [docs/UI_VALIDATION_V020.md](docs/UI_VALIDATION_V020.md) — validation UI Compose + WebView réelles (émulateur API 35, captures)
+- [docs/TEST_REPORT_V020.md](docs/TEST_REPORT_V020.md) — rapport de tests et vérifications v0.20.0-alpha01
+- [docs/TEST_PROTOCOL_V020.md](docs/TEST_PROTOCOL_V020.md) — protocole de validation utilisateur Pixel 6a / Android 16 (v0.20)
+- [docs/OPEN_SOURCE_V020.md](docs/OPEN_SOURCE_V020.md) — dépendances et licences v0.20 (aucune dépendance audio nouvelle)
+- [docs/measurements/v020/ab_measurements.csv](docs/measurements/v020/ab_measurements.csv) — mesures A/B brutes v0.20 (20 lignes)
 - [docs/RELEASE_NOTES_V019.md](docs/RELEASE_NOTES_V019.md) — notes de version détaillées v0.19.0-alpha01 (SMART Immersive 2.0)
 - [docs/releases/v0.19.0-alpha01.md](docs/releases/v0.19.0-alpha01.md) — fiche de release v0.19.0-alpha01 (SHA-256, APK, signature)
 - [docs/TEST_PROTOCOL_V019.md](docs/TEST_PROTOCOL_V019.md) — protocole de validation utilisateur Pixel 6a / Android 16 (v0.19)

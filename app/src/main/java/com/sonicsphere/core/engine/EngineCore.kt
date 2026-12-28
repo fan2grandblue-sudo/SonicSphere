@@ -85,6 +85,27 @@ class EngineTelemetry {
     @Volatile var limiterResets: Long = 0L
     /** Longest single render block since reset (ns). */
     @Volatile var maxBlockNanos: Long = 0L
+    // v0.20 atmosphere diagnostics (read by EngineHub outside the audio thread, control rate).
+    /** Number of rendered blocks with the atmosphere bus active since reset. */
+    @Volatile var atmoBlocks: Long = 0L
+    /** Number of atmosphere-active blocks where the final limiter applied > 0.05 dB. */
+    @Volatile var atmoLimiterBlocks: Long = 0L
+    /** Textures that actually contributed (bit mask) in the last atmosphere-active block. */
+    @Volatile var atmoRenderedMask: Int = 0
+    /** RMS of the rendered atmosphere bus (bed + room wet + event) in the last block. */
+    @Volatile var atmoBedRms: Float = 0f
+    /** Peak of the rendered atmosphere bus in the last block (linear FS). */
+    @Volatile var atmoBedPeak: Float = 0f
+    /** Music peak (pre-atmosphere) in the last active block. */
+    @Volatile var atmoMusicPeak: Float = 0f
+    /** Final output peak (post-limiter) in the last active block. */
+    @Volatile var atmoOutPeak: Float = 0f
+    /** Current gentle music duck applied to make room for the bed (dB, <= 0). */
+    @Volatile var atmoDuckDb: Float = 0f
+    /** Limiter gain reduction of the last atmosphere-active block (dB). */
+    @Volatile var atmoLimiterGrDb: Float = 0f
+    /** System.nanoTime() of the last atmosphere-active block. */
+    @Volatile var atmoLastBlockNanos: Long = 0L
 }
 
 // ---------------------------------------------------------------------------
@@ -179,6 +200,17 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     /** v0.17 diagnostics for tests. */
     val atmosphereMixerEnabled: Boolean get() = atmosphereMixer.isEnabled
     val atmosphereProcessedBlocks: Long get() = atmosphereMixer.processedBlocks
+    // v0.20 diagnostics (control thread reads snapshots; no allocation on the audio thread).
+    fun atmosphereRenderedMask(): Int = atmosphereMixer.renderedMaskCopy()
+    fun atmosphereActiveEventKind(): Int = atmosphereMixer.activeEventKind()
+    fun atmosphereLastEventKind(): Int = atmosphereMixer.lastEventKind()
+    fun atmosphereEventsPlayed(): Long = atmosphereMixer.eventsPlayed
+    fun atmosphereEventsCompleted(): Long = atmosphereMixer.eventsCompletedCount()
+    fun atmosphereLastBlockRms(): Float = atmosphereMixer.lastBlockRms()
+    fun atmosphereLastBlockPeak(): Float = atmosphereMixer.lastBlockPeak()
+    fun atmosphereCopyTargetMix(dest: FloatArray): Int = atmosphereMixer.copyTargetMix(dest)
+    fun atmosphereCopySmoothMix(dest: FloatArray): Int = atmosphereMixer.copySmoothMix(dest)
+    fun atmosphereStyle(): AtmosphereStyle? = atmosphereMixer.style()
 
     companion object {
         // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
@@ -230,6 +262,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     // v0.18: one-shot atmosphere event request and smooth music ducking (no allocation in render).
     private val atmoEventPending = AtomicReference<AtmosphereEventRequest?>(null)
     private var atmoDuck = 1f
+    /** v0.20 slow gain keeping the bed below the music (music-priority headroom), naive 1.0. */
+    private var atmoLevelGain = 1f
 
     // --- Scratch buffers (maxFrames, no allocation in render) ---
     private val dryL = FloatArray(maxFrames)
@@ -505,8 +539,14 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         bypassOutputLatched = false
         atmosphereMixer.setEnabled(false)
         atmosphereMixer.reset()
+        atmosphereMixer.clearSourceCharacter()
         atmoEventPending.set(null)
         atmoDuck = 1f
+        atmoLevelGain = 1f
+        telemetry.atmoRenderedMask = 0
+        telemetry.atmoBedRms = 0f; telemetry.atmoBedPeak = 0f; telemetry.atmoMusicPeak = 0f
+        telemetry.atmoOutPeak = 0f; telemetry.atmoDuckDb = 0f; telemetry.atmoLimiterGrDb = 0f
+        telemetry.atmoBlocks = 0L; telemetry.atmoLimiterBlocks = 0L; telemetry.atmoLastBlockNanos = 0L
         queuedPlan = null
         fadeOutActive = false
         swapFade = 1f
@@ -886,7 +926,17 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 atmosphereMixer.setBedCap(atmo.bedCap)
                 if (!atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(true)
             } else {
-                atmosphereMixer.setTarget(zeroAtmo)
+                // v0.20: disabling is immediate and reliable (SMART stopped, mode changed or
+                // ambience deactivated): the bus is silent from the very next block and can no
+                // longer wake up for a stale event. Source character fades smoothly on its own.
+                atmosphereMixer.setEnabled(false)
+                atmoEventPending.set(null)
+                // Keep atmoDuck: when the bus stops, the small duck releases smoothly over
+                // ~220 ms on the music (no gain step / click); telemetry reports no duck.
+                telemetry.atmoRenderedMask = 0
+                telemetry.atmoBedRms = 0f; telemetry.atmoBedPeak = 0f; telemetry.atmoMusicPeak = 0f
+                telemetry.atmoOutPeak = 0f; telemetry.atmoDuckDb = 0f; telemetry.atmoLimiterGrDb = 0f
+                telemetry.atmoLastBlockNanos = 0L
             }
         }
         val evReq = atmoEventPending.getAndSet(null)
@@ -951,8 +1001,13 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             for (i in 0 until n) { outL[i] = dryL[i]; outR[i] = dryR[i] }
             // v0.17: bypass means the original signal, so the atmosphere bus is silenced immediately.
             if (atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(false)
+            atmosphereMixer.clearSourceCharacter()
             atmoEventPending.set(null)
             atmoDuck = 1f
+        atmoLevelGain = 1f
+            telemetry.atmoRenderedMask = 0
+            telemetry.atmoBedRms = 0f; telemetry.atmoBedPeak = 0f; telemetry.atmoMusicPeak = 0f
+            telemetry.atmoOutPeak = 0f; telemetry.atmoDuckDb = 0f; telemetry.atmoLimiterGrDb = 0f
             applySwapFade(n, outL, outR)
             publishMetersAndSpectrum(n, outL, outR, 0f, 0f, dryBypass = true)
             finishBlock(n, t0)
@@ -1296,11 +1351,18 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // only the neutral case (OFF + 100 % + no A/B loudness match) keeps the historical
         // fast path and the original wet-limiter-only structure, so bit-exact bypass is preserved.
         var limGr: Float
+        var atmoActiveForLimiter = false
         if (!outputStageActive) {
-            // Historical path: effects -> master gain -> limiter -> bypass crossfade.
+            // Historical path: effects -> master gain -> atmosphere -> limiter -> bypass crossfade.
+            if (!pl.bypass) {
+                atmoActiveForLimiter = mixAtmosphereBeforeLimiter(workL, workR, n)
+            } else {
+                silenceAtmosphereForBypass()
+            }
             limiter.process(workL, workR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
+            if (atmoActiveForLimiter) recordAtmosphereAfterLimiter(workL, workR, n, limGr)
             if (bypassBlend != bypassTarget) {
                 for (i in 0 until n) {
                     bypassBlend += (bypassTarget - bypassBlend) * bypassCoeff
@@ -1415,49 +1477,23 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                     }
                 }
             }
+            // v0.20: atmosphere is mixed BEFORE the safety limiter, never after it.
+            if (!pl.bypass) {
+                atmoActiveForLimiter = mixAtmosphereBeforeLimiter(outL, outR, n)
+            } else {
+                silenceAtmosphereForBypass()
+            }
             // 9. Mandatory safety limiter on the final signal (normalisation + volume included).
             limiter.process(outL, outR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
+            if (atmoActiveForLimiter) recordAtmosphereAfterLimiter(outL, outR, n, limGr)
             applySwapFade(n, outL, outR)
             telemetry.loudnessMatchGain = if (pl.loudnessMatch) (if (pl.bypass) dryGain else wetGain) else 1f
             telemetry.loudnessGainDb = if (smoothNormGain > 1e-6f) DspMath.gainToDb(smoothNormGain) else -120f
             telemetry.volumeGainDb = if (smoothVolumeGain > 1e-6f) DspMath.gainToDb(smoothVolumeGain) else -120f
             telemetry.bypassThroughLimiter = bypassTarget >= 0.995f
         }
-        // v0.17: apply the independent atmosphere bus on the normal (non-bypass) path.
-        // Works in both the output-stage and the historical (true-bypass crossfade) paths,
-        // because outL/outR are final in both cases.
-        if (!pl.bypass && atmosphereMixer.isEnabled) {
-            var musicPeak = 0f
-            for (i in 0 until n) {
-                val a = kotlin.math.abs(outL[i]); if (a > musicPeak) musicPeak = a
-                val b = kotlin.math.abs(outR[i]); if (b > musicPeak) musicPeak = b
-            }
-            // v0.18: the bed renders at its own bounded level; the music is ducked smoothly by
-            // the bed peak so music + bed stays under 0.97 FS (no clipping, no silent bus).
-            atmosphereMixer.render(wetL, wetR, n, musicPeak)
-            var bedPeak = 0f
-            for (i in 0 until n) {
-                val a = kotlin.math.abs(wetL[i]); if (a > bedPeak) bedPeak = a
-                val b = kotlin.math.abs(wetR[i]); if (b > bedPeak) bedPeak = b
-            }
-            val limit = 0.97f
-            val need = if (bedPeak > 1e-5f && musicPeak > 1e-5f && musicPeak + bedPeak > limit)
-                ((limit - bedPeak) / musicPeak).coerceIn(0f, 1f) else 1f
-            // Fast attack (about 10 ms), slow release (about 140 ms): no click, no pumping.
-            val coeff = if (need < atmoDuck) 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.010f))
-                        else 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.140f))
-            atmoDuck += (need - atmoDuck) * coeff
-            val duck = atmoDuck
-            for (i in 0 until n) {
-                val l = outL[i] * duck + wetL[i]
-                val r = outR[i] * duck + wetR[i]
-                outL[i] = if (l.isFinite()) l.coerceIn(-0.985f, 0.985f) else 0f
-                outR[i] = if (r.isFinite()) r.coerceIn(-0.985f, 0.985f) else 0f
-            }
-        }
-
         telemetry.measuredLufs = loudnessNorm.integratedLufs
         telemetry.measuredPeakDb = DspMath.gainToDb(max(loudnessNorm.truePeakLinear, if (loudnessNorm.samplePeakLinear > 0f) loudnessNorm.samplePeakLinear else 0f))
         telemetry.normalizationSource = loudnessNorm.sourceLabel
@@ -1465,6 +1501,127 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
 
         publishMetersAndSpectrum(n, outL, outR, limGr, compGr, dryBypass = false)
         finishBlock(n, t0)
+    }
+
+    /**
+     * v0.20: mixes the atmosphere bus into the music buffers BEFORE the safety limiter. The
+     * music stays priority: the optional duck is bounded (< 1.5 dB) and smoothed, the bed is
+     * bounded by its style ceiling; no post-limiter addition and no hard sample clamp remain.
+     * @return true when the bus was active and was mixed.
+     */
+    private fun mixAtmosphereBeforeLimiter(musicL: FloatArray, musicR: FloatArray, n: Int): Boolean {
+        atmosphereMixer.applySourceCharacter(musicL, musicR, n)
+        if (!atmosphereMixer.isEnabled) {
+            // Smooth release of the bounded music duck after disabling (<= 1.5 dB).
+            if (atmoDuck < 0.9999f) {
+                val coeff = 1f - kotlin.math.exp(-1f / (sampleRate * 0.220f))
+                for (i in 0 until n) {
+                    atmoDuck += (1f - atmoDuck) * coeff
+                    musicL[i] *= atmoDuck; musicR[i] *= atmoDuck
+                }
+                if (atmoDuck > 0.9999f) atmoDuck = 1f
+            }
+            return false
+        }
+        var musicPeak = 0f
+        var musicSq = 0.0
+        for (i in 0 until n) {
+            val a = kotlin.math.abs(musicL[i]); if (a > musicPeak) musicPeak = a
+            val b = kotlin.math.abs(musicR[i]); if (b > musicPeak) musicPeak = b
+            musicSq += (musicL[i].toDouble() * musicL[i] + musicR[i].toDouble() * musicR[i]) * 0.5
+        }
+        atmosphereMixer.renderWithSource(wetL, wetR, n, musicL, musicR)
+        var bedPeak = 0f
+        for (i in 0 until n) {
+            val a = kotlin.math.abs(wetL[i]); if (a > bedPeak) bedPeak = a
+            val b = kotlin.math.abs(wetR[i]); if (b > bedPeak) bedPeak = b
+        }
+        // Styles carry their own bounded duck (0.8 / 1.2 / 1.5 dB). Legacy callers that only pass
+        // a bed ceiling (no style) get the generic bounded 1.2 dB duck so the music makes room
+        // before any headroom scaling of the bed.
+        val styleDuckDb = atmosphereMixer.maxMusicDuckDb()
+        val maxDuckDb = if (styleDuckDb > 0f) styleDuckDb else 1.2f
+        val minDuck = 10f.pow(-maxDuckDb / 20f)
+        val duckLimit = 0.97f * 0.985f
+        val bedWanted = atmosphereMixer.hasActiveTarget()
+        // v0.20 music-priority gain staging: the bed is a fixed-level layer, so on a quiet
+        // passage it would otherwise equal or exceed the music. A slow (250 ms) gain keeps the
+        // bed RMS under a style-specific fraction of the music RMS, which preserves the music
+        // as the priority, limits coloration/loudness jump and stays smooth (no pumping).
+        val bedRmsRaw = atmosphereMixer.lastBlockRms()
+        val musicRms = kotlin.math.sqrt(musicSq / n)
+        val relCeiling = when (atmosphereMixer.style()) {
+            AtmosphereStyle.DIRECTOR -> 0.35f
+            AtmosphereStyle.CINEMATIC -> 0.45f
+            AtmosphereStyle.DREAMSCAPE -> 0.50f
+            // Legacy callers that only pass a bed ceiling keep the style hierarchy.
+            null -> (0.23f + atmosphereMixer.bedCap()).coerceIn(0.30f, 0.55f)
+        }
+        var levelTarget = 1f
+        if (bedWanted && bedRmsRaw > 1e-5f && musicRms > 2e-4) {
+            val maxBed = (musicRms * relCeiling).toFloat()
+            if (bedRmsRaw > maxBed) levelTarget = (maxBed / bedRmsRaw).coerceIn(0.04f, 1f)
+        }
+        val levelCoeff = 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.25f))
+        atmoLevelGain += (levelTarget - atmoLevelGain) * levelCoeff
+        if (kotlin.math.abs(levelTarget - atmoLevelGain) < 1e-4f) atmoLevelGain = levelTarget
+        val levelGain = atmoLevelGain
+        val bedPeakL = bedPeak * levelGain
+        val need = if (bedWanted && bedPeakL > 1e-5f && musicPeak > 1e-5f && musicPeak + bedPeakL > duckLimit && musicPeak < 0.97f)
+            ((duckLimit - bedPeakL) / musicPeak).coerceIn(minDuck, 1f) else 1f
+        // Fast attack (~12 ms), slow release (~220 ms): bounded, no pumping.
+        val duckCoeff = if (need < atmoDuck) 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.012f))
+            else 1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.220f))
+        atmoDuck += (need - atmoDuck) * duckCoeff
+        val duck = atmoDuck
+        // v0.20 headroom management: the music stays priority. After the bounded duck, if the
+        // bed would still push the sum over the pre-limiter headroom target (e.g. a dense, hot
+        // master), the BED is scaled down for this block instead of leaning permanently on the
+        // safety limiter. No extra music duck, no hard clamp, no blind gain increase.
+        val musicAfter = musicPeak * duck
+        val peakGain = if (bedWanted && bedPeakL > 1e-5f) {
+            if (musicAfter >= duckLimit) 0f
+            else if (musicAfter + bedPeakL > duckLimit) ((duckLimit - musicAfter) / bedPeakL).coerceIn(0f, 1f)
+            else 1f
+        } else 1f
+        val bedGain = levelGain * peakGain
+        for (i in 0 until n) {
+            val l = musicL[i] * duck + wetL[i] * bedGain
+            val r = musicR[i] * duck + wetR[i] * bedGain
+            musicL[i] = if (l.isFinite()) l else 0f
+            musicR[i] = if (r.isFinite()) r else 0f
+        }
+        val bedAudible = bedGain > 1e-4f || atmosphereMixer.activeEventKind() >= 0
+        telemetry.atmoMusicPeak = musicPeak
+        telemetry.atmoBedPeak = if (bedAudible) bedPeak * bedGain else 0f
+        telemetry.atmoBedRms = if (bedAudible) bedRmsRaw * bedGain else 0f
+        telemetry.atmoRenderedMask = if (bedAudible) atmosphereMixer.renderedMaskCopy() else 0
+        telemetry.atmoDuckDb = if (duck < 0.9999f) 20f * kotlin.math.log10(duck) else 0f
+        telemetry.atmoBlocks++
+        return true
+    }
+
+    private fun recordAtmosphereAfterLimiter(outL: FloatArray, outR: FloatArray, n: Int, limGrDb: Float) {
+        var outPeak = 0f
+        for (i in 0 until n) {
+            val a = kotlin.math.abs(outL[i]); if (a > outPeak) outPeak = a
+            val b = kotlin.math.abs(outR[i]); if (b > outPeak) outPeak = b
+        }
+        telemetry.atmoOutPeak = outPeak
+        telemetry.atmoLimiterGrDb = limGrDb
+        telemetry.atmoLastBlockNanos = System.nanoTime()
+        if (limGrDb > 0.05f) telemetry.atmoLimiterBlocks++
+    }
+
+    private fun silenceAtmosphereForBypass() {
+        if (atmosphereMixer.isEnabled) atmosphereMixer.setEnabled(false)
+        atmosphereMixer.clearSourceCharacter()
+        atmoEventPending.set(null)
+        atmoDuck = 1f
+        atmoLevelGain = 1f
+        telemetry.atmoRenderedMask = 0
+        telemetry.atmoBedRms = 0f; telemetry.atmoBedPeak = 0f; telemetry.atmoMusicPeak = 0f
+        telemetry.atmoOutPeak = 0f; telemetry.atmoDuckDb = 0f; telemetry.atmoLimiterGrDb = 0f
     }
 
     private fun blendWet(workL: FloatArray, workR: FloatArray, dryL: FloatArray, dryR: FloatArray, n: Int, mix: Float, gain: Float) {

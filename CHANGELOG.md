@@ -3,6 +3,36 @@
 Toutes les modifications notables de Sonic Sphere sont documentées dans ce fichier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.20.0-alpha01] - 2026-12-28
+
+Pré-release de test GitHub (`v0.20.0-alpha01`, versionCode 27). **Aucune écoute réelle, aucune validation Pixel 6a / Android 16.** Correctif majeur de la mission SMART Immersive 2.0 après audit de la v0.19.
+
+### Modifié — Interface SMART Immersive 2.0 (Compose + WebView)
+- Section **SMART IMMERSIVE 2.0** en haut de l'écran SMART, **3 grandes cartes** DIRECTOR / CINEMATIC / DREAMSCAPE avec les descriptions imposées au caractère près, badge d'état et état sélectionné.
+- **Séparation stricte** : style sélectionné ≠ SMART activé ≠ moteur actif ≠ style réellement appliqué. Choisir un style ne l'active jamais ; badge « EN ATTENTE » et « Sélectionné — transition progressive en cours » pendant un changement de style.
+- **Bouton d'activation explicite** ACTIVER / DÉSACTIVER SMART IMMERSIVE et bannière honnête (arrêté, actif sans ambiance, NO_OP, analyse en cours).
+- **Correctif WebView** : `IMMERSIVE2_STYLES` déclaré avant usage (le panneau n'était jamais créé en v0.19 à cause d'un `TypeError`) et routage du clic `smartImmersive` ajouté.
+
+### Modifié — Audio SMART Immersive 2.0
+- 12 textures procédurales **non tonales** (bruit filtré, formants, modulations lentes ; aucun oscillateur ni accord fixe), normalisation RMS automatique (0,82), **7 nouveaux événements** non tonaux (10 au total), synchronisés et rares (cooldown 8–10 s), centrés.
+- **Ambiance réellement rendue** : télémétrie réelle (bus RMS, ducking, crête, limiteur, textures et événements rendus), diagnostics hors temps réel, NO_OP possible sans revendication d'ajout.
+- **Musique prioritaire** : lit mixé **avant** le limiteur dans les deux chemins ; plafond RMS relatif 0,35 / 0,45 / 0,50 ; ducking borné 0,8 / 1,2 / 1,5 dB ; headroom pré-limiteur 0,955 qui réduit le lit (jamais la musique) ; limiteur en protection (≤ 0,7 % des blocs mesurés, 0 % sur 14/15 cas).
+- **Réverbération subtile symétrique** : double banque FDN 4 lignes gauche/droite (remplace la banque unique dégénérée, biais gauche −4,63 dB), wet 0,16 CINEMATIC / 0,26 DREAMSCAPE, 0 DIRECTOR.
+- **Pas de biais oreille droite** : largeur CINEMATIC ramenée de 10 % à +5 % ; DREAMSCAPE en rotation d'énergie conservée ±0,18 rad à 0,045 Hz (cycle 22,2 s ; plein cycle < 0,05 dB, extrait partiel ≤ 2,18 dB).
+- **Transitions sans coupure** : fondu de style progressif ; désactivation immédiate du lit (silence numérique au bloc suivant), relâchement du ducking en 220 ms, fondu du caractère source 100–120 ms.
+- **Repli legacy** (appelants sans style) : plafond RMS dérivé du plafond de lit et ducking générique borné 1,2 dB ; préserve la hiérarchie DIRECTOR < CINEMATIC < DREAMSCAPE des tests v0.18.
+
+### Ajouté — Tests, mesures, documentation
+- Tests JVM : 531 tests, 0 échec (dont `V020ImmersiveAudioTest` 7, `V020UiContractTest` 7, `V020AbComparisonTest` 1, `V019SmartImmersiveTest` 15, suite v0.18 conservée).
+- Tests instrumentés Android réels sur émulateur API 35 : `SmartImmersivePanelUiTest` 8/8, `ImmersiveWebViewInstrumentedTest` 1/1, `EngineHubImmersiveInstrumentedTest` 1/1.
+- Captures réelles `docs/screenshots/v020/` ; banc A/B hors temps réel 20 lignes CSV `docs/measurements/v020/ab_measurements.csv`.
+- `lintDebug` : 0 erreur, 19 avertissements ; APK Release signé v2, `arm64-v8a`, 144 223 919 octets, SHA-256 `0b24abdf1e4366d8478e2e17adc1d2cc7b4b998b0d515a93dee51a9f428fce66`.
+- Documentation : `docs/AUDIT_V020_CORRECTIVE.md`, `AUDIO_PIPELINE_V020.md`, `AB_COMPARISONS_V020.md`, `UI_VALIDATION_V020.md`, `TEST_REPORT_V020.md`, `TEST_PROTOCOL_V020.md`, `OPEN_SOURCE_V020.md`, `RELEASE_NOTES_V020.md`, `releases/v0.20.0-alpha01.md`.
+- Aucune nouvelle dépendance audio ; dépendances de test Compose UI uniquement (`androidTestImplementation` / `debugImplementation`).
+
+### Non fait / limites
+- Aucune écoute humaine ni test Pixel 6a / Android 16 physique (émulateur API 35 uniquement pour les tests instrumentés) ; pas de mesure CPU/RAM/batterie/latence ; tests instrumentés non rejoués après le dernier micro-ajustement audio de repli legacy ; workflows GitHub vérifiés après push ; pas de release stable.
+
 ## [0.19.0-alpha01] - 2026-12-28
 
 Pré-release de test GitHub (`v0.19.0-alpha01`, versionCode 26). **Aucune écoute réelle, aucune validation Pixel 6a / Android 16.**
