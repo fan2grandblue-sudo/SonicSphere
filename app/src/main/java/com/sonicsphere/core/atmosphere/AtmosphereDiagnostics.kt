@@ -77,4 +77,39 @@ data class AtmosphereDiagnostics(
     val sphereRendered: String = "",
     val spheresPlayed: Long = 0L,
     val spheresCompleted: Long = 0L,
+    // ---- v0.23 Cinematic stage bus (event-driven staging through the spatial engine).
+    /** Rendering path really in use: "DIRECTOR (bus d'ambiance v0.22)" or "CINEMATIC (scène événementielle)". */
+    val stageMode: String = "",
+    /** Musical event detected by the v0.23 detector at the latest tick (label). */
+    val stageDetectedEvent: String = "",
+    val stageEventConfidence: Float = 0f,
+    /** Detection -> decision latency of the last event (ms, measured on the control thread). */
+    val stageEventLatencyMs: Int = -1,
+    val stageEventReason: String = "",
+    /** Scene chosen by the director and its remaining time (or rest). */
+    val stageScene: String = "",
+    val stageSceneRemainingSec: Int = 0,
+    val stageRest: Boolean = false,
+    val stageRestRemainingSec: Int = 0,
+    val stageNoOp: Boolean = false,
+    val stageReason: String = "",
+    /** Sound / movement chosen by the director (what the plan requested). */
+    val stageSoundSelected: String = "",
+    val stageMovementSelected: String = "",
+    val stageSoundFamily: String = "",
+    /** Sound / movement REALLY rendered by the audio engine (telemetry of the stage bus). */
+    val stageSoundRendered: String = "",
+    val stageMovementRendered: String = "",
+    val stageRenderedAgeMs: Long = -1L,
+    val stageBusEnabled: Boolean = false,
+    val stageBusActive: Boolean = false,
+    val stageBedRmsDb: Float = -120f,
+    val stageBedPeak: Float = 0f,
+    val stageMusicPeak: Float = 0f,
+    val stageDuckDb: Float = 0f,
+    val stageActiveVoices: Int = 0,
+    val stageCuesPlayed: Long = 0L,
+    val stageCuesCompleted: Long = 0L,
+    val stageCuesDropped: Long = 0L,
+    val stageCuesInWindow: Int = 0,
 )

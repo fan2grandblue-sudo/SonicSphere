@@ -1612,6 +1612,7 @@
     bits.push('source : ' + (s.smartAtmoSource || '—'));
     bits.push('confiance analyse : ' + Math.round((s.smartAtmoConfidence || 0) * 100) + ' %');
     if (s.smartAtmoFallback) bits.push('repli local');
+    if (s.smartStageDetectedEvent !== undefined) bits.push('événement v0.23 : ' + (s.smartStageDetectedEvent || 'aucun'));
     txt('smart-an-metrics', bits.join(' · '));
     // --- Mise en scène
     var scene = s.smartAtmoScene || '';
@@ -1643,6 +1644,16 @@
     txt('smart-state-bus', 'Bus : RMS ' + (s.smartAtmoBedRmsDb == null ? '—' : Number(s.smartAtmoBedRmsDb).toFixed(1)) + ' dBFS · crête ' + Number(s.smartAtmoBedPeak || 0).toFixed(3) +
       ' · ducking ' + Number(s.smartAtmoDuckDb || 0).toFixed(2) + ' dB · limiteur GR ' + Number(s.smartAtmoLimiterGrDb || 0).toFixed(2) + ' dB' +
       ' · sortie crête ' + Number(s.smartAtmoOutputPeak || 0).toFixed(3) + ' / marge ' + Number(s.smartAtmoHeadroomDb || 0).toFixed(1) + ' dB');
+    var stageNote = $('smart-state-note');
+    if (stageNote && s.smartStageMode) {
+      stageNote.textContent = 'v0.23 · ' + s.smartStageMode +
+        ' · événement : ' + (s.smartStageDetectedEvent || 'aucun') +
+        ' · scène : ' + (s.smartStageScene || '—') + (s.smartStageRest ? ' (repos)' : '') + (s.smartStageNoOp ? ' · NO_OP' : '') +
+        ' · son choisi : ' + (s.smartStageSoundSelected || 'aucun') + ' · mouvement : ' + (s.smartStageMovementSelected || 'aucun') +
+        ' · rendu : ' + (s.smartStageSoundRendered ? (s.smartStageSoundRendered + ' / ' + s.smartStageMovementRendered) : 'aucun') +
+        ' · bus : ' + (s.smartStageBusActive ? 'actif' : (s.smartStageBusEnabled ? 'silencieux' : 'désactivé')) +
+        ' · ' + (s.smartStageReason || '');
+    }
     // --- Propagation sphérique
     var sphSel = s.smartAtmoSphereSelected || '';
     var sphRen = appliedToAudio ? (s.smartAtmoSphereRendered || '') : '';
