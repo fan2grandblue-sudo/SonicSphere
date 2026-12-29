@@ -518,12 +518,16 @@ class V023AbComparisonTest {
      */
     private fun simulate(l: FloatArray, r: FloatArray, cfg: Cfg, muteEngineInput: Boolean = false): Run {
         val style = cfg.style
+        // Historical v0.23 bench: pinned to the v0.23 stage system and the v0.23 stage engine. The
+        // v0.24 sound synthesis is shared, so re-running this bench slightly differs from the published
+        // v0.23 CSVs/WAV (kept untouched under docs/measurements/v023). The live app uses v0.24.
         val smart: SmartEngine? = if (style != null) {
-            SmartEngine(sr).also {
+            SmartEngine(sr, legacyStageV023 = true).also {
                 it.updateConfig(it.config.copy(aiEnabled = false, atmosphereEnabled = true, atmosphereStyle = style))
             }
         } else null
         val engine = EngineCore(sr)
+        engine.setLegacyStageV023(true)
         val layers = if (cfg.preset) listOf(presetLayer()) else emptyList()
         engine.setParams(EngineParams(layers = layers, bypass = false, masterGainDb = 0f, masterIntensity = 1f, limiterCeiling = 0.97f))
         if (muteEngineInput) engine.setStageSolo(true)

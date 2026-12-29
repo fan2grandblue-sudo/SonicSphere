@@ -532,6 +532,8 @@ class V023StageTest {
     @Test
     fun engineMixesStageBeforeLimiterWithMusicPriorityAndStopsCleanly() {
         val engine = EngineCore(sr, 1024)
+        // Historical v0.23 engine (the live app uses the v0.24 stage; v0.23 stays reproducible).
+        engine.setLegacyStageV023(true)
         engine.setParams(EngineParams(bypass = false, masterGainDb = 0f, masterIntensity = 1f, limiterCeiling = 0.97f))
         val block = 256
         val inL = FloatArray(block); val inR = FloatArray(block)

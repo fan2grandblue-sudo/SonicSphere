@@ -28,7 +28,7 @@ import kotlin.math.tanh
  * The stage bus is mixed BEFORE the final safety limiter by EngineCore, under a music-priority
  * headroom rule (the music is never degraded to make room for an effect).
  */
-class SpatialStageV023(val sampleRate: Int, val maxFrames: Int = 2048) {
+class SpatialStageV023(val sampleRate: Int, val maxFrames: Int = 2048) : StageBus {
     companion object {
         const val MAX_VOICES = 8
         const val SUB_BLOCK = 64
@@ -79,21 +79,21 @@ class SpatialStageV023(val sampleRate: Int, val maxFrames: Int = 2048) {
     @Volatile private var renderedCueMask = 0
     @Volatile private var lastCueSound: IntArray = IntArray(0)
 
-    val isEnabled: Boolean get() = enabled
+    override val isEnabled: Boolean get() = enabled
 
-    fun style(): AtmosphereStyle? = AtmosphereStyle.entries.getOrNull(styleOrdinal)
+    override fun style(): AtmosphereStyle? = AtmosphereStyle.entries.getOrNull(styleOrdinal)
 
-    fun setStyle(style: AtmosphereStyle?) {
+    override fun setStyle(style: AtmosphereStyle?) {
         styleOrdinal = style?.ordinal ?: -1
     }
 
     /** Enabling starts the stage; disabling is immediate (next block is exact digital silence). */
-    fun setEnabled(on: Boolean) {
+    override fun setEnabled(on: Boolean) {
         enabled = on
         if (!on) clearState()
     }
 
-    fun reset() = clearState()
+    override fun reset() = clearState()
 
     private fun clearState() {
         for (v in voices) {
@@ -112,7 +112,7 @@ class SpatialStageV023(val sampleRate: Int, val maxFrames: Int = 2048) {
      * cue was accepted. If all voices are busy the oldest voice is stolen (bounded polyphony,
      * never a denial of a musical event; the stolen voice is counted).
      */
-    fun trigger(soundOrdinal: Int, movementOrdinal: Int, gain: Float, phase: Float, seed: Int): Boolean {
+    override fun trigger(soundOrdinal: Int, movementOrdinal: Int, gain: Float, phase: Float, seed: Int): Boolean {
         if (!enabled) return false
         val sound = StageSound.entries.getOrNull(soundOrdinal) ?: return false
         val movement = StageMovement.entries.getOrNull(movementOrdinal) ?: StageMovement.CENTER_BURST
@@ -154,7 +154,7 @@ class SpatialStageV023(val sampleRate: Int, val maxFrames: Int = 2048) {
      * Renders the stage bus (dry stage voices + single reverb return) into [outL]/[outR].
      * Returns the sample peak of the block. Allocation-free.
      */
-    fun render(outL: FloatArray, outR: FloatArray, frames: Int): Float {
+    override fun render(outL: FloatArray, outR: FloatArray, frames: Int): Float {
         val n = min(frames, maxFrames)
         if (!enabled) {
             for (i in 0 until n) { outL[i] = 0f; outR[i] = 0f }
@@ -281,17 +281,17 @@ class SpatialStageV023(val sampleRate: Int, val maxFrames: Int = 2048) {
         return peak
     }
 
-    fun activeVoices(): Int = activeCount
-    fun lastBlockPeak(): Float = blockPeak
-    fun lastBlockRms(): Float = blockRms
-    fun lastSoundKind(): Int = lastSoundOrdinal
-    fun lastMovementKind(): Int = lastMovementOrdinal
-    fun cuesPlayedCount(): Long = cuesPlayed
-    fun cuesCompletedCount(): Long = cuesCompleted
-    fun cuesDroppedCount(): Long = cuesDropped
+    override fun activeVoices(): Int = activeCount
+    override fun lastBlockPeak(): Float = blockPeak
+    override fun lastBlockRms(): Float = blockRms
+    override fun lastSoundKind(): Int = lastSoundOrdinal
+    override fun lastMovementKind(): Int = lastMovementOrdinal
+    override fun cuesPlayedCount(): Long = cuesPlayed
+    override fun cuesCompletedCount(): Long = cuesCompleted
+    override fun cuesDroppedCount(): Long = cuesDropped
 
     /** Bit mask (bit i = StageSound ordinal i) of the sounds that contributed in the last block. */
-    fun renderedSoundMask(): Int = renderedCueMask
+    override fun renderedSoundMask(): Int = renderedCueMask
 
     /** Distance / air-absorption helper used by tests (reuses the same SpatialUnit bounds). */
     fun distanceGain(distance: Float): Float = 1f / (1f + 0.5f * DspMath.clamp(distance, 0f, 1f))
