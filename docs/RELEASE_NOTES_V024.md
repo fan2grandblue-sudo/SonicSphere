@@ -1,6 +1,6 @@
 # Notes de version — Sonic Sphere v0.24.0-alpha01 « Spatialisation SMART réelle + refonte de la direction artistique sonore »
 
-**Date :** 28 décembre 2026 (UTC) · **Type :** pré-release de test GitHub · **versionCode :** 31 · **versionName :** `0.24.0-alpha01`
+**Date :** 28 décembre 2026 (travaux) · publication le 29 décembre 2026 à 01:47 UTC · **Type :** pré-release de test GitHub · **versionCode :** 31 · **versionName :** `0.24.0-alpha01`
 **APK :** `SonicSphere.apk`, **144 558 045 octets**, SHA-256 `e48609168bba2c892455546ee94786f3ae7edb029fc42bed3f144b3f09eadcf2` (Release signé v2, `arm64-v8a`, Android 10–15 / API 29–35).
 **Fiche complète :** [docs/releases/v0.24.0-alpha01.md](releases/v0.24.0-alpha01.md) · **Audit :** [docs/AUDIT_V024.md](AUDIT_V024.md) · **Tests :** [docs/TEST_REPORT_V024.md](TEST_REPORT_V024.md).
 
