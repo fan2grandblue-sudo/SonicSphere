@@ -1,6 +1,6 @@
 # Notes de version — Sonic Sphere v0.25.0-alpha01 « SMART traite la musique : largeur, profondeur, focus, transitions, basses, dynamique »
 
-**Date :** 29 décembre 2026 (travaux et publication UTC) · **Type :** pré-release de test GitHub · **versionCode :** 32 · **versionName :** `0.25.0-alpha01`
+**Date :** 29 décembre 2026 (travaux ; publication le 29 décembre 2026 à 04:24 UTC) · **Type :** pré-release de test GitHub · **versionCode :** 32 · **versionName :** `0.25.0-alpha01`
 **APK :** `SonicSphere.apk`, **144 689 117 octets**, SHA-256 `62abe0909f812529f69d1e17a11d45a0b5cb10f08222ad5e7e951c46ab00e2d1` (Release signé v2, `arm64-v8a`, Android 10–15 / API 29–35).
 **Fiche complète :** [docs/releases/v0.25.0-alpha01.md](releases/v0.25.0-alpha01.md) · **Audit :** [docs/AUDIT_V025.md](AUDIT_V025.md) · **Tests :** [docs/TEST_REPORT_V025.md](TEST_REPORT_V025.md) · **A/B :** [docs/AB_COMPARISONS_V025.md](AB_COMPARISONS_V025.md) · **Mesures :** [docs/measurements/v025/](measurements/v025/README.md).
 

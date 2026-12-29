@@ -59,7 +59,7 @@ Installation de la version de test :
 <!-- RELEASE-CURRENT-START -->
 ## Dernière version publiée
 
-**Version publiée : `0.25.0-alpha01`** · **Date de publication : 2026-12-29** (29 décembre 2026 UTC) · **versionCode : 32**
+**Version publiée : `0.25.0-alpha01`** · **Date de publication : 2026-12-29** (29 décembre 2026, 04:24 UTC) · **versionCode : 32**
 
 **Release GitHub :** [v0.25.0-alpha01 — pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.25.0-alpha01) · **Notes de version :** [notes détaillées](docs/RELEASE_NOTES_V025.md) · [fiche de release](docs/releases/v0.25.0-alpha01.md) · [validation Pixel 6a](docs/PIXEL6A_VALIDATION_V025.md) · [audit v0.25](docs/AUDIT_V025.md)
 
