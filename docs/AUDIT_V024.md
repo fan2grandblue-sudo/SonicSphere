@@ -1,6 +1,6 @@
 # Audit — Sonic Sphere v0.24.0-alpha01 « Spatialisation SMART réelle + refonte de la direction artistique sonore »
 
-**Date :** 28 décembre 2026 (UTC) · **Branche :** `v0.24.0-alpha01` · **Commit de code :** voir fiche de release [docs/releases/v0.24.0-alpha01.md](releases/v0.24.0-alpha01.md) · **Tag :** `v0.24.0-alpha01`
+**Date :** 28 décembre 2026 (UTC) · **Branche :** `v0.24.0-alpha01` · **Commit de code :** `72d8c3c0713db129804d6d530c89c0b5a0d8a8a3` (+ complément pont/UI `82db16eacf1b4a8930b7303dbbc1faa5efea2a58`) · **Merge `--no-ff` sur `main` :** `2cca86fd96853ceb0ffe01d2c66def563ac8ef42` · **Tag :** `v0.24.0-alpha01` (commit de documentation de release au-dessus du merge) · **Fiche :** [docs/releases/v0.24.0-alpha01.md](releases/v0.24.0-alpha01.md)
 **Méthode :** lecture du code et des documents, exécution de la suite JVM complète (588 tests) et des 3 bancs v0.24, vérification de l'APK Release (`sha256sum`, `apksigner verify`, `aapt2 dump badging`), contrôle automatique du README (`scripts/check_readme_release.py`). **Aucune écoute réelle, aucun test Pixel 6a / Android 16, aucun test instrumenté, aucun émulateur.**
 
 ## 1. Verdict
@@ -64,9 +64,10 @@ Documents complémentaires : [AUDIT_SPATIAL_V024.md](AUDIT_SPATIAL_V024.md), [MU
 
 ## 5. Publication et vérifications
 
-- **Branche de travail :** `v0.24.0-alpha01` créée depuis la branche de session (partie de `main` à jour `7023045`), poussée sur `origin`.
-- **PR vers `main` :** tentative → **403 attendu** (le jeton `GH_TOKEN` ne porte pas `pull_requests: write`), comme en v0.23 ; méthode de repli sans réécriture : merge `--no-ff` de `v0.24.0-alpha01` dans `main`, poussé sur `main`.
-- **Tag :** `v0.24.0-alpha01` sur le commit de merge `main`.
+- **Branche de travail :** `v0.24.0-alpha01` créée depuis `main` à jour (`7023045`), commit de code `72d8c3c0713db129804d6d530c89c0b5a0d8a8a3` (121 fichiers : code, tests, documentation, mesures v0.24, 28 Mo), poussée sur `origin`.
+- **PR vers `main` :** tentative le 28 décembre 2026 → **HTTP 403** « Resource not accessible by personal access token » (le jeton `GH_TOKEN` ne porte pas `pull_requests: write`), comme en v0.23 ; méthode de repli sans réécriture : merge `--no-ff` de `v0.24.0-alpha01` dans `main` (`2cca86fd96853ceb0ffe01d2c66def563ac8ef42`), poussé sur `main`.
+- **Complément :** le pont `EngineHub` et les écrans `PlasmaScreen` / `SmartImmersivePanel` (57 insertions), présents dans le worktree et dans l'APK mais oubliés dans le premier `git add`, ont été commités juste après sur `main` (`82db16eacf1b4a8930b7303dbbc1faa5efea2a58`).
+- **Tag :** `v0.24.0-alpha01` sur le commit de documentation de release (au-dessus de `82db16eacf1b4a8930b7303dbbc1faa5efea2a58`, sur `main`).
 - **Pré-release GitHub :** `v0.24.0-alpha01` (`prerelease = true`), assets `SonicSphere.apk` (144 558 045 octets) et `SonicSphere.apk.sha256`, SHA-256 `e48609168bba2c892455546ee94786f3ae7edb029fc42bed3f144b3f09eadcf2`, digest GitHub identique.
 - **APK :** Release signé v2 (RSA 4096, CN=Sonic Sphere, certificat SHA-256 `0d06d943ca9a2075a5752382d4e36594ead65d6f583974f380d643f30d4a0df7`), non debuggable, `com.sonicsphere`, versionCode 31, versionName `0.24.0-alpha01`, minSdk 29, targetSdk 35, `arm64-v8a`.
 - **README :** bloc « Dernière version publiée » synchronisé (version, date 2026-12-28, versionCode 31, lien direct APK, SHA-256, taille), section « Installer sur Android » mise à jour, section « Nouveautés v0.24.0-alpha01 », anciennes versions et liens conservés (v0.23, v0.21, … v0.17, release officielle v0.10).
