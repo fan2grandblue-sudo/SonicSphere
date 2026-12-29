@@ -1,0 +1,19 @@
+SSSCORE 1
+track	structured_track_16s
+duration_ms	16000
+source	preanalysis
+confidence	0.417
+events	12
+640	SECTION	INSTRUMENTAL	0.478	0	preanalysis
+6208	TRANSITION	DROP	0.950	0	preanalysis
+6464	SECTION	DROP	0.371	0	preanalysis
+6464	ENERGY	RISE	0.695	0	preanalysis
+6528	ENERGY	RISE	0.881	0	preanalysis
+6592	ENERGY	RISE	0.897	0	preanalysis
+6656	ENERGY	RISE	0.909	0	preanalysis
+8704	SECTION	INSTRUMENTAL	0.448	0	preanalysis
+8704	ENERGY	RISE	0.459	0	preanalysis
+8768	ENERGY	RISE	0.490	0	preanalysis
+8832	ENERGY	RISE	0.520	0	preanalysis
+8896	ENERGY	RISE	0.550	0	preanalysis
+checksum	615c8ed5f6c02e6
