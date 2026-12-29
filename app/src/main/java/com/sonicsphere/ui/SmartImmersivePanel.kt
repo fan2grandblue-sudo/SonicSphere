@@ -316,17 +316,17 @@ fun SmartImmersiveV020Panel(
         StatRow("CINEMATIC", "Mise en scène spatiale du morceau : montée → expansion progressive, refrain → ouverture, break → recentrage, drop → impact spatial (expansion + profondeur + focus bref, aucun son ajouté), respiration lente pilotée par la musique, voix recentrée")
         StatRow("DREAMSCAPE", "Focus et mouvement organique sur la musique : Spherical Focus, Focus Rotation, Instrument Journey, Perspective Shifting ; phase avancée par l'activité musicale, inversée aux cuts, figée dans le calme ; voix jamais décentrée")
         // -------- v0.25: three identities process the music itself (no added sound) --------
-        Text("Identités musicales (v0.25) — la musique est traitée, aucun son n'est ajouté", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+        Text("Scène spatiale (v0.26) — la musique est traitée, aucun son n'est ajouté", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
         StatRow("Voie active", diag.v025Path.ifBlank { "—" })
         StatRow("Moment musical · confiance", if (diag.v025Moment.isBlank()) "—" else "${diag.v025Moment} · ${(diag.v025MomentConfidence * 100).roundToInt()} % · section ${diag.v025Section.ifBlank { "—" }}")
         StatRow("Mouvement", diag.v025Movement.ifBlank { "Aucun" })
         StatRow("Largeur demandée → appliquée", "%+.2f → %+.2f".format(diag.v025WidthRequested, diag.v025AppliedWidth))
         StatRow("Profondeur demandée → appliquée", "%.2f → %.2f".format(diag.v025DepthRequested, diag.v025AppliedDepth))
-        StatRow("Focus demandé → appliqué", "%+.2f → %+.2f · niveau %d · %s".format(diag.v025FocusRequested, diag.v025AppliedFocus, diag.v025FocusLevel, diag.v025FocusElement.ifBlank { "—" }))
-        StatRow("Sphérique demandé → appliqué", "%.2f → %.2f".format(diag.v025SphericalRequested, diag.v025AppliedSpherical))
-        StatRow("Réverbération partagée demandée → appliquée", "%.3f → %.3f".format(diag.v025ReverbRequested, diag.v025AppliedReverb))
+        StatRow("Position du champ (azimut) demandée → appliquée", "%+.2f → %+.2f · niveau %d · %s".format(diag.v025FocusRequested, diag.v025AppliedFocus, diag.v025FocusLevel, diag.v025FocusElement.ifBlank { "—" }))
+        StatRow("Sphère (décorrélation) demandée → appliquée", "%.2f → %.2f".format(diag.v025SphericalRequested, diag.v025AppliedSpherical))
+        StatRow("Réverbération (dB, sans basses) demandée → appliquée", "%.1f → %.1f".format(diag.v025ReverbRequested, diag.v025AppliedReverb))
         StatRow("Basses demandées → appliquées", "%+.1f dB → %+.1f dB".format(diag.v025BassRequestedDb, diag.v025AppliedBassDb))
-        StatRow("Protection voix", if (diag.v025ProtectVoice) "active : largeur, profondeur, focus et réverb bornés, voix au centre" else "non nécessaire")
+        StatRow("Protection voix", if (diag.v025ProtectVoice) "active : centre sec au centre, scène réduite autour (jamais coupée)" else "non nécessaire")
         StatRow("Focus Engine", "niveau ${diag.v025FocusLevel} · ${diag.v025FocusElement.ifBlank { "—" }} · confiance ${(diag.v025FocusConfidence * 100).roundToInt()} %")
         StatRow("Raison du focus", diag.v025FocusReason.ifBlank { "—" })
         StatRow("Raison des basses (Bass Intelligence)", diag.v025BassReason.ifBlank { "—" })
@@ -336,7 +336,7 @@ fun SmartImmersiveV020Panel(
         StatRow("Blocs · neutres · trims · réductions garde", "${diag.v025Blocks} · ${diag.v025NeutralBlocks} · ${diag.v025TrimmedBlocks} · ${diag.v025GuardianReductions}")
         StatRow("Raison du directeur", diag.v025DirectiveReason.ifBlank { "—" })
         Text(
-            "v0.25 : les trois identités (DIRECTOR, CINEMATIC, DREAMSCAPE) transforment le signal musical lui-même dans MusicSpatialStageV025 (largeur M/S par bandes au-dessus de 180 Hz, focus panoramique, profondeur par réflexions précoces et réverbération partagée, basses < 180 Hz, respiration lente). Aucun son, bruitage, texture ou nappe n'est ajouté ; le bus d'ambiance v0.22 et la bibliothèque de 59 sons sont déconnectés du chemin SMART. Le Focus Engine estime une priorité (niveau 1 global ; niveau 2 : bande > 2,5 kHz seulement ; le niveau 3 « séparation de sources » reste une étude non intégrée). L'Audio Quality Guardian surveille crête, true-peak estimé, équilibre G/D, largeur, dynamique, basses et bande voix/aigus, et ramène au traitement neutre en cas de doute. True-peak estimé par interpolation de Hermite ×4 ; aucune écoute humaine ni mesure sur appareil n'est incluse dans ces diagnostics.",
+            "v0.26 : les trois identités (DIRECTOR, CINEMATIC, DREAMSCAPE) transforment le signal musical lui-même dans MusicSpatialStageV026. Le centre (voix, basse, caisse claire) reste sec et au centre ; la scène autour de lui (champ latéral + ambiance décorrélée) est élargie, profonde (réflexions précoces + réverbération sans basses) et positionnée par des indices binauraux (ITD jusqu'à 0,42 ms, ILD 1,2 dB + ombre de tête 16 kHz → 2,2 kHz sur le canal opposé). DIRECTOR reste naturel et immobile ; CINEMATIC ouvre large et profond ; DREAMSCAPE fait orbiter le champ autour de l'auditeur (~0,1 Hz). Aucun son, bruitage, texture ou nappe n'est ajouté ; la bibliothèque de 59 sons est déconnectée du chemin SMART. Focus Engine : niveau 1 = champ complet > 180 Hz ; niveau 2 = champ aigu > 1,4 kHz seul ; niveau 3 (séparation de sources) = étude non intégrée. Bass Intelligence commune : 0 dB ou coupure prudente, jamais de boost. L'Audio Quality Guardian surveille crête, true-peak estimé, équilibre G/D, largeur (side, corrélation), dynamique, basses et centre, et ramène au traitement neutre en cas de doute. True-peak estimé par interpolation de Hermite ×4 ; aucune écoute humaine ni mesure sur appareil n'est incluse dans ces diagnostics.",
             style = MaterialTheme.typography.labelSmall,
             color = SonicColors.TextSecondary,
         )

@@ -340,9 +340,10 @@ class EngineHub private constructor(private val appContext: Context) {
     // ------------------------------------------------------------------ engine
     val engine = EngineCore(SAMPLE_RATE, 2048)
     val telemetry: EngineTelemetry get() = engine.telemetry
-    // v0.25: enableSpatialV025 = true -> the three SMART identities process the music itself
-    // (MusicSpatialStageV025); no added sound is rendered on this path.
-    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = true).also {
+    // v0.26: enableSpatialV026 = true -> the three SMART identities process the music itself
+    // (MusicSpatialStageV026: scène binaurale, centre sec préservé); no added sound is rendered.
+    // v0.25 (enableSpatialV025) is kept in the code and its tests, but not used by the app path.
+    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = true).also {
         it.aiHost.attach(YamnetMusicModel(appContext))
         // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), loaded lazily off the audio thread.
         it.musicAi.attach(Clap2EmotionEngine(appContext))
@@ -886,9 +887,9 @@ class EngineHub private constructor(private val appContext: Context) {
      * applied (audio-thread telemetry) and what the Audio Quality Guardian measured.
      */
     private fun updateV025Diagnostics(nowMs: Long, on: Boolean) {
-        val d = smart.spatialDirective
-        val st = smart.spatialTelemetry
-        val rep = smart.spatialSystem.director.guardian.lastReport
+        val d = smart.spatialDirectiveV026
+        val st = smart.spatialTelemetryV026
+        val rep = smart.spatialSystem26.director.guardian.lastReport
         val blocks = if (on && st != null) st.blocks else 0L
         val active = on && d.active
         val applied = active && !d.neutral && blocks > 0L
@@ -903,10 +904,10 @@ class EngineHub private constructor(private val appContext: Context) {
             ).joinToString(", ")
             else -> ""
         }
-        val requested = if (active) "largeur %+.2f · profondeur %.2f · focus %+.2f (%s) · sphérique %.2f · réverb %.3f · basses %+.1f dB".format(
-            d.width, d.depth, d.focusX, if (d.focusBand) "bande > 2,5 kHz" else "global", d.spherical, d.reverb, d.bassGainDb) else ""
-        val rendered = if (st != null && blocks > 0L) "largeur %+.2f · profondeur %.2f · focus %+.2f · sphérique %.2f · réverb %.3f · basses %+.1f dB".format(
-            st.appliedWidth, st.appliedDepth, st.appliedFocus, st.appliedSpherical, st.appliedReverb, st.appliedBassDb) else ""
+        val requested = if (active) "largeur %.2f · profondeur %.2f · azimut %+.2f (%s) · sphère %.2f · réverb %.1f dB · basses %+.1f dB".format(
+            d.width, d.depth, d.azimuth, if (d.narrowFocus) "champ aigu > 1,4 kHz" else "champ complet > 180 Hz", d.spread, d.reverbDb, d.bassTrimDb) else ""
+        val rendered = if (st != null && blocks > 0L) "largeur %.2f · profondeur %.2f · azimut %+.2f · sphère %.2f · réverb %.1f dB · basses %+.1f dB".format(
+            st.appliedWidth, st.appliedDepth, st.appliedAzimuth, st.appliedSpread, st.appliedReverbDb, st.appliedBassDb) else ""
         atmosphereDiag = AtmosphereDiagnostics(
             selectedStyle = smartConfig.atmosphereStyle,
             appliedStyle = if (active) d.style else null,
@@ -914,7 +915,7 @@ class EngineHub private constructor(private val appContext: Context) {
             requestedActive = on,
             busEnabled = active,
             busActive = applied && growing,
-            analysisSource = if (on) "Directeur v0.25 : Focus Engine + Bass Intelligence + structure (musique traitée, aucun son ajouté)" else "SMART arrêté ou ambiance désactivée",
+            analysisSource = if (on) "Directeur v0.26 : scène binaurale (ITD/ILD/ombre de tête) + Focus Engine + Bass Intelligence (musique traitée, aucun son ajouté)" else "SMART arrêté ou ambiance désactivée",
             analysisConfidence = d.momentConfidence,
             usesLocalFallback = true,
             phase = when {
@@ -934,8 +935,8 @@ class EngineHub private constructor(private val appContext: Context) {
             requestedLayerGains = requested,
             renderedLayerGains = rendered,
             activeBlocks = blocks,
-            stageMode = "v0.25 (musique traitée) · couches doublons retirées : ${v025StrippedLayers.ifBlank { "aucune" }}",
-            v025Path = "MusicSpatialStageV025 (EngineCore) · aucun bus de sons ajoutés",
+            stageMode = "v0.26 (musique traitée, scène binaurale) · couches doublons retirées : ${v025StrippedLayers.ifBlank { "aucune" }}",
+            v025Path = "MusicSpatialStageV026 (EngineCore) · centre sec préservé + champ binaural · aucun bus de sons ajoutés",
             v025Moment = d.moment,
             v025MomentConfidence = d.momentConfidence,
             v025Section = d.section,
@@ -956,16 +957,16 @@ class EngineHub private constructor(private val appContext: Context) {
             v025BassHeavy = d.bassHeavy,
             v025WidthRequested = d.width,
             v025DepthRequested = d.depth,
-            v025FocusRequested = d.focusX,
-            v025SphericalRequested = d.spherical,
-            v025ReverbRequested = d.reverb,
-            v025BassRequestedDb = d.bassGainDb,
+            v025FocusRequested = d.azimuth,
+            v025SphericalRequested = d.spread,
+            v025ReverbRequested = d.reverbDb,
+            v025BassRequestedDb = d.bassTrimDb,
             v025ProtectVoice = d.protectVoice,
             v025AppliedWidth = if (active && st != null) st.appliedWidth else 0f,
             v025AppliedDepth = if (active && st != null) st.appliedDepth else 0f,
-            v025AppliedFocus = if (active && st != null) st.appliedFocus else 0f,
-            v025AppliedSpherical = if (active && st != null) st.appliedSpherical else 0f,
-            v025AppliedReverb = if (active && st != null) st.appliedReverb else 0f,
+            v025AppliedFocus = if (active && st != null) st.appliedAzimuth else 0f,
+            v025AppliedSpherical = if (active && st != null) st.appliedSpread else 0f,
+            v025AppliedReverb = if (active && st != null) st.appliedReverbDb else 0f,
             v025AppliedBassDb = if (active && st != null) st.appliedBassDb else 0f,
             v025OutPeak = if (active && st != null) st.outPeak else 0f,
             v025InPeak = if (active && st != null) st.inPeak else 0f,
@@ -975,7 +976,7 @@ class EngineHub private constructor(private val appContext: Context) {
             v025DriftDb = if (active && st != null) st.driftDb else 0f,
             v025RmsDeltaDb = if (active && st != null) st.rmsDeltaDb else 0f,
             v025BassDeltaDb = if (active && st != null) st.bassBandDeltaDb else 0f,
-            v025RestDeltaDb = if (active && st != null) st.restBandDeltaDb else 0f,
+            v025RestDeltaDb = if (active && st != null) st.centreDeltaDb else 0f,
             v025Blocks = blocks,
             v025NeutralBlocks = if (on && st != null) st.neutralBlocks else 0L,
             v025TrimmedBlocks = if (on && st != null) st.trimmedBlocks else 0L,
@@ -1319,8 +1320,8 @@ class EngineHub private constructor(private val appContext: Context) {
             lastAtmoPushed = false
             // Directive computed by the last smart.tick() -> audio thread, then refresh the telemetry
             // snapshot that the next tick will read (control thread only).
-            engine.setMusicSpatial(smart.spatialDirective)
-            smart.spatialTelemetry = engine.musicSpatialTelemetry()
+            engine.setMusicSpatialV026(smart.spatialDirectiveV026)
+            smart.spatialTelemetryV026 = engine.musicSpatialTelemetryV026()
             updateV025Diagnostics(now, true)
         } else if (atmoOn) {
         // ---- legacy added-sound paths (v0.20-v0.24), kept for the published contracts and benches, never executed.
@@ -1388,8 +1389,9 @@ class EngineHub private constructor(private val appContext: Context) {
                 stageQueueStyle = null
                 lastStagePushed = false
             }
+            engine.setMusicSpatialV026(null)
             engine.setMusicSpatial(null)
-            smart.spatialTelemetry = null
+            smart.spatialTelemetryV026 = null
             if (lastAtmoPushed) {
                 engine.setAtmosphere(false, null)
                 // Stop right now on the control thread side too: the next engine block is silent.
@@ -1993,8 +1995,9 @@ class EngineHub private constructor(private val appContext: Context) {
                     message = "SMART Immersive activé : ${smartConfig.atmosphereStyle.displayName}"
                 } else {
                     engine.setAtmosphere(false, null)
+                    engine.setMusicSpatialV026(null)
                     engine.setMusicSpatial(null)
-                    smart.spatialTelemetry = null
+                    smart.spatialTelemetryV026 = null
                     lastAtmoPushed = false
                     diagLastEnabled = false
                     message = "SMART Immersive désactivé : musique d'origine, sans ajout sonore"
