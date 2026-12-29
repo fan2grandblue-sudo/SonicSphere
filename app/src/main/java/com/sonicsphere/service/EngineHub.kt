@@ -340,11 +340,11 @@ class EngineHub private constructor(private val appContext: Context) {
     // ------------------------------------------------------------------ engine
     val engine = EngineCore(SAMPLE_RATE, 2048)
     val telemetry: EngineTelemetry get() = engine.telemetry
-    // v0.27: enableSpatialV027 = true -> the three SMART identities drive the EXISTING spatial
-    // engines on the whole bass-free music (MusicSpatialStageV027: orbite binaurale, largeur
+    // v0.28: enableSpatialV028 = true -> the three SMART identities drive the EXISTING spatial
+    // engines on the whole bass-free music (MusicSpatialStageV028: orbite binaurale, largeur
     // Immersive, profondeur/réverbération, basses indépendantes); no added sound is rendered.
     // v0.25 and v0.26 are kept in the code and their tests, but not used by the app path.
-    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV027 = true).also {
+    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = true).also {
         it.aiHost.attach(YamnetMusicModel(appContext))
         // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), loaded lazily off the audio thread.
         it.musicAi.attach(Clap2EmotionEngine(appContext))
@@ -883,15 +883,15 @@ class EngineHub private constructor(private val appContext: Context) {
     }
 
     /**
-     * v0.27: control-thread diagnostics of the three music-spatial identities. Nothing is added to
+     * v0.28: control-thread diagnostics of the three music-spatial identities. Nothing is added to
      * the music: the snapshot separates what was requested (raw), what was accepted (after
      * ceilings / guardian trim), what the audio thread really applied, and why it was reduced or
      * neutralised.
      */
     private fun updateV025Diagnostics(nowMs: Long, on: Boolean) {
-        val d = smart.spatialDirectiveV027
-        val st = smart.spatialTelemetryV027
-        val rep = smart.spatialSystem27.director.guardian.lastReport
+        val d = smart.spatialDirectiveV028
+        val st = smart.spatialTelemetryV028
+        val rep = smart.spatialSystem28.director.guardian.lastReport
         val blocks = if (on && st != null) st.blocks else 0L
         val active = on && d.active
         val applied = active && !d.neutral && blocks > 0L
@@ -924,7 +924,7 @@ class EngineHub private constructor(private val appContext: Context) {
             requestedActive = on,
             busEnabled = active,
             busActive = applied && growing,
-            analysisSource = if (on) "Directeur v0.27 : moteurs spatiaux existants (SpatialUnit, ImmersiveUnit, ReverbUnit) pilotés sur tout le morceau hors basses (orbite/voix comprise) + Focus Engine + Bass Intelligence (musique traitée, aucun son ajouté)" else "SMART arrêté ou ambiance désactivée",
+            analysisSource = if (on) "Directeur v0.28 : moteurs spatiaux existants (SpatialUnit, ImmersiveUnit, ReverbUnit) pilotés sur tout le morceau hors basses (orbite/voix comprise) + Focus Engine + Bass Intelligence (musique traitée, aucun son ajouté)" else "SMART arrêté ou ambiance désactivée",
             analysisConfidence = d.momentConfidence,
             usesLocalFallback = true,
             phase = when {
@@ -944,8 +944,8 @@ class EngineHub private constructor(private val appContext: Context) {
             requestedLayerGains = requested,
             renderedLayerGains = rendered,
             activeBlocks = blocks,
-            stageMode = "v0.27 (moteurs spatiaux existants sur tout le morceau hors basses) · couches doublons retirées : ${v025StrippedLayers.ifBlank { "aucune" }}",
-            v025Path = "MusicSpatialStageV027 (EngineCore) · mix sec/transformé réel (orbite + largeur + profondeur + réverb) · basses indépendantes · aucun bus de sons ajoutés",
+            stageMode = "v0.28 (moteurs spatiaux existants sur tout le morceau hors basses) · couches doublons retirées : ${v025StrippedLayers.ifBlank { "aucune" }}",
+            v025Path = "MusicSpatialStageV028 (EngineCore) · mix sec/transformé réel (orbite + largeur + profondeur + réverb) · basses indépendantes · aucun bus de sons ajoutés",
             v025Moment = d.moment,
             v025MomentConfidence = d.momentConfidence,
             v025Section = d.section,
@@ -1352,8 +1352,8 @@ class EngineHub private constructor(private val appContext: Context) {
             lastAtmoPushed = false
             // Directive computed by the last smart.tick() -> audio thread, then refresh the telemetry
             // snapshot that the next tick will read (control thread only).
-            engine.setMusicSpatialV027(smart.spatialDirectiveV027)
-            smart.spatialTelemetryV027 = engine.musicSpatialTelemetryV027()
+            engine.setMusicSpatialV028(smart.spatialDirectiveV028)
+            smart.spatialTelemetryV028 = engine.musicSpatialTelemetryV028()
             updateV025Diagnostics(now, true)
         } else if (atmoOn) {
         // ---- legacy added-sound paths (v0.20-v0.24), kept for the published contracts and benches, never executed.
@@ -1422,10 +1422,10 @@ class EngineHub private constructor(private val appContext: Context) {
                 lastStagePushed = false
             }
             engine.setMusicSpatialV026(null)
-            engine.setMusicSpatialV027(null)
+            engine.setMusicSpatialV028(null)
             engine.setMusicSpatial(null)
             smart.spatialTelemetryV026 = null
-            smart.spatialTelemetryV027 = null
+            smart.spatialTelemetryV028 = null
             if (lastAtmoPushed) {
                 engine.setAtmosphere(false, null)
                 // Stop right now on the control thread side too: the next engine block is silent.
@@ -2030,10 +2030,10 @@ class EngineHub private constructor(private val appContext: Context) {
                 } else {
                     engine.setAtmosphere(false, null)
                     engine.setMusicSpatialV026(null)
-                    engine.setMusicSpatialV027(null)
+                    engine.setMusicSpatialV028(null)
                     engine.setMusicSpatial(null)
                     smart.spatialTelemetryV026 = null
-                    smart.spatialTelemetryV027 = null
+                    smart.spatialTelemetryV028 = null
                     lastAtmoPushed = false
                     diagLastEnabled = false
                     message = "SMART Immersive désactivé : musique d'origine, sans ajout sonore"
