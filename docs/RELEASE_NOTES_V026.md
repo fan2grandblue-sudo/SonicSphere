@@ -1,6 +1,6 @@
 # Notes de version — Sonic Sphere v0.26.0-alpha01 « TRUE 3D SPATIAL PERCEPTION : centre sec + champ binaural »
 
-**Date :** 29 décembre 2026 (travaux ; publication le 29 décembre 2026 à PUBTIME UTC) · **Type :** pré-release de test GitHub · **versionCode :** 33 · **versionName :** `0.26.0-alpha01`
+**Date :** 29 décembre 2026 (travaux ; publication le 29 décembre 2026 à 06:56 UTC) · **Type :** pré-release de test GitHub · **versionCode :** 33 · **versionName :** `0.26.0-alpha01`
 **APK :** `SonicSphere.apk`, **144 771 037 octets**, SHA-256 `9a79e9d2959406fb20a77c91c455e599338c3c16cfce46b5fa85cf7e9bd061b1` (Release signé v2, `arm64-v8a`, Android 10–15 / API 29–35).
 **Fiche complète :** [docs/releases/v0.26.0-alpha01.md](releases/v0.26.0-alpha01.md) · **Audit :** [docs/AUDIT_V026.md](AUDIT_V026.md) · **Tests :** [docs/TEST_REPORT_V026.md](TEST_REPORT_V026.md) · **A/B :** [docs/AB_COMPARISONS_V026.md](AB_COMPARISONS_V026.md) · **Mesures :** [docs/measurements/v026/](measurements/v026/README.md) · **Écoute / Pixel 6a :** [docs/PIXEL6A_VALIDATION_V026.md](PIXEL6A_VALIDATION_V026.md).
 
