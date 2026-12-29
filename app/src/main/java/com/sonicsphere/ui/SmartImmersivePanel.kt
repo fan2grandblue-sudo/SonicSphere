@@ -312,9 +312,34 @@ fun SmartImmersiveV020Panel(
             Text(diag.stageReason, style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary)
         }
         Text("Réglages des styles", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
-        StatRow("DIRECTOR", "Chemin v0.22 inchangé (bus d'ambiance discret, aucun cue) · référence de fidélité")
-        StatRow("CINEMATIC", "Cues événementiels : montée → voile + riser, drop → impact + sub-drop + expansion, break → dispersion, reprise → convergence, cut → traversées L/R alternées, fin de phrase → dissolution · repos en passage calme")
-        StatRow("DREAMSCAPE", "Scènes « pierre dans l'eau calme » (goutte au centre → anneau → verre en spirale → souffle en profondeur → brume radiale → disparition), puis repos · trajectoires complexes")
+        StatRow("DIRECTOR", "Fidélité et prudence : la musique reste la référence · largeur adaptée au passage (+0,14 refrain / instrumental, −0,10 calme, 0 sous voix), profondeur ≤ 0,10, réverb ≤ 0,03, focus 0, aucun mouvement artificiel, basses ±0,4 dB")
+        StatRow("CINEMATIC", "Mise en scène spatiale du morceau : montée → expansion progressive, refrain → ouverture, break → recentrage, drop → impact spatial (expansion + profondeur + focus bref, aucun son ajouté), respiration lente pilotée par la musique, voix recentrée")
+        StatRow("DREAMSCAPE", "Focus et mouvement organique sur la musique : Spherical Focus, Focus Rotation, Instrument Journey, Perspective Shifting ; phase avancée par l'activité musicale, inversée aux cuts, figée dans le calme ; voix jamais décentrée")
+        // -------- v0.25: three identities process the music itself (no added sound) --------
+        Text("Identités musicales (v0.25) — la musique est traitée, aucun son n'est ajouté", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+        StatRow("Voie active", diag.v025Path.ifBlank { "—" })
+        StatRow("Moment musical · confiance", if (diag.v025Moment.isBlank()) "—" else "${diag.v025Moment} · ${(diag.v025MomentConfidence * 100).roundToInt()} % · section ${diag.v025Section.ifBlank { "—" }}")
+        StatRow("Mouvement", diag.v025Movement.ifBlank { "Aucun" })
+        StatRow("Largeur demandée → appliquée", "%+.2f → %+.2f".format(diag.v025WidthRequested, diag.v025AppliedWidth))
+        StatRow("Profondeur demandée → appliquée", "%.2f → %.2f".format(diag.v025DepthRequested, diag.v025AppliedDepth))
+        StatRow("Focus demandé → appliqué", "%+.2f → %+.2f · niveau %d · %s".format(diag.v025FocusRequested, diag.v025AppliedFocus, diag.v025FocusLevel, diag.v025FocusElement.ifBlank { "—" }))
+        StatRow("Sphérique demandé → appliqué", "%.2f → %.2f".format(diag.v025SphericalRequested, diag.v025AppliedSpherical))
+        StatRow("Réverbération partagée demandée → appliquée", "%.3f → %.3f".format(diag.v025ReverbRequested, diag.v025AppliedReverb))
+        StatRow("Basses demandées → appliquées", "%+.1f dB → %+.1f dB".format(diag.v025BassRequestedDb, diag.v025AppliedBassDb))
+        StatRow("Protection voix", if (diag.v025ProtectVoice) "active : largeur, profondeur, focus et réverb bornés, voix au centre" else "non nécessaire")
+        StatRow("Focus Engine", "niveau ${diag.v025FocusLevel} · ${diag.v025FocusElement.ifBlank { "—" }} · confiance ${(diag.v025FocusConfidence * 100).roundToInt()} %")
+        StatRow("Raison du focus", diag.v025FocusReason.ifBlank { "—" })
+        StatRow("Raison des basses (Bass Intelligence)", diag.v025BassReason.ifBlank { "—" })
+        StatRow("Audio Quality Guardian", (if (diag.v025GuardianVeto) "VETO : retour au traitement neutre" else if (diag.v025Neutral) "traitement neutre" else "surveillance active") + (if (diag.v025GuardianReason.isNotBlank()) " · " + diag.v025GuardianReason else ""))
+        StatRow("Contrôles mesurés (garde)", diag.v025GuardianChecks.ifBlank { "—" })
+        StatRow("Gain RMS lent · crête après trim", "%.3f · %.3f FS · entrée %.3f FS".format(diag.v025RmsGain, diag.v025PeakTrim, diag.v025InPeak))
+        StatRow("Blocs · neutres · trims · réductions garde", "${diag.v025Blocks} · ${diag.v025NeutralBlocks} · ${diag.v025TrimmedBlocks} · ${diag.v025GuardianReductions}")
+        StatRow("Raison du directeur", diag.v025DirectiveReason.ifBlank { "—" })
+        Text(
+            "v0.25 : les trois identités (DIRECTOR, CINEMATIC, DREAMSCAPE) transforment le signal musical lui-même dans MusicSpatialStageV025 (largeur M/S par bandes au-dessus de 180 Hz, focus panoramique, profondeur par réflexions précoces et réverbération partagée, basses < 180 Hz, respiration lente). Aucun son, bruitage, texture ou nappe n'est ajouté ; le bus d'ambiance v0.22 et la bibliothèque de 59 sons sont déconnectés du chemin SMART. Le Focus Engine estime une priorité (niveau 1 global ; niveau 2 : bande > 2,5 kHz seulement ; le niveau 3 « séparation de sources » reste une étude non intégrée). L'Audio Quality Guardian surveille crête, true-peak estimé, équilibre G/D, largeur, dynamique, basses et bande voix/aigus, et ramène au traitement neutre en cas de doute. True-peak estimé par interpolation de Hermite ×4 ; aucune écoute humaine ni mesure sur appareil n'est incluse dans ces diagnostics.",
+            style = MaterialTheme.typography.labelSmall,
+            color = SonicColors.TextSecondary,
+        )
         Text(
             "Spatialisation v0.24 : bus de scène dédié (SpatialStageV024) avec panner HRTF-lite paramétrique (panoramique pleine plage, ITD 0,70 ms, ombre de tête, distance −11 dB + absorption de l'air, indice de hauteur, indice arrière simulé), trajectoires plein débattement (dont « pierre dans l'eau »), un seul ReverbUnit partagé pour les envois de scène et gain spatial explicite par cue. " +
                 "Le gain demandé par le directeur est toujours confronté au gain réellement appliqué et à l'énergie latérale mesurée sur le signal rendu. Aucun lit de bruit continu en CINEMATIC / DREAMSCAPE. Aucune prétention au binaural 3D mesuré : le modèle est paramétrique et n'utilise aucun jeu de HRTF mesuré. " +
