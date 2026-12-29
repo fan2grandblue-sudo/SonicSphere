@@ -843,11 +843,30 @@ class EngineHub private constructor(private val appContext: Context) {
             stageCuesCompleted = engine.stageCuesCompleted(),
             stageCuesDropped = engine.stageCuesDropped(),
             stageCuesInWindow = plan?.cuesInWindow ?: 0,
+            stageProfile = plan?.profile ?: "",
+            stageProfileConfidence = plan?.profileConfidence ?: 0f,
+            stageProfileReason = plan?.profileReason ?: "",
+            stageContext = plan?.context ?: "",
+            stageVoicePresent = plan?.voicePresent ?: false,
+            stageBassHeavy = plan?.bassHeavy ?: false,
+            stageSoundCompatibility = plan?.soundCompatibility ?: 0f,
+            stageSoundReason = plan?.soundReason ?: "",
+            stageRefusalReason = plan?.refusalReason ?: "",
+            stageRefusalsTotal = smart.stageV024RefusedTotal(),
+            stageSpatialGainRequested = if (plan != null && plan.spatialGainRequested > 0f) plan.spatialGainRequested else engine.stageSpatialGainRequested(),
+            stageSpatialGainApplied = if (busOn) engine.stageSpatialGainApplied() else 0f,
+            stageSpatialEnergyPct = if (busOn) engine.stageSpatialEnergyPct() else 0f,
+            stagePanSwing = if (busOn) engine.stagePanSwing() else 0f,
+            stageExcursion = if (busOn) engine.stageExcursion() else 0f,
+            stageMaxIldDb = if (busOn) engine.stageMaxIldDb() else 0f,
+            stageBalanceDb = if (busOn) engine.stageBalanceDb() else 0f,
+            stageOutputLevelDb = if (t.stageOutPeak > 1e-6f) 20f * kotlin.math.log10(t.stageOutPeak) else -120f,
+            stageSpatialEngine = plan?.spatialEngine ?: "",
         ).let { d ->
             d.copy(
                 stageMode = when (smartConfig.atmosphereStyle) {
-                    AtmosphereStyle.DREAMSCAPE -> "DREAMSCAPE (scène événementielle)"
-                    AtmosphereStyle.CINEMATIC -> "CINEMATIC (scène événementielle)"
+                    AtmosphereStyle.DREAMSCAPE -> "DREAMSCAPE (scène contextuelle v0.24)"
+                    AtmosphereStyle.CINEMATIC -> "CINEMATIC (scène contextuelle v0.24)"
                     AtmosphereStyle.DIRECTOR -> "DIRECTOR (bus d'ambiance v0.22)"
                 },
             )
@@ -1183,7 +1202,7 @@ class EngineHub private constructor(private val appContext: Context) {
             while (stageCueQueue.isNotEmpty() && stageCueQueue.peek().atMs <= now) {
                 val c = stageCueQueue.poll()
                 val phase = ((c.seed.toLong() * 2654435761L) and 0xFFFFL).toFloat() / 65536f
-                engine.triggerStageCue(c.sound.ordinal, c.movement.ordinal, c.gain, phase, c.seed)
+                engine.triggerStageCue(c.sound.ordinal, c.movement.ordinal, c.gain, phase, c.seed, c.spatialGain)
             }
             while (stageCueQueue.isNotEmpty() && now - stageCueQueue.peek().atMs > 2_500L) stageCueQueue.poll()
             updateStageDiagnostics(stagePlan, now)

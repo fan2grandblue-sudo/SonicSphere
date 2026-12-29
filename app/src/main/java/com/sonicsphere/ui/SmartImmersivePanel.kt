@@ -295,6 +295,19 @@ fun SmartImmersiveV020Panel(
         )
         StatRow("Cues (jouées / terminées / refusées)", "${diag.stageCuesPlayed} / ${diag.stageCuesCompleted} / ${diag.stageCuesDropped} · fenêtre 20 s : ${diag.stageCuesInWindow}")
         StatRow("Musique crête · ducking · limiteur", "%.3f FS · %.2f dB · %.2f dB GR".format(diag.stageMusicPeak, diag.stageDuckDb, diag.limiterGrDb))
+        // -------- v0.24: musical profile, contextual selection, real spatial gain --------
+        Text("Mise en scène contextuelle et spatialisation (v0.24)", style = MaterialTheme.typography.labelSmall, color = SonicColors.Cyan, fontWeight = FontWeight.SemiBold)
+        StatRow("Profil musical détecté", if (diag.stageProfile.isBlank()) "—" else "${diag.stageProfile} · confiance ${(diag.stageProfileConfidence * 100).roundToInt()} %")
+        StatRow("Contexte musical", diag.stageContext.ifBlank { "—" })
+        StatRow("Raison du profil (mesures)", diag.stageProfileReason.ifBlank { "—" })
+        StatRow("Compatibilité du son choisi", if (diag.stageSoundSelected.isBlank()) "—" else "%.2f / 1,00 · seuil 0,56".format(diag.stageSoundCompatibility))
+        StatRow("Raison du choix", diag.stageSoundReason.ifBlank { "—" })
+        StatRow("Refus contextuels", if (diag.stageRefusalReason.isBlank()) "aucun" else "${diag.stageRefusalsTotal} au total · dernier : ${diag.stageRefusalReason}")
+        StatRow("Gain spatial demandé → réellement appliqué", "%.2f → %.2f (panner v0.24, force du style incluse)".format(diag.stageSpatialGainRequested, diag.stageSpatialGainApplied))
+        StatRow("Énergie spatiale mesurée (côté)", "%.1f %% de l'énergie du bus · balayage %.2f · excursion %.2f".format(diag.stageSpatialEnergyPct, diag.stagePanSwing, diag.stageExcursion))
+        StatRow("Écart interaural max · équilibre G/D", "%.1f dB · %.2f dB".format(diag.stageMaxIldDb, diag.stageBalanceDb))
+        StatRow("Niveau de sortie du bus de scène", if (diag.stageOutputLevelDb <= -119f) "—" else "%.1f dBFS".format(diag.stageOutputLevelDb))
+        StatRow("Moteur spatial · état du bus", "${diag.stageSpatialEngine.ifBlank { "—" }} · ${if (diag.stageBusEnabled) "activé" else "désactivé"} · ${if (diag.stageBusActive) "rendu actif" else "silence"}")
         if (diag.stageReason.isNotBlank()) {
             Text(diag.stageReason, style = MaterialTheme.typography.labelSmall, color = SonicColors.TextSecondary)
         }
@@ -303,8 +316,8 @@ fun SmartImmersiveV020Panel(
         StatRow("CINEMATIC", "Cues événementiels : montée → voile + riser, drop → impact + sub-drop + expansion, break → dispersion, reprise → convergence, cut → traversées L/R alternées, fin de phrase → dissolution · repos en passage calme")
         StatRow("DREAMSCAPE", "Scènes « pierre dans l'eau calme » (goutte au centre → anneau → verre en spirale → souffle en profondeur → brume radiale → disparition), puis repos · trajectoires complexes")
         Text(
-            "Spatialisation : moteur existant réutilisé (SpatialUnit : panoramique equal-power avec lit d'oreille lointaine, ITD et ombre de tête ; trajectoires orbitales ; un seul ReverbUnit partagé pour les envois de scène). " +
-                "Aucun lit de bruit continu en CINEMATIC / DREAMSCAPE. Aucune prétention au binaural 3D mesuré. " +
+            "Spatialisation v0.24 : bus de scène dédié (SpatialStageV024) avec panner HRTF-lite paramétrique (panoramique pleine plage, ITD 0,70 ms, ombre de tête, distance −11 dB + absorption de l'air, indice de hauteur, indice arrière simulé), trajectoires plein débattement (dont « pierre dans l'eau »), un seul ReverbUnit partagé pour les envois de scène et gain spatial explicite par cue. " +
+                "Le gain demandé par le directeur est toujours confronté au gain réellement appliqué et à l'énergie latérale mesurée sur le signal rendu. Aucun lit de bruit continu en CINEMATIC / DREAMSCAPE. Aucune prétention au binaural 3D mesuré : le modèle est paramétrique et n'utilise aucun jeu de HRTF mesuré. " +
                 "Les diagnostics ci-dessus sont des instantanés hors temps réel pris sur le thread de contrôle ; la colonne « réellement rendu » vient de la télémétrie du thread audio.",
             style = MaterialTheme.typography.labelSmall,
             color = SonicColors.TextSecondary,
