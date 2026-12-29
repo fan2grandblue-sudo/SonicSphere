@@ -681,6 +681,8 @@ class SmartEngine(
     val enableSpatialV027: Boolean = false,
     /** v0.28: true = Audible Spatialization Breakthrough (MusicSpatialStageV028 + director v0.28, no added sound). */
     val enableSpatialV028: Boolean = false,
+    /** v0.29: true = Audio Stability, Musical Intelligence & Artistic Direction (MusicSpatialStageV029 + director v0.29). */
+    val enableSpatialV029: Boolean = false,
 ) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
@@ -734,6 +736,9 @@ class SmartEngine(
     // v0.28: audible spatialization breakthrough (strong HRTF orbit, side-boost width stage, distinct identities).
     private val spatialSystemV028 = com.sonicsphere.core.stage.SmartSpatialSystemV028(sampleRate)
     @Volatile var spatialTelemetryV028: com.sonicsphere.core.stage.StageTelemetryV028? = null
+    // v0.29: audio stability + musical intelligence + gesture director.
+    private val spatialSystemV029 = com.sonicsphere.core.stage.SmartSpatialSystemV029(sampleRate)
+    @Volatile var spatialTelemetryV029: com.sonicsphere.core.stage.StageTelemetryV029? = null
     private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
@@ -785,6 +790,12 @@ class SmartEngine(
     /** v0.28: current music-spatial system (tests / diagnostics; read on the control thread). */
     val spatialSystem28: com.sonicsphere.core.stage.SmartSpatialSystemV028 get() = spatialSystemV028
 
+    /** v0.29: last music-spatial directive (DIRECTOR / CINEMATIC / DREAMSCAPE). Control thread only. */
+    val spatialDirectiveV029: com.sonicsphere.core.stage.SpatialDirectiveV029 get() = spatialSystemV029.lastDirective
+
+    /** v0.29: current music-spatial system (tests / diagnostics; read on the control thread). */
+    val spatialSystem29: com.sonicsphere.core.stage.SmartSpatialSystemV029 get() = spatialSystemV029
+
     /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
     val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot?
         get() = if (legacyStageV023) stageSystem.lastSnapshot else stageSystemV024.lastSnapshot
@@ -811,6 +822,8 @@ class SmartEngine(
         spatialTelemetryV027 = null
         spatialSystemV028.reset()
         spatialTelemetryV028 = null
+        spatialSystemV029.reset()
+        spatialTelemetryV029 = null
     }
 
     /** v0.17: whether the atmosphere bus is enabled by the user settings. */
@@ -916,6 +929,8 @@ class SmartEngine(
         spatialTelemetryV027 = null
         spatialSystemV028.reset()
         spatialTelemetryV028 = null
+        spatialSystemV029.reset()
+        spatialTelemetryV029 = null
         lastStagePlan = null
         lastEmotion = null
         lastAtmospherePlan = null
@@ -1003,6 +1018,9 @@ class SmartEngine(
             }
             if (enableSpatialV028) {
                 spatialSystemV028.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : aucun traitement spatial (musique d'origine)")
+            }
+            if (enableSpatialV029) {
+                spatialSystemV029.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : traitement neutre, la queue de réverbération décroît naturellement")
             }
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
@@ -1141,6 +1159,14 @@ class SmartEngine(
                 m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
                 style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
                 telemetry = spatialTelemetryV028, nowMs = nowMs,
+            )
+        }
+        // v0.29: audio stability, musical intelligence and gesture direction.
+        if (enableSpatialV029) {
+            spatialSystemV029.update(
+                m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
+                telemetry = spatialTelemetryV029, nowMs = nowMs,
             )
         }
         val candidate = baseCandidate.copy(

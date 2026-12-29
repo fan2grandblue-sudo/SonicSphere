@@ -32,6 +32,9 @@ import com.sonicsphere.core.stage.MusicSpatialStageV027
 import com.sonicsphere.core.stage.MusicSpatialStageV028
 import com.sonicsphere.core.stage.StageTelemetryV027
 import com.sonicsphere.core.stage.StageTelemetryV028
+import com.sonicsphere.core.stage.SpatialDirectiveV029
+import com.sonicsphere.core.stage.MusicSpatialStageV029
+import com.sonicsphere.core.stage.StageTelemetryV029
 import com.sonicsphere.core.stage.SpatialStageV024
 import com.sonicsphere.core.stage.StageBus
 import com.sonicsphere.core.stage.StageTelemetryV025
@@ -339,6 +342,25 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
 
     /** Control thread: snapshot of the v0.28 music stage telemetry (copies the sample snapshot). */
     fun musicSpatialTelemetryV028(): StageTelemetryV028 = musicStageV028.telemetry()
+
+    // ---- v0.29 music spatial stage (Audio Stability & Musical Intelligence: same 180 Hz bass split
+    // and existing engines, no clamp / whole-mix peak trim in the stage, tail-preserving reverb,
+    // gesture director driven by the v0.29 musical state).
+    @Volatile private var musicSpatialV029Pending: SpatialDirectiveV029? = null
+    private val musicStageV029 = MusicSpatialStageV029(sampleRate, maxFrames)
+
+    /** Control thread: sets the v0.29 music spatial directive (null or inactive = exact passthrough). */
+    fun setMusicSpatialV029(d: SpatialDirectiveV029?) {
+        musicSpatialV029Pending = d
+    }
+
+    val musicSpatialV029Active: Boolean get() = musicStageV029.isActive
+    fun musicSpatialV029Blocks(): Long = musicStageV029.blocksProcessed()
+    fun musicSpatialV029PeakOverUnityBlocks(): Long = musicStageV029.peakOverUnityBlockCount()
+    fun musicSpatialV029NeutralBlocks(): Long = musicStageV029.neutralBlockCount()
+
+    /** Control thread: snapshot of the v0.29 music stage telemetry (copies the sample snapshot). */
+    fun musicSpatialTelemetryV029(): StageTelemetryV029 = musicStageV029.telemetry()
 
     companion object {
         // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
@@ -757,6 +779,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         musicStageV027.reset()
         musicSpatialV028Pending = null
         musicStageV028.reset()
+        musicSpatialV029Pending = null
+        musicStageV029.reset()
         stageCueRead.set(stageCueWrite.get())
         stageDuck = 1f
         stageLevelGain = 1f
@@ -1460,10 +1484,12 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // after the user's spatial layers and before the space/stereo/dynamics stages. Inactive
         // or neutral directive = bit-exact passthrough; bypass never touches it.
         if (!pl.bypass) {
+            val d29 = musicSpatialV029Pending
             val d28 = musicSpatialV028Pending
             val d27 = musicSpatialV027Pending
             val d26 = musicSpatialV026Pending
-            if (d28 != null) musicStageV028.process(workL, workR, n, d28)
+            if (d29 != null) musicStageV029.process(workL, workR, n, d29)
+            else if (d28 != null) musicStageV028.process(workL, workR, n, d28)
             else if (d27 != null) musicStageV027.process(workL, workR, n, d27)
             else if (d26 != null) musicStageV026.process(workL, workR, n, d26)
             else musicStage.process(workL, workR, n, musicSpatialPending)
@@ -2099,6 +2125,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         musicStageV026.clear()
         musicStageV027.clear()
         musicStageV028.clear()
+        musicStageV029.clear()
         if (stage.isEnabled) stage.setEnabled(false)
         stageCueRead.set(stageCueWrite.get())
         stageDuck = 1f
