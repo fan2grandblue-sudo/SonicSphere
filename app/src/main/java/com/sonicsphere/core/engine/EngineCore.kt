@@ -21,8 +21,11 @@ import com.sonicsphere.core.atmosphere.AtmosphereLibrary
 import com.sonicsphere.core.atmosphere.AtmosphereMixer
 import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.stage.SpatialStageV023
+import com.sonicsphere.core.stage.MusicSpatialStageV025
+import com.sonicsphere.core.stage.SpatialDirectiveV025
 import com.sonicsphere.core.stage.SpatialStageV024
 import com.sonicsphere.core.stage.StageBus
+import com.sonicsphere.core.stage.StageTelemetryV025
 import com.sonicsphere.core.dsp.Widener
 import com.sonicsphere.core.spatial.AmbisonicsUnit
 import com.sonicsphere.core.spatial.ImmersiveUnit
@@ -256,6 +259,24 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     fun stageExcursion(): Float = (stage as? SpatialStageV024)?.lastExcursion() ?: 0f
     fun stageMaxIldDb(): Float = (stage as? SpatialStageV024)?.lastMaxIldDb() ?: 0f
     fun stageBalanceDb(): Float = (stage as? SpatialStageV024)?.lastBalanceDb() ?: 0f
+
+    // ---- v0.25 music spatial stage (SMART 3 identities): the music signal itself is processed.
+    /** Latest directive pushed by the control thread (volatile hand-off, immutable). */
+    @Volatile private var musicSpatialPending: SpatialDirectiveV025? = null
+    private val musicStage = MusicSpatialStageV025(sampleRate, maxFrames)
+
+    /** Control thread: sets the v0.25 music spatial directive (null or inactive = exact passthrough). */
+    fun setMusicSpatial(d: SpatialDirectiveV025?) {
+        musicSpatialPending = d
+    }
+
+    val musicSpatialActive: Boolean get() = musicStage.isActive
+    fun musicSpatialBlocks(): Long = musicStage.blocksProcessed()
+    fun musicSpatialGuardianReductions(): Long = musicStage.guardianReductionCount()
+    fun musicSpatialNeutralBlocks(): Long = musicStage.neutralBlockCount()
+
+    /** Control thread: snapshot of the v0.25 music stage telemetry (copies the sample snapshot). */
+    fun musicSpatialTelemetry(): StageTelemetryV025 = musicStage.telemetry()
 
     companion object {
         // v0.15: spatial slots are keyed by (type, occurrence) instead of list position. Each
@@ -666,6 +687,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         stageOld.setEnabled(false); stageOld.reset()
         stageNew.setEnabled(false); stageNew.reset()
         stagePending.set(null)
+        musicSpatialPending = null
+        musicStage.reset()
         stageCueRead.set(stageCueWrite.get())
         stageDuck = 1f
         stageLevelGain = 1f
@@ -1364,6 +1387,12 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             visCount = 0
         }
 
+        // 2b. v0.25 music spatial stage ----------------------------------------
+        // SMART identity processing applied to the music signal itself (no added sound). It runs
+        // after the user's spatial layers and before the space/stereo/dynamics stages. Inactive
+        // or neutral directive = bit-exact passthrough; bypass never touches it.
+        if (!pl.bypass) musicStage.process(workL, workR, n, musicSpatialPending)
+
         // 3. Space stage ------------------------------------------------------
         val reverbStart = reverbMixSmooth
         reverbMixSmooth = approach(reverbMixSmooth, pl.reverb?.mix ?: 0f)
@@ -1990,6 +2019,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     }
 
     private fun silenceStageForBypass() {
+        musicStage.clear()
         if (stage.isEnabled) stage.setEnabled(false)
         stageCueRead.set(stageCueWrite.get())
         stageDuck = 1f

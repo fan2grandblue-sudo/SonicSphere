@@ -15,6 +15,29 @@ package com.sonicsphere.core.engine
 object AutomationStack {
 
     /**
+     * v0.25: layers that would duplicate the music spatial stage when the SMART identities are
+     * active (spatial widening, bass shaping, dynamics). They are removed from the engine plan so
+     * the stage is the single owner of width / depth / focus / bass / dynamics; tonal, EQ, voice
+     * (VOCAL_CLARITY) and the Home quick layers are kept.
+     */
+    private val V025_STAGE_OWNED = setOf(
+        EffectType.SPATIAL_3D, EffectType.ORBIT_4D, EffectType.ORBIT_8D, EffectType.LAYER_16D,
+        EffectType.IMMERSIVE, EffectType.AMBISONICS, EffectType.BINAURAL, EffectType.REVERB,
+        EffectType.HAAS_SPACE, EffectType.CROSSFEED, EffectType.STEREO_WIDENING,
+        EffectType.BASS_ENHANCE, EffectType.ADAPTIVE_BASS,
+        EffectType.COMPRESSOR, EffectType.LOUDNESS_BALANCE, EffectType.LIMITER,
+        EffectType.ADAPTIVE, EffectType.NIGHT_MODE,
+    )
+
+    /** v0.25: removes the layers duplicated by the music spatial stage (quick layers kept). */
+    fun stripForV025(layers: List<LayerConfig>): List<LayerConfig> =
+        layers.filter { it.id.startsWith("quick_") || it.type !in V025_STAGE_OWNED }
+
+    /** v0.25: types removed from the engine plan (diagnostics). */
+    fun strippedTypesForV025(layers: List<LayerConfig>): List<String> =
+        layers.filter { !it.id.startsWith("quick_") && it.type in V025_STAGE_OWNED }.map { it.type.label }.distinct()
+
+    /**
      * One complete processing plan: [layers] is the user-facing stack (state, conflicts,
      * visualizer), [engineLayers] is what is sent to EngineCore (same stack for MIX, scaled
      * by the SMART decision intensity for SMART), [bypass] is the A/B switch and [label] the

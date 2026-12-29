@@ -670,7 +670,12 @@ data class SmartEvent(val timestampMs: Long, val profile: ModeId, val content: C
  * @param legacyStageV023 false (default) = v0.24 contextual director and spatial stage;
  * true = historical v0.23 stage system, kept only to reproduce the v0.23 A/B bench bit for bit.
  */
-class SmartEngine(val sampleRate: Int = 48000, val legacyStageV023: Boolean = false) {
+class SmartEngine(
+    val sampleRate: Int = 48000,
+    val legacyStageV023: Boolean = false,
+    /** v0.25: true = SMART music spatial identities (MusicSpatialStageV025 + director, no added sound). */
+    val enableSpatialV025: Boolean = false,
+) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
         private set
@@ -710,6 +715,10 @@ class SmartEngine(val sampleRate: Int = 48000, val legacyStageV023: Boolean = fa
     private val stageSystem = CinematicStageSystem()
     // v0.24: contextual profile analysis + sound selection + spatial gain (control thread only).
     private val stageSystemV024 = com.sonicsphere.core.stage.CinematicStageSystemV024()
+    // v0.25: music-spatial identities (DIRECTOR / CINEMATIC / DREAMSCAPE) — transforms the music, adds no sound.
+    private val spatialSystemV025 = com.sonicsphere.core.stage.SmartSpatialSystemV025(sampleRate)
+    /** v0.25: latest audio-thread telemetry, injected by EngineHub before [tick] (null = control only). */
+    @Volatile var spatialTelemetry: com.sonicsphere.core.stage.StageTelemetryV025? = null
     private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
@@ -737,6 +746,12 @@ class SmartEngine(val sampleRate: Int = 48000, val legacyStageV023: Boolean = fa
     /** v0.23: last Cinematic stage plan (detected event, scene, scheduled cues). Control thread only. */
     val stagePlan: StagePlan? get() = lastStagePlan
 
+    /** v0.25: last music-spatial directive (DIRECTOR / CINEMATIC / DREAMSCAPE). Control thread only. */
+    val spatialDirective: com.sonicsphere.core.stage.SpatialDirectiveV025 get() = spatialSystemV025.lastDirective
+
+    /** v0.25: current music-spatial system (tests / diagnostics; read on the control thread). */
+    val spatialSystem: com.sonicsphere.core.stage.SmartSpatialSystemV025 get() = spatialSystemV025
+
     /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
     val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot?
         get() = if (legacyStageV023) stageSystem.lastSnapshot else stageSystemV024.lastSnapshot
@@ -755,6 +770,8 @@ class SmartEngine(val sampleRate: Int = 48000, val legacyStageV023: Boolean = fa
     fun resetAtmosphereDirection() {
         immersiveSystem.reset()
         lastAtmospherePlan = null
+        spatialSystemV025.reset()
+        spatialTelemetry = null
     }
 
     /** v0.17: whether the atmosphere bus is enabled by the user settings. */
@@ -852,6 +869,8 @@ class SmartEngine(val sampleRate: Int = 48000, val legacyStageV023: Boolean = fa
         immersiveSystem.reset()
         stageSystem.reset()
         stageSystemV024.reset()
+        spatialSystemV025.reset()
+        spatialTelemetry = null
         lastStagePlan = null
         lastEmotion = null
         lastAtmospherePlan = null
@@ -928,6 +947,9 @@ class SmartEngine(val sampleRate: Int = 48000, val legacyStageV023: Boolean = fa
             lastEmotion = null
             lastAtmospherePlan = immersiveSystem.stop(nowMs, "Analyse indisponible", config.atmosphereStyle)
             lastStagePlan = stageSystem.stop(nowMs, config.atmosphereStyle)
+            if (enableSpatialV025) {
+                spatialSystemV025.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : aucun traitement spatial (musique d'origine)")
+            }
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
             )
@@ -1031,6 +1053,15 @@ class SmartEngine(val sampleRate: Int = 48000, val legacyStageV023: Boolean = fa
                 character = plan.character, characterConfidence = plan.characterConfidence,
                 analysisConfidence = plan.analysisConfidence, voiceAnchor = voiceAnchorActive,
                 style = config.atmosphereStyle, enabled = config.atmosphereEnabled, nowMs = nowMs,
+            )
+        }
+        // v0.25: music-spatial direction for the three identities. No cue, no sound: the music
+        // itself is processed by the stage with the returned directive (or kept neutral).
+        if (enableSpatialV025) {
+            spatialSystemV025.update(
+                m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
+                telemetry = spatialTelemetry, nowMs = nowMs,
             )
         }
         val candidate = baseCandidate.copy(
