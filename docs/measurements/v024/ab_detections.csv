@@ -1,0 +1,481 @@
+item,config,detected_event,first_seen_ms,confidence,detector_latency_ms,scene,cues_scheduled_at_detection
+build_drop,cinematic_spatial_off,Accent rythmique,2240,0.56,50,,0
+build_drop,cinematic_spatial_off,Montée,4160,0.86,1024,,0
+build_drop,cinematic_spatial_off,Transition,7744,0.63,50,Montée : souffle ascendant,0
+build_drop,cinematic_spatial_off,Drop / climax,10240,1.00,128,Impact cinématique : expansion,2
+build_drop,cinematic_spatial_off,Transition,11200,0.65,50,Impact cinématique : expansion,0
+build_drop,cinematic_spatial_on,Accent rythmique,2240,0.56,50,,0
+build_drop,cinematic_spatial_on,Montée,4160,0.86,1024,,0
+build_drop,cinematic_spatial_on,Transition,7744,0.63,50,Montée : souffle ascendant,0
+build_drop,cinematic_spatial_on,Drop / climax,10240,1.00,128,Impact cinématique : expansion,2
+build_drop,cinematic_spatial_on,Transition,11200,0.65,50,Impact cinématique : expansion,0
+build_drop,dreamscape_spatial_off,Accent rythmique,2240,0.56,50,,0
+build_drop,dreamscape_spatial_off,Montée,4160,0.86,1024,Pierre dans l'eau calme,0
+build_drop,dreamscape_spatial_off,Transition,7744,0.63,50,Montée onirique : spirale,0
+build_drop,dreamscape_spatial_off,Drop / climax,10240,1.00,128,Drop : pierre dans l'eau,2
+build_drop,dreamscape_spatial_off,Transition,11200,0.65,50,Drop : pierre dans l'eau,0
+build_drop,dreamscape_spatial_on,Accent rythmique,2240,0.56,50,,0
+build_drop,dreamscape_spatial_on,Montée,4160,0.86,1024,Pierre dans l'eau calme,0
+build_drop,dreamscape_spatial_on,Transition,7744,0.63,50,Montée onirique : spirale,0
+build_drop,dreamscape_spatial_on,Drop / climax,10240,1.00,128,Drop : pierre dans l'eau,2
+build_drop,dreamscape_spatial_on,Transition,11200,0.65,50,Drop : pierre dans l'eau,0
+break_resume,cinematic_spatial_off,Cut,2176,0.62,128,Traversée rapide (cut),1
+break_resume,cinematic_spatial_off,Montée,2752,1.00,640,Montée : voile et expansion (build),1
+break_resume,cinematic_spatial_off,Transition,5568,0.54,50,Montée : souffle ascendant,0
+break_resume,cinematic_spatial_off,Break,9408,0.93,704,Respiration : dispersion (break),3
+break_resume,cinematic_spatial_off,Transition,9600,0.66,50,Respiration : dispersion (break),0
+break_resume,cinematic_spatial_off,Reprise,14464,1.00,64,Retour : convergence (reprise),3
+break_resume,cinematic_spatial_off,Accent rythmique,15680,0.54,50,Retour : convergence (reprise),0
+break_resume,cinematic_spatial_off,Transition,15808,0.72,50,Retour : convergence (reprise),0
+break_resume,cinematic_spatial_on,Cut,2176,0.62,128,Traversée rapide (cut),1
+break_resume,cinematic_spatial_on,Montée,2752,1.00,640,Montée : voile et expansion (build),1
+break_resume,cinematic_spatial_on,Transition,5568,0.54,50,Montée : souffle ascendant,0
+break_resume,cinematic_spatial_on,Break,9408,0.93,704,Respiration : dispersion (break),3
+break_resume,cinematic_spatial_on,Transition,9600,0.66,50,Respiration : dispersion (break),0
+break_resume,cinematic_spatial_on,Reprise,14464,1.00,64,Retour : convergence (reprise),3
+break_resume,cinematic_spatial_on,Accent rythmique,15680,0.54,50,Retour : convergence (reprise),0
+break_resume,cinematic_spatial_on,Transition,15808,0.72,50,Retour : convergence (reprise),0
+break_resume,dreamscape_spatial_off,Cut,2176,0.62,128,Traversée cristalline (cut),1
+break_resume,dreamscape_spatial_off,Montée,2752,1.00,640,Montée intérieure (build),1
+break_resume,dreamscape_spatial_off,Transition,5568,0.54,50,Montée onirique : spirale,0
+break_resume,dreamscape_spatial_off,Break,9408,0.93,704,Dispersion onirique (break),3
+break_resume,dreamscape_spatial_off,Transition,9600,0.66,50,Dispersion onirique (break),0
+break_resume,dreamscape_spatial_off,Reprise,14464,1.00,64,Retour de l'eau (reprise),3
+break_resume,dreamscape_spatial_off,Accent rythmique,15680,0.54,50,Retour de l'eau (reprise),0
+break_resume,dreamscape_spatial_off,Transition,15808,0.72,50,Retour de l'eau (reprise),0
+break_resume,dreamscape_spatial_on,Cut,2176,0.62,128,Traversée cristalline (cut),1
+break_resume,dreamscape_spatial_on,Montée,2752,1.00,640,Montée intérieure (build),1
+break_resume,dreamscape_spatial_on,Transition,5568,0.54,50,Montée onirique : spirale,0
+break_resume,dreamscape_spatial_on,Break,9408,0.93,704,Dispersion onirique (break),3
+break_resume,dreamscape_spatial_on,Transition,9600,0.66,50,Dispersion onirique (break),0
+break_resume,dreamscape_spatial_on,Reprise,14464,1.00,64,Retour de l'eau (reprise),3
+break_resume,dreamscape_spatial_on,Accent rythmique,15680,0.54,50,Retour de l'eau (reprise),0
+break_resume,dreamscape_spatial_on,Transition,15808,0.72,50,Retour de l'eau (reprise),0
+cuts,cinematic_spatial_off,Entrée de voix,1280,0.40,50,,0
+cuts,cinematic_spatial_off,Cut,3264,0.63,192,Traversée rapide (cut),1
+cuts,cinematic_spatial_on,Entrée de voix,1280,0.40,50,,0
+cuts,cinematic_spatial_on,Cut,3264,0.63,192,Traversée rapide (cut),1
+cuts,dreamscape_spatial_off,Entrée de voix,1280,0.40,50,,0
+cuts,dreamscape_spatial_off,Cut,3264,0.63,192,Pierre dans l'eau calme,0
+cuts,dreamscape_spatial_on,Entrée de voix,1280,0.40,50,,0
+cuts,dreamscape_spatial_on,Cut,3264,0.63,192,Pierre dans l'eau calme,0
+calm,cinematic_spatial_off,Silence / pause,192,0.00,-1,,0
+calm,cinematic_spatial_off,Entrée de voix,1600,0.40,50,,0
+calm,cinematic_spatial_off,Accent rythmique,2368,0.45,50,,0
+calm,cinematic_spatial_off,Sortie de voix,4160,0.40,50,,0
+calm,cinematic_spatial_off,Fin de phrase,9664,0.49,64,,0
+calm,cinematic_spatial_on,Silence / pause,192,0.00,-1,,0
+calm,cinematic_spatial_on,Entrée de voix,1600,0.40,50,,0
+calm,cinematic_spatial_on,Accent rythmique,2368,0.45,50,,0
+calm,cinematic_spatial_on,Sortie de voix,4160,0.40,50,,0
+calm,cinematic_spatial_on,Fin de phrase,9664,0.49,64,,0
+calm,dreamscape_spatial_off,Silence / pause,192,0.00,-1,,0
+calm,dreamscape_spatial_off,Entrée de voix,1600,0.40,50,,0
+calm,dreamscape_spatial_off,Accent rythmique,2368,0.45,50,,0
+calm,dreamscape_spatial_off,Sortie de voix,4160,0.40,50,Pierre dans l'eau calme,0
+calm,dreamscape_spatial_off,Fin de phrase,9664,0.49,64,Pierre dans l'eau calme,0
+calm,dreamscape_spatial_on,Silence / pause,192,0.00,-1,,0
+calm,dreamscape_spatial_on,Entrée de voix,1600,0.40,50,,0
+calm,dreamscape_spatial_on,Accent rythmique,2368,0.45,50,,0
+calm,dreamscape_spatial_on,Sortie de voix,4160,0.40,50,Pierre dans l'eau calme,0
+calm,dreamscape_spatial_on,Fin de phrase,9664,0.49,64,Pierre dans l'eau calme,0
+electronic_voice_bass,cinematic_spatial_off,Fin de phrase,640,0.67,64,Résolution de phrase : fin suspendue,1
+electronic_voice_bass,cinematic_spatial_off,Cut,3968,0.52,960,Traversée rapide (cut),1
+electronic_voice_bass,cinematic_spatial_off,Entrée de voix,4416,0.40,50,Traversée rapide (cut),0
+electronic_voice_bass,cinematic_spatial_off,Montée,4544,0.60,640,Montée : voile et expansion (build),1
+electronic_voice_bass,cinematic_spatial_off,Sortie de voix,12352,0.40,50,Ouverture cinématographique,0
+electronic_voice_bass,cinematic_spatial_off,Entrée de voix,13248,0.40,50,Ouverture cinématographique,0
+electronic_voice_bass,cinematic_spatial_off,Cut,15808,0.52,256,Traversée rapide (cut),1
+electronic_voice_bass,cinematic_spatial_off,Accent rythmique,16128,0.53,50,Traversée rapide (cut),0
+electronic_voice_bass,cinematic_spatial_off,Sortie de voix,16384,0.40,50,Traversée rapide (cut),0
+electronic_voice_bass,cinematic_spatial_off,Transition,17664,0.72,50,Transition : piano qui s'éloigne,1
+electronic_voice_bass,cinematic_spatial_on,Fin de phrase,640,0.67,64,Résolution de phrase : fin suspendue,1
+electronic_voice_bass,cinematic_spatial_on,Cut,3968,0.52,960,Traversée rapide (cut),1
+electronic_voice_bass,cinematic_spatial_on,Entrée de voix,4416,0.40,50,Traversée rapide (cut),0
+electronic_voice_bass,cinematic_spatial_on,Montée,4544,0.60,640,Montée : voile et expansion (build),1
+electronic_voice_bass,cinematic_spatial_on,Sortie de voix,12352,0.40,50,Ouverture cinématographique,0
+electronic_voice_bass,cinematic_spatial_on,Entrée de voix,13248,0.40,50,Ouverture cinématographique,0
+electronic_voice_bass,cinematic_spatial_on,Cut,15808,0.52,256,Traversée rapide (cut),1
+electronic_voice_bass,cinematic_spatial_on,Accent rythmique,16128,0.53,50,Traversée rapide (cut),0
+electronic_voice_bass,cinematic_spatial_on,Sortie de voix,16384,0.40,50,Traversée rapide (cut),0
+electronic_voice_bass,cinematic_spatial_on,Transition,17664,0.72,50,Transition : piano qui s'éloigne,1
+electronic_voice_bass,dreamscape_spatial_off,Fin de phrase,640,0.67,64,Repos artistique,0
+electronic_voice_bass,dreamscape_spatial_off,Cut,3968,0.52,960,Traversée cristalline (cut),1
+electronic_voice_bass,dreamscape_spatial_off,Entrée de voix,4416,0.40,50,Traversée cristalline (cut),0
+electronic_voice_bass,dreamscape_spatial_off,Montée,4544,0.60,640,Traversée cristalline (cut),0
+electronic_voice_bass,dreamscape_spatial_off,Sortie de voix,12352,0.40,50,Pierre dans l'eau calme,0
+electronic_voice_bass,dreamscape_spatial_off,Entrée de voix,13248,0.40,50,Pierre dans l'eau calme,0
+electronic_voice_bass,dreamscape_spatial_off,Cut,15808,0.52,256,Traversée cristalline (cut),1
+electronic_voice_bass,dreamscape_spatial_off,Accent rythmique,16128,0.53,50,Traversée cristalline (cut),0
+electronic_voice_bass,dreamscape_spatial_off,Sortie de voix,16384,0.40,50,Traversée cristalline (cut),0
+electronic_voice_bass,dreamscape_spatial_off,Transition,17664,0.72,50,Transition : corde qui tourne,1
+electronic_voice_bass,dreamscape_spatial_on,Fin de phrase,640,0.67,64,Repos artistique,0
+electronic_voice_bass,dreamscape_spatial_on,Cut,3968,0.52,960,Traversée cristalline (cut),1
+electronic_voice_bass,dreamscape_spatial_on,Entrée de voix,4416,0.40,50,Traversée cristalline (cut),0
+electronic_voice_bass,dreamscape_spatial_on,Montée,4544,0.60,640,Traversée cristalline (cut),0
+electronic_voice_bass,dreamscape_spatial_on,Sortie de voix,12352,0.40,50,Pierre dans l'eau calme,0
+electronic_voice_bass,dreamscape_spatial_on,Entrée de voix,13248,0.40,50,Pierre dans l'eau calme,0
+electronic_voice_bass,dreamscape_spatial_on,Cut,15808,0.52,256,Traversée cristalline (cut),1
+electronic_voice_bass,dreamscape_spatial_on,Accent rythmique,16128,0.53,50,Traversée cristalline (cut),0
+electronic_voice_bass,dreamscape_spatial_on,Sortie de voix,16384,0.40,50,Traversée cristalline (cut),0
+electronic_voice_bass,dreamscape_spatial_on,Transition,17664,0.72,50,Transition : corde qui tourne,1
+rock,cinematic_spatial_off,Fin de phrase,640,1.00,64,,0
+rock,cinematic_spatial_off,Entrée de voix,1536,0.40,50,,0
+rock,cinematic_spatial_off,Changement de largeur stéréo,2688,0.36,420,,0
+rock,cinematic_spatial_off,Cut,3712,0.63,640,Traversée rapide (cut),1
+rock,cinematic_spatial_off,Accent rythmique,4736,0.56,50,Traversée rapide (cut),0
+rock,cinematic_spatial_off,Drop / climax,5312,0.87,768,Impact cinématique : expansion,1
+rock,cinematic_spatial_off,Cut,6528,0.65,960,Traversée rapide (cut),1
+rock,cinematic_spatial_off,Accent rythmique,8704,0.54,50,Traversée rapide (cut),0
+rock,cinematic_spatial_off,Changement de largeur stéréo,9792,0.37,420,,0
+rock,cinematic_spatial_off,Cut,11072,0.62,960,Traversée rapide (cut),1
+rock,cinematic_spatial_off,Montée,11968,0.81,768,Traversée rapide (cut),0
+rock,cinematic_spatial_off,Accent rythmique,12224,0.54,50,,0
+rock,cinematic_spatial_off,Cut,13504,0.59,960,Traversée rapide (cut),1
+rock,cinematic_spatial_off,Accent rythmique,14656,0.55,50,Traversée rapide (cut),0
+rock,cinematic_spatial_off,Drop / climax,15232,1.00,640,Impact cinématique : expansion,1
+rock,cinematic_spatial_on,Fin de phrase,640,1.00,64,,0
+rock,cinematic_spatial_on,Entrée de voix,1536,0.40,50,,0
+rock,cinematic_spatial_on,Changement de largeur stéréo,2688,0.36,420,,0
+rock,cinematic_spatial_on,Cut,3712,0.63,640,Traversée rapide (cut),1
+rock,cinematic_spatial_on,Accent rythmique,4736,0.56,50,Traversée rapide (cut),0
+rock,cinematic_spatial_on,Drop / climax,5312,0.87,768,Impact cinématique : expansion,1
+rock,cinematic_spatial_on,Cut,6528,0.65,960,Traversée rapide (cut),1
+rock,cinematic_spatial_on,Accent rythmique,8704,0.54,50,Traversée rapide (cut),0
+rock,cinematic_spatial_on,Changement de largeur stéréo,9792,0.37,420,,0
+rock,cinematic_spatial_on,Cut,11072,0.62,960,Traversée rapide (cut),1
+rock,cinematic_spatial_on,Montée,11968,0.81,768,Traversée rapide (cut),0
+rock,cinematic_spatial_on,Accent rythmique,12224,0.54,50,,0
+rock,cinematic_spatial_on,Cut,13504,0.59,960,Traversée rapide (cut),1
+rock,cinematic_spatial_on,Accent rythmique,14656,0.55,50,Traversée rapide (cut),0
+rock,cinematic_spatial_on,Drop / climax,15232,1.00,640,Impact cinématique : expansion,1
+rock,dreamscape_spatial_off,Fin de phrase,640,1.00,64,,0
+rock,dreamscape_spatial_off,Entrée de voix,1536,0.40,50,,0
+rock,dreamscape_spatial_off,Changement de largeur stéréo,2688,0.36,420,,0
+rock,dreamscape_spatial_off,Cut,3712,0.63,640,,0
+rock,dreamscape_spatial_off,Accent rythmique,4736,0.56,50,,0
+rock,dreamscape_spatial_off,Drop / climax,5312,0.87,768,Drop : pierre dans l'eau,2
+rock,dreamscape_spatial_off,Cut,6528,0.65,960,Drop : pierre dans l'eau,0
+rock,dreamscape_spatial_off,Accent rythmique,8704,0.54,50,Drop : pierre dans l'eau,0
+rock,dreamscape_spatial_off,Changement de largeur stéréo,9792,0.37,420,Drop : pierre dans l'eau,0
+rock,dreamscape_spatial_off,Cut,11072,0.62,960,Traversée cristalline (cut),1
+rock,dreamscape_spatial_off,Montée,11968,0.81,768,Traversée cristalline (cut),0
+rock,dreamscape_spatial_off,Accent rythmique,12224,0.54,50,Traversée cristalline (cut),0
+rock,dreamscape_spatial_off,Cut,13504,0.59,960,Traversée cristalline (cut),1
+rock,dreamscape_spatial_off,Accent rythmique,14656,0.55,50,Traversée cristalline (cut),0
+rock,dreamscape_spatial_off,Drop / climax,15232,1.00,640,Drop : pierre dans l'eau,2
+rock,dreamscape_spatial_on,Fin de phrase,640,1.00,64,,0
+rock,dreamscape_spatial_on,Entrée de voix,1536,0.40,50,,0
+rock,dreamscape_spatial_on,Changement de largeur stéréo,2688,0.36,420,,0
+rock,dreamscape_spatial_on,Cut,3712,0.63,640,,0
+rock,dreamscape_spatial_on,Accent rythmique,4736,0.56,50,,0
+rock,dreamscape_spatial_on,Drop / climax,5312,0.87,768,Drop : pierre dans l'eau,2
+rock,dreamscape_spatial_on,Cut,6528,0.65,960,Drop : pierre dans l'eau,0
+rock,dreamscape_spatial_on,Accent rythmique,8704,0.54,50,Drop : pierre dans l'eau,0
+rock,dreamscape_spatial_on,Changement de largeur stéréo,9792,0.37,420,Drop : pierre dans l'eau,0
+rock,dreamscape_spatial_on,Cut,11072,0.62,960,Traversée cristalline (cut),1
+rock,dreamscape_spatial_on,Montée,11968,0.81,768,Traversée cristalline (cut),0
+rock,dreamscape_spatial_on,Accent rythmique,12224,0.54,50,Traversée cristalline (cut),0
+rock,dreamscape_spatial_on,Cut,13504,0.59,960,Traversée cristalline (cut),1
+rock,dreamscape_spatial_on,Accent rythmique,14656,0.55,50,Traversée cristalline (cut),0
+rock,dreamscape_spatial_on,Drop / climax,15232,1.00,640,Drop : pierre dans l'eau,2
+orchestral_build,cinematic_spatial_off,Silence / pause,192,0.00,-1,,0
+orchestral_build,cinematic_spatial_off,Montée,4608,0.73,704,Montée : voile et expansion (build),1
+orchestral_build,cinematic_spatial_off,Accent rythmique,10432,0.52,50,Montée : souffle ascendant,0
+orchestral_build,cinematic_spatial_off,Transition,14592,0.66,50,Transition : piano qui s'éloigne,1
+orchestral_build,cinematic_spatial_off,Break,19712,1.00,704,Respiration : dispersion (break),3
+orchestral_build,cinematic_spatial_on,Silence / pause,192,0.00,-1,,0
+orchestral_build,cinematic_spatial_on,Montée,4608,0.73,704,Montée : voile et expansion (build),1
+orchestral_build,cinematic_spatial_on,Accent rythmique,10432,0.52,50,Montée : souffle ascendant,0
+orchestral_build,cinematic_spatial_on,Transition,14592,0.66,50,Transition : piano qui s'éloigne,1
+orchestral_build,cinematic_spatial_on,Break,19712,1.00,704,Respiration : dispersion (break),3
+orchestral_build,dreamscape_spatial_off,Silence / pause,192,0.00,-1,,0
+orchestral_build,dreamscape_spatial_off,Montée,4608,0.73,704,Montée intérieure (build),1
+orchestral_build,dreamscape_spatial_off,Accent rythmique,10432,0.52,50,Montée onirique : spirale,0
+orchestral_build,dreamscape_spatial_off,Transition,14592,0.66,50,Pierre dans l'eau calme,0
+orchestral_build,dreamscape_spatial_off,Break,19712,1.00,704,Pierre dans l'eau calme,0
+orchestral_build,dreamscape_spatial_on,Silence / pause,192,0.00,-1,,0
+orchestral_build,dreamscape_spatial_on,Montée,4608,0.73,704,Montée intérieure (build),1
+orchestral_build,dreamscape_spatial_on,Accent rythmique,10432,0.52,50,Montée onirique : spirale,0
+orchestral_build,dreamscape_spatial_on,Transition,14592,0.66,50,Pierre dans l'eau calme,0
+orchestral_build,dreamscape_spatial_on,Break,19712,1.00,704,Pierre dans l'eau calme,0
+calm_piano,cinematic_spatial_off,Changement de largeur stéréo,896,0.56,420,,0
+calm_piano,cinematic_spatial_off,Entrée de voix,1280,0.40,50,,0
+calm_piano,cinematic_spatial_off,Changement de largeur stéréo,3008,0.40,420,,0
+calm_piano,cinematic_spatial_off,Accent rythmique,3072,0.56,50,,0
+calm_piano,cinematic_spatial_off,Entrée de voix,3392,0.40,50,,0
+calm_piano,cinematic_spatial_off,Montée,3904,0.65,768,Montée : voile et expansion (build),1
+calm_piano,cinematic_spatial_off,Changement de largeur stéréo,4864,0.39,420,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_off,Entrée de voix,4992,0.40,50,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_off,Changement de largeur stéréo,6720,0.36,420,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_off,Sortie de voix,6912,0.40,50,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_off,Entrée de voix,7552,0.40,50,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_off,Drop / climax,7680,1.00,896,Impact cinématique : expansion,2
+calm_piano,cinematic_spatial_off,Changement de largeur stéréo,8832,0.36,420,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_off,Cut,9856,0.64,896,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_off,Changement de largeur stéréo,10880,0.37,420,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_off,Sortie de voix,11392,0.40,50,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_off,Transition,11904,0.58,50,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_on,Changement de largeur stéréo,896,0.56,420,,0
+calm_piano,cinematic_spatial_on,Entrée de voix,1280,0.40,50,,0
+calm_piano,cinematic_spatial_on,Changement de largeur stéréo,3008,0.40,420,,0
+calm_piano,cinematic_spatial_on,Accent rythmique,3072,0.56,50,,0
+calm_piano,cinematic_spatial_on,Entrée de voix,3392,0.40,50,,0
+calm_piano,cinematic_spatial_on,Montée,3904,0.65,768,Montée : voile et expansion (build),1
+calm_piano,cinematic_spatial_on,Changement de largeur stéréo,4864,0.39,420,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_on,Entrée de voix,4992,0.40,50,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_on,Changement de largeur stéréo,6720,0.36,420,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_on,Sortie de voix,6912,0.40,50,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_on,Entrée de voix,7552,0.40,50,Montée : voile et expansion (build),0
+calm_piano,cinematic_spatial_on,Drop / climax,7680,1.00,896,Impact cinématique : expansion,2
+calm_piano,cinematic_spatial_on,Changement de largeur stéréo,8832,0.36,420,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_on,Cut,9856,0.64,896,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_on,Changement de largeur stéréo,10880,0.37,420,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_on,Sortie de voix,11392,0.40,50,Impact cinématique : expansion,0
+calm_piano,cinematic_spatial_on,Transition,11904,0.58,50,Impact cinématique : expansion,0
+calm_piano,dreamscape_spatial_off,Changement de largeur stéréo,896,0.56,420,,0
+calm_piano,dreamscape_spatial_off,Entrée de voix,1280,0.40,50,,0
+calm_piano,dreamscape_spatial_off,Changement de largeur stéréo,3008,0.40,420,,0
+calm_piano,dreamscape_spatial_off,Accent rythmique,3072,0.56,50,,0
+calm_piano,dreamscape_spatial_off,Entrée de voix,3392,0.40,50,,0
+calm_piano,dreamscape_spatial_off,Montée,3904,0.65,768,Montée intérieure (build),1
+calm_piano,dreamscape_spatial_off,Changement de largeur stéréo,4864,0.39,420,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_off,Entrée de voix,4992,0.40,50,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_off,Changement de largeur stéréo,6720,0.36,420,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_off,Sortie de voix,6912,0.40,50,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_off,Entrée de voix,7552,0.40,50,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_off,Drop / climax,7680,1.00,896,Drop : pierre dans l'eau,5
+calm_piano,dreamscape_spatial_off,Changement de largeur stéréo,8832,0.36,420,Drop : pierre dans l'eau,0
+calm_piano,dreamscape_spatial_off,Cut,9856,0.64,896,Traversée cristalline (cut),1
+calm_piano,dreamscape_spatial_off,Changement de largeur stéréo,10880,0.37,420,Traversée cristalline (cut),0
+calm_piano,dreamscape_spatial_off,Sortie de voix,11392,0.40,50,,0
+calm_piano,dreamscape_spatial_off,Transition,11904,0.58,50,Transition : corde qui tourne,1
+calm_piano,dreamscape_spatial_on,Changement de largeur stéréo,896,0.56,420,,0
+calm_piano,dreamscape_spatial_on,Entrée de voix,1280,0.40,50,,0
+calm_piano,dreamscape_spatial_on,Changement de largeur stéréo,3008,0.40,420,,0
+calm_piano,dreamscape_spatial_on,Accent rythmique,3072,0.56,50,,0
+calm_piano,dreamscape_spatial_on,Entrée de voix,3392,0.40,50,,0
+calm_piano,dreamscape_spatial_on,Montée,3904,0.65,768,Montée intérieure (build),1
+calm_piano,dreamscape_spatial_on,Changement de largeur stéréo,4864,0.39,420,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_on,Entrée de voix,4992,0.40,50,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_on,Changement de largeur stéréo,6720,0.36,420,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_on,Sortie de voix,6912,0.40,50,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_on,Entrée de voix,7552,0.40,50,Montée intérieure (build),0
+calm_piano,dreamscape_spatial_on,Drop / climax,7680,1.00,896,Drop : pierre dans l'eau,5
+calm_piano,dreamscape_spatial_on,Changement de largeur stéréo,8832,0.36,420,Drop : pierre dans l'eau,0
+calm_piano,dreamscape_spatial_on,Cut,9856,0.64,896,Traversée cristalline (cut),1
+calm_piano,dreamscape_spatial_on,Changement de largeur stéréo,10880,0.37,420,Traversée cristalline (cut),0
+calm_piano,dreamscape_spatial_on,Sortie de voix,11392,0.40,50,,0
+calm_piano,dreamscape_spatial_on,Transition,11904,0.58,50,Transition : corde qui tourne,1
+melancholic_nocturne,cinematic_spatial_off,Changement de largeur stéréo,896,0.38,420,,0
+melancholic_nocturne,cinematic_spatial_off,Accent rythmique,1728,0.55,50,,0
+melancholic_nocturne,cinematic_spatial_off,Entrée de voix,1792,0.40,50,,0
+melancholic_nocturne,cinematic_spatial_off,Changement de largeur stéréo,2752,0.44,420,,0
+melancholic_nocturne,cinematic_spatial_off,Break,3200,0.72,832,Respiration : dispersion (break),3
+melancholic_nocturne,cinematic_spatial_off,Reprise,3840,0.78,64,Retour : convergence (reprise),1
+melancholic_nocturne,cinematic_spatial_off,Cut,5696,0.66,64,Traversée rapide (cut),1
+melancholic_nocturne,cinematic_spatial_off,Changement de largeur stéréo,6912,0.37,420,,0
+melancholic_nocturne,cinematic_spatial_off,Transition,7616,0.54,50,Transition : piano qui s'éloigne,1
+melancholic_nocturne,cinematic_spatial_off,Cut,8640,0.97,512,Transition : piano qui s'éloigne,0
+melancholic_nocturne,cinematic_spatial_off,Montée,9536,1.00,768,Montée : voile et expansion (build),1
+melancholic_nocturne,cinematic_spatial_off,Drop / climax,9984,0.84,512,Impact cinématique : expansion,4
+melancholic_nocturne,cinematic_spatial_off,Transition,10560,0.64,50,Impact cinématique : expansion,0
+melancholic_nocturne,cinematic_spatial_off,Accent rythmique,11264,0.54,50,Impact cinématique : expansion,0
+melancholic_nocturne,cinematic_spatial_on,Changement de largeur stéréo,896,0.38,420,,0
+melancholic_nocturne,cinematic_spatial_on,Accent rythmique,1728,0.55,50,,0
+melancholic_nocturne,cinematic_spatial_on,Entrée de voix,1792,0.40,50,,0
+melancholic_nocturne,cinematic_spatial_on,Changement de largeur stéréo,2752,0.44,420,,0
+melancholic_nocturne,cinematic_spatial_on,Break,3200,0.72,832,Respiration : dispersion (break),3
+melancholic_nocturne,cinematic_spatial_on,Reprise,3840,0.78,64,Retour : convergence (reprise),1
+melancholic_nocturne,cinematic_spatial_on,Cut,5696,0.66,64,Traversée rapide (cut),1
+melancholic_nocturne,cinematic_spatial_on,Changement de largeur stéréo,6912,0.37,420,,0
+melancholic_nocturne,cinematic_spatial_on,Transition,7616,0.54,50,Transition : piano qui s'éloigne,1
+melancholic_nocturne,cinematic_spatial_on,Cut,8640,0.97,512,Transition : piano qui s'éloigne,0
+melancholic_nocturne,cinematic_spatial_on,Montée,9536,1.00,768,Montée : voile et expansion (build),1
+melancholic_nocturne,cinematic_spatial_on,Drop / climax,9984,0.84,512,Impact cinématique : expansion,4
+melancholic_nocturne,cinematic_spatial_on,Transition,10560,0.64,50,Impact cinématique : expansion,0
+melancholic_nocturne,cinematic_spatial_on,Accent rythmique,11264,0.54,50,Impact cinématique : expansion,0
+melancholic_nocturne,dreamscape_spatial_off,Changement de largeur stéréo,896,0.38,420,,0
+melancholic_nocturne,dreamscape_spatial_off,Accent rythmique,1728,0.55,50,,0
+melancholic_nocturne,dreamscape_spatial_off,Entrée de voix,1792,0.40,50,,0
+melancholic_nocturne,dreamscape_spatial_off,Changement de largeur stéréo,2752,0.44,420,,0
+melancholic_nocturne,dreamscape_spatial_off,Break,3200,0.72,832,Dispersion onirique (break),3
+melancholic_nocturne,dreamscape_spatial_off,Reprise,3840,0.78,64,Retour de l'eau (reprise),3
+melancholic_nocturne,dreamscape_spatial_off,Cut,5696,0.66,64,Traversée cristalline (cut),1
+melancholic_nocturne,dreamscape_spatial_off,Changement de largeur stéréo,6912,0.37,420,Traversée cristalline (cut),0
+melancholic_nocturne,dreamscape_spatial_off,Transition,7616,0.54,50,Transition : corde qui tourne,1
+melancholic_nocturne,dreamscape_spatial_off,Cut,8640,0.97,512,Traversée cristalline (cut),1
+melancholic_nocturne,dreamscape_spatial_off,Montée,9536,1.00,768,Montée intérieure (build),1
+melancholic_nocturne,dreamscape_spatial_off,Drop / climax,9984,0.84,512,Drop : pierre dans l'eau,4
+melancholic_nocturne,dreamscape_spatial_off,Transition,10560,0.64,50,Drop : pierre dans l'eau,0
+melancholic_nocturne,dreamscape_spatial_off,Accent rythmique,11264,0.54,50,Drop : pierre dans l'eau,0
+melancholic_nocturne,dreamscape_spatial_on,Changement de largeur stéréo,896,0.38,420,,0
+melancholic_nocturne,dreamscape_spatial_on,Accent rythmique,1728,0.55,50,,0
+melancholic_nocturne,dreamscape_spatial_on,Entrée de voix,1792,0.40,50,,0
+melancholic_nocturne,dreamscape_spatial_on,Changement de largeur stéréo,2752,0.44,420,,0
+melancholic_nocturne,dreamscape_spatial_on,Break,3200,0.72,832,Dispersion onirique (break),3
+melancholic_nocturne,dreamscape_spatial_on,Reprise,3840,0.78,64,Retour de l'eau (reprise),3
+melancholic_nocturne,dreamscape_spatial_on,Cut,5696,0.66,64,Traversée cristalline (cut),1
+melancholic_nocturne,dreamscape_spatial_on,Changement de largeur stéréo,6912,0.37,420,Traversée cristalline (cut),0
+melancholic_nocturne,dreamscape_spatial_on,Transition,7616,0.54,50,Transition : corde qui tourne,1
+melancholic_nocturne,dreamscape_spatial_on,Cut,8640,0.97,512,Traversée cristalline (cut),1
+melancholic_nocturne,dreamscape_spatial_on,Montée,9536,1.00,768,Montée intérieure (build),1
+melancholic_nocturne,dreamscape_spatial_on,Drop / climax,9984,0.84,512,Drop : pierre dans l'eau,4
+melancholic_nocturne,dreamscape_spatial_on,Transition,10560,0.64,50,Drop : pierre dans l'eau,0
+melancholic_nocturne,dreamscape_spatial_on,Accent rythmique,11264,0.54,50,Drop : pierre dans l'eau,0
+epic_orchestra,cinematic_spatial_off,Silence / pause,192,0.00,-1,,0
+epic_orchestra,cinematic_spatial_off,Changement de largeur stéréo,960,0.39,420,,0
+epic_orchestra,cinematic_spatial_off,Entrée de voix,1408,0.40,50,,0
+epic_orchestra,cinematic_spatial_off,Cut,3264,0.63,320,Traversée rapide (cut),1
+epic_orchestra,cinematic_spatial_off,Sortie de voix,3776,0.40,50,Traversée rapide (cut),0
+epic_orchestra,cinematic_spatial_off,Changement de largeur stéréo,5184,0.36,420,,0
+epic_orchestra,cinematic_spatial_off,Break,6592,1.00,704,Respiration : dispersion (break),3
+epic_orchestra,cinematic_spatial_off,Transition,7040,0.54,50,Respiration : dispersion (break),0
+epic_orchestra,cinematic_spatial_off,Entrée de voix,7168,0.40,50,Respiration : dispersion (break),0
+epic_orchestra,cinematic_spatial_off,Changement de largeur stéréo,8128,0.38,420,Respiration : dispersion (break),0
+epic_orchestra,cinematic_spatial_off,Transition,9728,0.69,50,Respiration : dispersion (break),0
+epic_orchestra,cinematic_spatial_on,Silence / pause,192,0.00,-1,,0
+epic_orchestra,cinematic_spatial_on,Changement de largeur stéréo,960,0.39,420,,0
+epic_orchestra,cinematic_spatial_on,Entrée de voix,1408,0.40,50,,0
+epic_orchestra,cinematic_spatial_on,Cut,3264,0.63,320,Traversée rapide (cut),1
+epic_orchestra,cinematic_spatial_on,Sortie de voix,3776,0.40,50,Traversée rapide (cut),0
+epic_orchestra,cinematic_spatial_on,Changement de largeur stéréo,5184,0.36,420,,0
+epic_orchestra,cinematic_spatial_on,Break,6592,1.00,704,Respiration : dispersion (break),3
+epic_orchestra,cinematic_spatial_on,Transition,7040,0.54,50,Respiration : dispersion (break),0
+epic_orchestra,cinematic_spatial_on,Entrée de voix,7168,0.40,50,Respiration : dispersion (break),0
+epic_orchestra,cinematic_spatial_on,Changement de largeur stéréo,8128,0.38,420,Respiration : dispersion (break),0
+epic_orchestra,cinematic_spatial_on,Transition,9728,0.69,50,Respiration : dispersion (break),0
+epic_orchestra,dreamscape_spatial_off,Silence / pause,192,0.00,-1,,0
+epic_orchestra,dreamscape_spatial_off,Changement de largeur stéréo,960,0.39,420,,0
+epic_orchestra,dreamscape_spatial_off,Entrée de voix,1408,0.40,50,,0
+epic_orchestra,dreamscape_spatial_off,Cut,3264,0.63,320,Traversée cristalline (cut),1
+epic_orchestra,dreamscape_spatial_off,Sortie de voix,3776,0.40,50,Traversée cristalline (cut),0
+epic_orchestra,dreamscape_spatial_off,Changement de largeur stéréo,5184,0.36,420,,0
+epic_orchestra,dreamscape_spatial_off,Break,6592,1.00,704,Dispersion onirique (break),3
+epic_orchestra,dreamscape_spatial_off,Transition,7040,0.54,50,Dispersion onirique (break),0
+epic_orchestra,dreamscape_spatial_off,Entrée de voix,7168,0.40,50,Dispersion onirique (break),0
+epic_orchestra,dreamscape_spatial_off,Changement de largeur stéréo,8128,0.38,420,Dispersion onirique (break),0
+epic_orchestra,dreamscape_spatial_off,Transition,9728,0.69,50,Dispersion onirique (break),0
+epic_orchestra,dreamscape_spatial_on,Silence / pause,192,0.00,-1,,0
+epic_orchestra,dreamscape_spatial_on,Changement de largeur stéréo,960,0.39,420,,0
+epic_orchestra,dreamscape_spatial_on,Entrée de voix,1408,0.40,50,,0
+epic_orchestra,dreamscape_spatial_on,Cut,3264,0.63,320,Traversée cristalline (cut),1
+epic_orchestra,dreamscape_spatial_on,Sortie de voix,3776,0.40,50,Traversée cristalline (cut),0
+epic_orchestra,dreamscape_spatial_on,Changement de largeur stéréo,5184,0.36,420,,0
+epic_orchestra,dreamscape_spatial_on,Break,6592,1.00,704,Dispersion onirique (break),3
+epic_orchestra,dreamscape_spatial_on,Transition,7040,0.54,50,Dispersion onirique (break),0
+epic_orchestra,dreamscape_spatial_on,Entrée de voix,7168,0.40,50,Dispersion onirique (break),0
+epic_orchestra,dreamscape_spatial_on,Changement de largeur stéréo,8128,0.38,420,Dispersion onirique (break),0
+epic_orchestra,dreamscape_spatial_on,Transition,9728,0.69,50,Dispersion onirique (break),0
+dynamic_orchestra,cinematic_spatial_off,Changement de largeur stéréo,1024,0.36,420,,0
+dynamic_orchestra,cinematic_spatial_off,Entrée de voix,1216,0.40,50,,0
+dynamic_orchestra,cinematic_spatial_off,Cut,2240,0.54,320,Traversée rapide (cut),1
+dynamic_orchestra,cinematic_spatial_off,Changement de largeur stéréo,3200,0.42,420,Traversée rapide (cut),0
+dynamic_orchestra,cinematic_spatial_off,Silence / pause,4352,0.95,120,,0
+dynamic_orchestra,cinematic_spatial_off,Transition,4800,0.54,50,Transition : piano qui s'éloigne,1
+dynamic_orchestra,cinematic_spatial_off,Montée,5504,1.00,768,Montée : voile et expansion (build),1
+dynamic_orchestra,cinematic_spatial_off,Changement de largeur stéréo,6592,0.36,420,Montée : voile et expansion (build),0
+dynamic_orchestra,cinematic_spatial_off,Transition,7360,0.54,50,Montée : voile et expansion (build),0
+dynamic_orchestra,cinematic_spatial_off,Break,8192,1.00,704,Respiration : dispersion (break),3
+dynamic_orchestra,cinematic_spatial_off,Transition,9088,0.64,50,Respiration : dispersion (break),0
+dynamic_orchestra,cinematic_spatial_off,Changement de largeur stéréo,10048,0.52,420,Respiration : dispersion (break),0
+dynamic_orchestra,cinematic_spatial_off,Transition,11968,0.65,50,Respiration : dispersion (break),0
+dynamic_orchestra,cinematic_spatial_on,Changement de largeur stéréo,1024,0.36,420,,0
+dynamic_orchestra,cinematic_spatial_on,Entrée de voix,1216,0.40,50,,0
+dynamic_orchestra,cinematic_spatial_on,Cut,2240,0.54,320,Traversée rapide (cut),1
+dynamic_orchestra,cinematic_spatial_on,Changement de largeur stéréo,3200,0.42,420,Traversée rapide (cut),0
+dynamic_orchestra,cinematic_spatial_on,Silence / pause,4352,0.95,120,,0
+dynamic_orchestra,cinematic_spatial_on,Transition,4800,0.54,50,Transition : piano qui s'éloigne,1
+dynamic_orchestra,cinematic_spatial_on,Montée,5504,1.00,768,Montée : voile et expansion (build),1
+dynamic_orchestra,cinematic_spatial_on,Changement de largeur stéréo,6592,0.36,420,Montée : voile et expansion (build),0
+dynamic_orchestra,cinematic_spatial_on,Transition,7360,0.54,50,Montée : voile et expansion (build),0
+dynamic_orchestra,cinematic_spatial_on,Break,8192,1.00,704,Respiration : dispersion (break),3
+dynamic_orchestra,cinematic_spatial_on,Transition,9088,0.64,50,Respiration : dispersion (break),0
+dynamic_orchestra,cinematic_spatial_on,Changement de largeur stéréo,10048,0.52,420,Respiration : dispersion (break),0
+dynamic_orchestra,cinematic_spatial_on,Transition,11968,0.65,50,Respiration : dispersion (break),0
+dynamic_orchestra,dreamscape_spatial_off,Changement de largeur stéréo,1024,0.36,420,,0
+dynamic_orchestra,dreamscape_spatial_off,Entrée de voix,1216,0.40,50,,0
+dynamic_orchestra,dreamscape_spatial_off,Cut,2240,0.54,320,Traversée cristalline (cut),1
+dynamic_orchestra,dreamscape_spatial_off,Changement de largeur stéréo,3200,0.42,420,Traversée cristalline (cut),0
+dynamic_orchestra,dreamscape_spatial_off,Silence / pause,4352,0.95,120,,0
+dynamic_orchestra,dreamscape_spatial_off,Transition,4800,0.54,50,Transition : corde qui tourne,1
+dynamic_orchestra,dreamscape_spatial_off,Montée,5504,1.00,768,Montée intérieure (build),1
+dynamic_orchestra,dreamscape_spatial_off,Changement de largeur stéréo,6592,0.36,420,Montée intérieure (build),0
+dynamic_orchestra,dreamscape_spatial_off,Transition,7360,0.54,50,Montée intérieure (build),0
+dynamic_orchestra,dreamscape_spatial_off,Break,8192,1.00,704,Dispersion onirique (break),3
+dynamic_orchestra,dreamscape_spatial_off,Transition,9088,0.64,50,Dispersion onirique (break),0
+dynamic_orchestra,dreamscape_spatial_off,Changement de largeur stéréo,10048,0.52,420,Dispersion onirique (break),0
+dynamic_orchestra,dreamscape_spatial_off,Transition,11968,0.65,50,Dispersion onirique (break),0
+dynamic_orchestra,dreamscape_spatial_on,Changement de largeur stéréo,1024,0.36,420,,0
+dynamic_orchestra,dreamscape_spatial_on,Entrée de voix,1216,0.40,50,,0
+dynamic_orchestra,dreamscape_spatial_on,Cut,2240,0.54,320,Traversée cristalline (cut),1
+dynamic_orchestra,dreamscape_spatial_on,Changement de largeur stéréo,3200,0.42,420,Traversée cristalline (cut),0
+dynamic_orchestra,dreamscape_spatial_on,Silence / pause,4352,0.95,120,,0
+dynamic_orchestra,dreamscape_spatial_on,Transition,4800,0.54,50,Transition : corde qui tourne,1
+dynamic_orchestra,dreamscape_spatial_on,Montée,5504,1.00,768,Montée intérieure (build),1
+dynamic_orchestra,dreamscape_spatial_on,Changement de largeur stéréo,6592,0.36,420,Montée intérieure (build),0
+dynamic_orchestra,dreamscape_spatial_on,Transition,7360,0.54,50,Montée intérieure (build),0
+dynamic_orchestra,dreamscape_spatial_on,Break,8192,1.00,704,Dispersion onirique (break),3
+dynamic_orchestra,dreamscape_spatial_on,Transition,9088,0.64,50,Dispersion onirique (break),0
+dynamic_orchestra,dreamscape_spatial_on,Changement de largeur stéréo,10048,0.52,420,Dispersion onirique (break),0
+dynamic_orchestra,dreamscape_spatial_on,Transition,11968,0.65,50,Dispersion onirique (break),0
+voice_choir,cinematic_spatial_off,Entrée de voix,1152,0.40,50,,0
+voice_choir,cinematic_spatial_off,Fin de phrase,4288,0.45,64,Résolution de phrase : fin suspendue,1
+voice_choir,cinematic_spatial_off,Break,6272,0.75,704,Respiration : dispersion (break),3
+voice_choir,cinematic_spatial_off,Transition,6400,0.54,50,Respiration : dispersion (break),0
+voice_choir,cinematic_spatial_off,Changement de largeur stéréo,9728,0.37,420,Respiration : dispersion (break),0
+voice_choir,cinematic_spatial_on,Entrée de voix,1152,0.40,50,,0
+voice_choir,cinematic_spatial_on,Fin de phrase,4288,0.45,64,Résolution de phrase : fin suspendue,1
+voice_choir,cinematic_spatial_on,Break,6272,0.75,704,Respiration : dispersion (break),3
+voice_choir,cinematic_spatial_on,Transition,6400,0.54,50,Respiration : dispersion (break),0
+voice_choir,cinematic_spatial_on,Changement de largeur stéréo,9728,0.37,420,Respiration : dispersion (break),0
+voice_choir,dreamscape_spatial_off,Entrée de voix,1152,0.40,50,,0
+voice_choir,dreamscape_spatial_off,Fin de phrase,4288,0.45,64,Œil du cyclone,0
+voice_choir,dreamscape_spatial_off,Break,6272,0.75,704,Dispersion onirique (break),3
+voice_choir,dreamscape_spatial_off,Transition,6400,0.54,50,Dispersion onirique (break),0
+voice_choir,dreamscape_spatial_off,Changement de largeur stéréo,9728,0.37,420,Dispersion onirique (break),0
+voice_choir,dreamscape_spatial_on,Entrée de voix,1152,0.40,50,,0
+voice_choir,dreamscape_spatial_on,Fin de phrase,4288,0.45,64,Œil du cyclone,0
+voice_choir,dreamscape_spatial_on,Break,6272,0.75,704,Dispersion onirique (break),3
+voice_choir,dreamscape_spatial_on,Transition,6400,0.54,50,Dispersion onirique (break),0
+voice_choir,dreamscape_spatial_on,Changement de largeur stéréo,9728,0.37,420,Dispersion onirique (break),0
+electronic_dense,cinematic_spatial_off,Silence / pause,192,0.00,-1,,0
+electronic_dense,cinematic_spatial_off,Accent rythmique,960,0.44,50,,0
+electronic_dense,cinematic_spatial_off,Changement de largeur stéréo,5056,0.36,420,,0
+electronic_dense,cinematic_spatial_off,Fin de phrase,8576,0.46,64,Résolution de phrase : fin suspendue,1
+electronic_dense,cinematic_spatial_on,Silence / pause,192,0.00,-1,,0
+electronic_dense,cinematic_spatial_on,Accent rythmique,960,0.44,50,,0
+electronic_dense,cinematic_spatial_on,Changement de largeur stéréo,5056,0.36,420,,0
+electronic_dense,cinematic_spatial_on,Fin de phrase,8576,0.46,64,Résolution de phrase : fin suspendue,1
+electronic_dense,dreamscape_spatial_off,Silence / pause,192,0.00,-1,,0
+electronic_dense,dreamscape_spatial_off,Accent rythmique,960,0.44,50,,0
+electronic_dense,dreamscape_spatial_off,Changement de largeur stéréo,5056,0.36,420,Repos artistique,0
+electronic_dense,dreamscape_spatial_off,Fin de phrase,8576,0.46,64,Repos artistique,0
+electronic_dense,dreamscape_spatial_on,Silence / pause,192,0.00,-1,,0
+electronic_dense,dreamscape_spatial_on,Accent rythmique,960,0.44,50,,0
+electronic_dense,dreamscape_spatial_on,Changement de largeur stéréo,5056,0.36,420,Repos artistique,0
+electronic_dense,dreamscape_spatial_on,Fin de phrase,8576,0.46,64,Repos artistique,0
+wide_stereo_electronic,cinematic_spatial_off,Changement de largeur stéréo,4800,0.37,420,Ouverture cinématographique,0
+wide_stereo_electronic,cinematic_spatial_on,Changement de largeur stéréo,4800,0.37,420,Ouverture cinématographique,0
+wide_stereo_electronic,dreamscape_spatial_off,Changement de largeur stéréo,4800,0.37,420,Œil du cyclone,0
+wide_stereo_electronic,dreamscape_spatial_on,Changement de largeur stéréo,4800,0.37,420,Œil du cyclone,0
+wide_decay_stereo,cinematic_spatial_off,Fin de phrase,4800,0.69,64,Résolution de phrase : fin suspendue,1
+wide_decay_stereo,cinematic_spatial_off,Break,5440,1.00,704,Respiration : dispersion (break),3
+wide_decay_stereo,cinematic_spatial_off,Entrée de voix,5632,0.40,50,Respiration : dispersion (break),0
+wide_decay_stereo,cinematic_spatial_off,Transition,5760,0.54,50,Respiration : dispersion (break),0
+wide_decay_stereo,cinematic_spatial_off,Changement de largeur stéréo,6720,0.57,420,Respiration : dispersion (break),0
+wide_decay_stereo,cinematic_spatial_on,Fin de phrase,4800,0.69,64,Résolution de phrase : fin suspendue,1
+wide_decay_stereo,cinematic_spatial_on,Break,5440,1.00,704,Respiration : dispersion (break),3
+wide_decay_stereo,cinematic_spatial_on,Entrée de voix,5632,0.40,50,Respiration : dispersion (break),0
+wide_decay_stereo,cinematic_spatial_on,Transition,5760,0.54,50,Respiration : dispersion (break),0
+wide_decay_stereo,cinematic_spatial_on,Changement de largeur stéréo,6720,0.57,420,Respiration : dispersion (break),0
+wide_decay_stereo,dreamscape_spatial_off,Fin de phrase,4800,0.69,64,Œil du cyclone,0
+wide_decay_stereo,dreamscape_spatial_off,Break,5440,1.00,704,Dispersion onirique (break),3
+wide_decay_stereo,dreamscape_spatial_off,Entrée de voix,5632,0.40,50,Dispersion onirique (break),0
+wide_decay_stereo,dreamscape_spatial_off,Transition,5760,0.54,50,Dispersion onirique (break),0
+wide_decay_stereo,dreamscape_spatial_off,Changement de largeur stéréo,6720,0.57,420,Dispersion onirique (break),0
+wide_decay_stereo,dreamscape_spatial_on,Fin de phrase,4800,0.69,64,Œil du cyclone,0
+wide_decay_stereo,dreamscape_spatial_on,Break,5440,1.00,704,Dispersion onirique (break),3
+wide_decay_stereo,dreamscape_spatial_on,Entrée de voix,5632,0.40,50,Dispersion onirique (break),0
+wide_decay_stereo,dreamscape_spatial_on,Transition,5760,0.54,50,Dispersion onirique (break),0
+wide_decay_stereo,dreamscape_spatial_on,Changement de largeur stéréo,6720,0.57,420,Dispersion onirique (break),0

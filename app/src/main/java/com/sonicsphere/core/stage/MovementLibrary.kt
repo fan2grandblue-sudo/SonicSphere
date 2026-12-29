@@ -125,6 +125,13 @@ object MovementTrajectories {
             StageMovement.EXPANDING_GALAXY -> { pan(sin(4f * TWO_PI_F * p + ph) * s); dist = 0.08f + 0.82f * s; el = 0.4f * sin(6f * PI * p + ph).toFloat(); spread = s; gain = (1f - 0.25f * p).coerceAtLeast(0f) }
             StageMovement.SURROUNDING_PULSE -> { pan(sin(4f * TWO_PI_F * p + ph)); dist = 0.35f; spread = 0.5f + 0.4f * sin(PI * p).toFloat(); gain = 0.50f + 0.50f * (0.5f + 0.5f * sin(8f * PI * p).toFloat()) }
             StageMovement.PASSING_SPHERE -> { pan(sin(TWO_PI_F * p + ph) * (0.35f + 0.65f * sin(PI * p).toFloat())); dist = 0.14f + 0.62f * abs(sin(2f * TWO_PI_F * p)).toFloat(); el = 0.3f * (1f - 2f * p); spread = 0.5f * sin(PI * p).toFloat(); gain = 0.6f + 0.4f * half }
+            // v0.24 movements — v0.23-compatible 5-value projection (the v0.24 director uses MovementTrajectoriesV024).
+            StageMovement.STONE_IN_WATER -> { pan(0.85f * sin(2f * TWO_PI_F * p + ph)); dist = 0.05f + 0.85f * s; el = 0.35f * sin(2f * TWO_PI_F * p + ph).toFloat(); spread = 0.7f * sin(PI * p).toFloat(); gain = (1f - 0.25f * p).coerceAtLeast(0f) }
+            StageMovement.CIRCULAR_PROPAGATION -> { pan(sin(TWO_PI_F * p + ph)); dist = 0.18f + 0.62f * s; el = 0.30f * sin(TWO_PI_F * p + ph + 0.7f).toFloat(); spread = 0.5f; gain = (1f - 0.2f * p).coerceAtLeast(0f) }
+            StageMovement.SURROUND_SWEEP -> { pan(sin(2f * TWO_PI_F * p + ph)); dist = 0.28f + 0.25f * (0.5f + 0.5f * sin(TWO_PI_F * p).toFloat()); el = 0.35f * sin(3f * TWO_PI_F * p + ph).toFloat(); spread = 0.5f; gain = 0.9f }
+            StageMovement.CONVERGENCE_SPIRAL -> { pan(sin(2f * TWO_PI_F * p + ph) * (1f - 0.88f * s)); dist = 0.94f - 0.86f * s; el = 0.5f - 1.0f * p; spread = 0.6f; gain = 0.85f + 0.15f * s }
+            StageMovement.SPHERE_FRONT_TO_BACK -> { pan(0.4f * sin(TWO_PI_F * p + ph)); dist = 0.06f + 0.88f * s; el = 0.30f * sin(PI * p).toFloat(); spread = 0.4f; gain = 1f - 0.15f * p }
+            StageMovement.SPHERE_BACK_TO_FRONT -> { pan(0.4f * sin(TWO_PI_F * p + ph)); dist = 0.94f - 0.86f * s; el = 0.30f * sin(PI * p).toFloat(); spread = 0.4f; gain = 0.85f + 0.15f * p }
         }
         out[0] = clamp(az, -HALF_PI, HALF_PI)
         out[1] = clamp(el, -1f, 1f)
@@ -145,7 +152,8 @@ object MovementTrajectories {
         m == StageMovement.RECEDING_ECHO || m == StageMovement.APPROACHING_PULSE || m == StageMovement.ASCENDING ||
         m == StageMovement.DESCENDING || m == StageMovement.FALLING_PARTICLES || m == StageMovement.RISING_PARTICLES ||
         m == StageMovement.SPIRAL_IN || m == StageMovement.SPIRAL_OUT || m == StageMovement.CENTER_BURST ||
-        m == StageMovement.SPHERICAL_FADE || m == StageMovement.RADIAL_DIFFUSION || m == StageMovement.WATER_DROP
+        m == StageMovement.SPHERICAL_FADE || m == StageMovement.RADIAL_DIFFUSION || m == StageMovement.WATER_DROP ||
+        m == StageMovement.SPHERE_FRONT_TO_BACK || m == StageMovement.SPHERE_BACK_TO_FRONT
 
     /** Unused helper kept for tests: exponential fade shape. */
     fun fade(p: Float): Float = exp(-3f * p)

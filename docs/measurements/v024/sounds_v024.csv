@@ -1,0 +1,60 @@
+id,label,family,engine,metadata_present,new_v024,engine_changed_vs_v023,duration_s,base_peak,reverb_send,measured_peak_dbfs,measured_rms_dbfs,spectral_centroid_hz,first48_ratio,last6ms_ratio,tags,role
+water_drop,Goutte d'eau,NATURE,PLOP,true,false,true,1.80,0.60,0.90,-8.82,-29.36,2574.2,0.001,0.000,AQUATIC+NATURE+HEAVY_BODY,"Goutte ronde : bulle qui monte, plop et micro-bulle"
+rain_fine,Pluie fine,NATURE,STREAM,true,false,true,3.60,0.36,0.50,-8.95,-30.40,3334.1,0.000,0.001,AQUATIC+NATURE+TEXTURE,"Patter granulaire irrégulier, jamais un grésillement continu"
+waves_calm,Vague calme,NATURE,LIQUID,true,false,true,4.20,0.32,0.70,-17.51,-33.66,7709.8,0.000,0.009,AQUATIC+NATURE+TEXTURE,"Houle unique avec bulles et écume, sans boucle"
+wind_light,Vent léger,NATURE,BREATH,true,false,true,3.40,0.28,0.50,-7.24,-22.63,6905.3,0.000,0.000,AIR+NATURE+TEXTURE,"Souffle de vent court, bandes de formants"
+distant_birds,Oiseaux lointains,NATURE,SEQ_CHIRP,true,false,false,3.20,0.32,0.90,-12.23,-28.82,3984.5,0.000,0.000,NATURE+AQUATIC+MELODIC,Trois appels lointains
+distant_thunder,Tonnerre distant,NATURE,NOISE,true,false,false,4.60,0.42,0.90,-15.96,-30.47,4561.6,0.000,0.000,NATURE+IMPACT+SUB+HEAVY_BODY,Grondement grave lointain
+atmospheric_veil,Voile atmosphérique,AERIAL,PAD,true,false,false,5.50,0.36,1.00,-13.53,-20.98,1837.4,0.000,0.011,AIR+PAD+ETHEREAL+TEXTURE,Nappe aérienne qui se déploie
+ethereal_breath,Souffle éthéré,AERIAL,PAD,true,false,false,5.00,0.34,1.00,-13.75,-23.41,1948.8,0.000,0.026,AIR+PAD+ETHEREAL+VOICE_SENSITIVE,Halo respirant au-dessus du morceau
+celestial_resonance,Résonance céleste,AERIAL,BELL,true,false,false,5.00,0.36,1.20,-11.10,-24.16,1853.9,0.000,0.005,BELL+AIR+ETHEREAL+BRIGHT,Cloche lointaine à attaque douce
+mist,Brume,AERIAL,BREATH,true,false,true,4.40,0.30,0.80,-3.77,-17.65,8460.8,0.000,0.000,AIR+TEXTURE,"Voile de brume en formants, borné"
+halo,Halo,AERIAL,PAD,true,false,false,5.20,0.34,1.00,-13.81,-21.74,556.1,0.000,0.021,AIR+PAD+ETHEREAL+VOICE_SENSITIVE,Nappe chaude en quinte
+reverse_rise,Montée inversée,AERIAL,NOISE,true,false,false,2.80,0.40,1.10,-7.89,-23.64,6618.1,0.000,0.001,AIR+RISER+TEXTURE,Souffle qui gonfle puis se résout
+soft_bell,Cloche douce,CRYSTALLINE,BELL,true,false,false,3.60,0.42,1.00,-7.05,-21.67,3080.5,0.006,0.003,BELL+MELODIC+BRIGHT,"Cloche douce, partiels inharmoniques"
+crystal_drop,Goutte cristalline,CRYSTALLINE,CHIRP,true,false,false,2.20,0.44,1.00,-9.76,-23.77,4037.5,0.001,0.000,AQUATIC+CRYSTALLINE+BRIGHT,Goutte de verre descendante
+harp_pluck,Harpe,CRYSTALLINE,PLUCK,true,false,false,2.40,0.44,0.80,-5.15,-35.25,2563.6,0.000,0.000,HARP+MELODIC+BRIGHT,Corde pincée cristalline
+glass_resonance,Résonance de verre,CRYSTALLINE,GLASS,true,false,true,4.40,0.40,1.10,-8.25,-21.62,2505.6,0.006,0.006,CRYSTALLINE+BRIGHT+TEXTURE,"Verre frappé, partiels hauts inharmoniques, longue résonance"
+ethereal_notes,Notes éthérées,CRYSTALLINE,SEQ_BELL,true,false,false,4.20,0.36,1.10,-8.37,-17.02,2527.8,0.000,0.023,BELL+MELODIC+ETHEREAL+BRIGHT,Trois cloches espacées
+bowed_strings,Cordes frottées,ORGANIC,STRING,true,false,false,5.20,0.40,0.90,-14.73,-20.84,1617.4,0.000,0.025,STRINGS+MELODIC+ORGANIC,"Archet lent, 8 harmoniques, vibrato"
+plucked_string,Cordes pincées,ORGANIC,PLUCK,true,false,false,2.60,0.42,0.70,-4.61,-33.43,953.9,0.000,0.000,MELODIC+ORGANIC,Corde pincée grave
+low_piano,Piano grave,ORGANIC,PIANO,true,false,false,4.80,0.42,0.90,-8.66,-20.67,2496.1,0.063,0.003,PIANO+MELODIC+ORGANIC+BASS,Marteau doux sur corde grave
+soft_percussion,Percussion douce,ORGANIC,MODAL,true,false,false,1.50,0.44,0.50,-10.26,-23.08,892.1,0.133,0.001,PERCUSSIVE+ORGANIC+IMPACT,"Peau douce, modes inharmoniques"
+wood_resonance,Résonance de bois,ORGANIC,MODAL,true,false,false,1.80,0.42,0.60,-10.68,-23.36,2837.9,0.086,0.001,PERCUSSIVE+ORGANIC,"Lame de bois, modes 1/3/5,4"
+atmospheric_synth,Synthé atmosphérique,ELECTRONIC,PAD,true,false,false,5.50,0.34,0.90,-13.72,-22.50,2138.8,0.000,0.006,PAD+ELECTRONIC+TEXTURE,Nappe de synthèse désaccordée
+soft_pulses,Pulsations,ELECTRONIC,SEQ_PULSE,true,false,false,2.60,0.36,0.60,-14.85,-26.02,694.1,0.000,0.004,PULSE+ELECTRONIC,Pulsations décroissantes douces
+arpeggio,Arpège,ELECTRONIC,SEQ_PLUCK,true,false,false,2.40,0.38,0.80,-6.91,-26.69,9752.6,0.000,0.002,ARP+MELODIC+ELECTRONIC,Cinq notes pincées montantes
+digital_sparkles,Scintillements numériques,ELECTRONIC,SEQ_CHIRP,true,false,false,3.20,0.26,1.00,-14.81,-27.28,5241.6,0.000,0.001,ELECTRONIC+BRIGHT+TEXTURE,Brèves étincelles sinusoïdales
+metallic_resonance,Résonance métallique,ELECTRONIC,BELL,true,false,false,3.60,0.36,0.90,-8.13,-23.79,2329.3,0.013,0.001,BELL+ELECTRONIC+HEAVY_BODY,"Métal frappé, partiels serrés"
+harmonic_drone,Drone harmonique,ELECTRONIC,PAD,true,false,false,6.00,0.34,0.90,-14.46,-22.46,1626.7,0.000,0.012,PAD+ELECTRONIC+BASS+TEXTURE,Drone grave lent
+cinematic_impact,Impact cinématique,CINEMATIC,MODAL,true,false,false,3.00,0.78,1.20,-4.25,-16.01,703.9,0.101,0.003,IMPACT+CINEMATIC+SUB+BASS+HEAVY_BODY,Boom grave et queue de frappe
+sub_drop,Sub-drop,CINEMATIC,SUB,true,false,false,2.40,0.70,0.50,-7.36,-21.06,846.7,0.005,0.001,SUB+BASS+IMPACT+CINEMATIC,Glissando sub 86 → 31 Hz
+whoosh,Whoosh,CINEMATIC,NOISE,true,false,false,1.10,0.54,0.60,-6.57,-19.81,6890.0,0.000,0.000,WHOOSH+CINEMATIC+TEXTURE,Traversée filtrée 260 → 2 800 Hz
+cinematic_swell,Swell cinématique,CINEMATIC,STRING,true,false,false,4.60,0.40,1.00,-14.53,-20.92,2560.9,0.000,0.005,STRINGS+CINEMATIC+MELODIC+RISER,Cordes qui gonflent avant le climax
+riser,Riser,CINEMATIC,NOISE,true,false,false,5.20,0.44,1.00,-5.66,-21.68,6767.4,0.000,0.001,RISER+CINEMATIC+TEXTURE,Montée filtrée 180 → 3 400 Hz
+reverse_impact,Reverse impact,CINEMATIC,NOISE,true,false,false,1.80,0.56,0.90,-13.77,-28.95,4960.4,0.000,0.001,IMPACT+CINEMATIC+HEAVY_BODY,Grondement inversé coupé net
+stinger,Stinger,CINEMATIC,STRING,true,false,false,1.80,0.48,0.80,-11.15,-17.18,1667.5,0.001,0.012,STRINGS+CINEMATIC+MELODIC,Accent de cordes court
+particles,Particules,ABSTRACT,SEQ_CHIRP,true,false,false,4.00,0.28,1.10,-13.70,-25.49,2919.8,0.000,0.043,ABSTRACT+ELECTRONIC+BRIGHT+TEXTURE,Nuage de petites particules
+circular_resonance,Résonance circulaire,ABSTRACT,BELL,true,false,false,4.60,0.34,1.20,-11.52,-24.18,3112.0,0.000,0.004,BELL+ABSTRACT+TEXTURE,Anneau résonant
+harmonic_waves,Ondes harmoniques,ABSTRACT,PAD,true,false,false,6.00,0.34,1.10,-13.74,-22.13,1250.1,0.000,0.004,PAD+ABSTRACT+TEXTURE,Ondes lentes superposées
+receding_pulses,Pulsations qui s'éloignent,ABSTRACT,SEQ_PULSE,true,false,false,4.20,0.34,1.00,-15.59,-27.93,2304.1,0.000,0.005,PULSE+ABSTRACT+TEXTURE,Sept impulsions décroissantes
+water_plop_deep,Goutte d'eau profonde,NATURE,PLOP,true,true,false,2.00,0.58,0.90,-3.82,-24.64,1664.8,0.011,0.000,AQUATIC+NATURE+HEAVY_BODY,Plop rond et profond : bulle qui remonte
+water_ripple,Ondes aquatiques,NATURE,LIQUID,true,true,false,4.80,0.40,0.90,-13.71,-30.84,7839.3,0.000,0.004,AQUATIC+NATURE+TEXTURE,Ondelettes qui s'élargissent à la surface
+rain_on_leaves,Pluie sur feuilles,NATURE,STREAM,true,true,false,4.20,0.34,0.60,-6.00,-28.90,5333.3,0.000,0.002,AQUATIC+NATURE+TEXTURE,Patter fin et irrégulier sur le feuillage
+wind_in_leaves,Vent dans les feuilles,NATURE,STREAM,true,true,false,3.60,0.30,0.50,-9.61,-33.35,2889.9,0.000,0.002,AIR+NATURE+TEXTURE,Frôlement de feuilles porté par une brise
+gentle_waves,Vagues délicates,NATURE,LIQUID,true,true,false,5.20,0.34,0.80,-16.91,-34.07,8085.4,0.000,0.014,AQUATIC+NATURE+TEXTURE,Houle douce avec écume
+ethereal_halo,Halo harmonique,AERIAL,PAD,true,true,false,6.00,0.36,1.10,-13.24,-21.63,1250.1,0.000,0.004,AIR+PAD+ETHEREAL+VOICE_SENSITIVE,"Halo chaud en quinte, sans attaque"
+air_veil,Voile aérien,AERIAL,BREATH,true,true,false,5.00,0.36,1.00,-3.31,-18.36,7535.8,0.000,0.000,AIR+ETHEREAL+TEXTURE,"Souffle large et lent, jamais un bruit blanc"
+suspended_resonance,Résonance suspendue,AERIAL,GLASS,true,true,false,5.40,0.34,1.20,-11.73,-24.25,2481.9,0.000,0.005,CRYSTALLINE+AIR+ETHEREAL+BRIGHT,"Verre tenu, vibrato lent, longue traîne"
+celestial_texture,Texture céleste,AERIAL,PAD,true,true,false,6.20,0.32,1.20,-14.69,-22.71,2933.1,0.000,0.010,AIR+PAD+ETHEREAL,Nappe céleste en quinte et octave
+glass_harp,Harpe de verre,CRYSTALLINE,PLUCK,true,true,false,2.80,0.44,0.90,-5.10,-37.23,2092.0,0.000,0.000,HARP+MELODIC+CRYSTALLINE,"Corde de verre pincée, brillante puis douce"
+crystal_notes,Notes cristallines,CRYSTALLINE,CHIME,true,true,false,4.40,0.34,1.10,-10.40,-22.31,2246.9,0.000,0.000,BELL+MELODIC+CRYSTALLINE+BRIGHT,Quatre notes de cristal espacées
+ethereal_piano,Piano éthéré,ORGANIC,PIANO,true,true,false,4.60,0.40,1.00,-8.60,-21.51,2918.5,0.014,0.004,PIANO+MELODIC+ORGANIC+ETHEREAL,"Piano lointain, marteau feutré, longue résonance"
+deep_pulses,Pulsations profondes,ELECTRONIC,SEQ_PULSE,true,true,false,4.00,0.42,0.70,-13.17,-23.58,2439.1,0.000,0.007,PULSE+ELECTRONIC+BASS+SUB,Six impulsions basses feutrées
+atmospheric_arp,Arpège atmosphérique,ELECTRONIC,SEQ_PLUCK,true,true,false,3.60,0.36,0.90,-7.37,-28.34,2374.5,0.000,0.001,ARP+ELECTRONIC+MELODIC,"Arpège lent, cordes de synthèse feutrées"
+subtle_glitch,Glitch musical discret,ELECTRONIC,GLITCH,true,true,false,1.60,0.26,0.60,-9.79,-21.12,1707.6,0.000,0.000,GLITCH+ELECTRONIC,"Micro-cellules mélodiques, jamais du bruit"
+deep_resonance,Résonance profonde,CINEMATIC,STRING,true,true,false,5.40,0.40,0.90,-14.31,-20.70,3061.5,0.000,0.021,STRINGS+CINEMATIC+BASS+HEAVY_BODY,"Contrebasses et cors, nappe grave contenue"
+cinematic_end,Fin cinématique,CINEMATIC,PAD,true,true,false,4.60,0.38,1.10,-13.19,-22.92,2387.1,0.000,0.005,PAD+CINEMATIC+HEAVY_BODY,Accord ouvert qui s'éteint doucement
+orbital_resonance,Résonance orbitale,ABSTRACT,GLASS,true,true,false,4.80,0.34,1.20,-12.05,-24.38,1647.9,0.000,0.004,CRYSTALLINE+ABSTRACT+TEXTURE,Verre lointain qui tourne
+spherical_propagation,Propagation sphérique,ABSTRACT,LIQUID,true,true,false,5.00,0.38,1.10,-17.48,-34.21,8280.9,0.000,0.003,AQUATIC+ABSTRACT+TEXTURE,Trois anneaux d'onde successifs
+diffuse_cloud,Nuage diffus,ABSTRACT,BREATH,true,true,false,5.60,0.32,1.00,-7.07,-21.93,6444.9,0.000,0.000,AIR+ABSTRACT+TEXTURE,Masse d'air mouvante sans souffle permanent

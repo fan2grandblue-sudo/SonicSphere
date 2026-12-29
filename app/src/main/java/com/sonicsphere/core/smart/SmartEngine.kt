@@ -666,7 +666,11 @@ data class SmartEvent(val timestampMs: Long, val profile: ModeId, val content: C
  * switches in a short window extend the hold time and raise the confidence bar.
  * No audio ever leaves the device.
  */
-class SmartEngine(val sampleRate: Int = 48000) {
+/**
+ * @param legacyStageV023 false (default) = v0.24 contextual director and spatial stage;
+ * true = historical v0.23 stage system, kept only to reproduce the v0.23 A/B bench bit for bit.
+ */
+class SmartEngine(val sampleRate: Int = 48000, val legacyStageV023: Boolean = false) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
         private set
@@ -704,6 +708,8 @@ class SmartEngine(val sampleRate: Int = 48000) {
     private val immersiveSystem = SmartImmersiveSystem()
     // v0.23: event detection + Cinematic/Dreamscape stage director (control thread only).
     private val stageSystem = CinematicStageSystem()
+    // v0.24: contextual profile analysis + sound selection + spatial gain (control thread only).
+    private val stageSystemV024 = com.sonicsphere.core.stage.CinematicStageSystemV024()
     private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
@@ -732,7 +738,18 @@ class SmartEngine(val sampleRate: Int = 48000) {
     val stagePlan: StagePlan? get() = lastStagePlan
 
     /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
-    val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot? get() = stageSystem.lastSnapshot
+    val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot?
+        get() = if (legacyStageV023) stageSystem.lastSnapshot else stageSystemV024.lastSnapshot
+
+    /** v0.24: last detected musical context (profile, voice, bass, density...). Control thread only. */
+    val musicProfileContext: com.sonicsphere.core.stage.MusicalContextV024
+        get() = if (legacyStageV023) com.sonicsphere.core.stage.MusicalContextV024() else stageSystemV024.lastContext
+
+    /** v0.24: cumulative number of cue slots refused by the contextual rules (legacy mode: 0). */
+    fun stageV024RefusedTotal(): Int = if (legacyStageV023) 0 else stageSystemV024.refusedTotal()
+
+    /** v0.24: refusals per first-candidate sound id (legacy mode: empty). */
+    fun stageV024RefusedBySound(): Map<String, Int> = if (legacyStageV023) emptyMap() else stageSystemV024.refusedBySound()
 
     /** v0.19: clears direction state (track change, pause/resume reset by the host). */
     fun resetAtmosphereDirection() {
@@ -834,6 +851,7 @@ class SmartEngine(val sampleRate: Int = 48000) {
         musicAi.reset()
         immersiveSystem.reset()
         stageSystem.reset()
+        stageSystemV024.reset()
         lastStagePlan = null
         lastEmotion = null
         lastAtmospherePlan = null
@@ -999,13 +1017,22 @@ class SmartEngine(val sampleRate: Int = 48000) {
         )
         val atmoApplied = config.atmosphereEnabled && plan.targets.isNotEmpty() && !plan.noOp && plan.phase != "arret"
         lastAtmospherePlan = if (plan.appliedToAudio == atmoApplied) plan else plan.copy(appliedToAudio = atmoApplied)
-        // v0.23: music events -> staged cues (CINEMATIC / DREAMSCAPE). DIRECTOR keeps the v0.22 path.
-        lastStagePlan = stageSystem.update(
-            m = m, section = section.name, sectionConfidence = structure.confidence,
-            character = plan.character, characterConfidence = plan.characterConfidence,
-            analysisConfidence = plan.analysisConfidence, voiceAnchor = voiceAnchorActive,
-            style = config.atmosphereStyle, enabled = config.atmosphereEnabled, nowMs = nowMs,
-        )
+        // v0.23/v0.24: music events -> staged cues (CINEMATIC / DREAMSCAPE). DIRECTOR keeps the v0.22 path.
+        lastStagePlan = if (legacyStageV023) {
+            stageSystem.update(
+                m = m, section = section.name, sectionConfidence = structure.confidence,
+                character = plan.character, characterConfidence = plan.characterConfidence,
+                analysisConfidence = plan.analysisConfidence, voiceAnchor = voiceAnchorActive,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled, nowMs = nowMs,
+            )
+        } else {
+            stageSystemV024.update(
+                m = m, section = section.name, sectionConfidence = structure.confidence,
+                character = plan.character, characterConfidence = plan.characterConfidence,
+                analysisConfidence = plan.analysisConfidence, voiceAnchor = voiceAnchorActive,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled, nowMs = nowMs,
+            )
+        }
         val candidate = baseCandidate.copy(
             profile = advice.profile,
             intensity = advice.intensity,

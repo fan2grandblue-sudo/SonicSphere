@@ -112,4 +112,35 @@ data class AtmosphereDiagnostics(
     val stageCuesCompleted: Long = 0L,
     val stageCuesDropped: Long = 0L,
     val stageCuesInWindow: Int = 0,
+    // ---- v0.24 musical profile, contextual selection and real spatial gain.
+    /** Musical profile estimated locally ("Électronique dense", "Calme acoustique / piano", …). */
+    val stageProfile: String = "",
+    val stageProfileConfidence: Float = 0f,
+    /** Measured features that justify the profile (explainable, never a title/artist ID). */
+    val stageProfileReason: String = "",
+    /** Musical context summary (voice, bass-heavy, dense, calm, bright). */
+    val stageContext: String = "",
+    val stageVoicePresent: Boolean = false,
+    val stageBassHeavy: Boolean = false,
+    /** Compatibility score and reason of the chosen sound (or refusal). */
+    val stageSoundCompatibility: Float = 0f,
+    val stageSoundReason: String = "",
+    val stageRefusalReason: String = "",
+    val stageRefusalsTotal: Int = 0,
+    /** Spatial gain requested by the director and amount really applied by the panner. */
+    val stageSpatialGainRequested: Float = 0f,
+    val stageSpatialGainApplied: Float = 0f,
+    /** Measured side energy of the stage bus in the last block (% of bus energy). */
+    val stageSpatialEnergyPct: Float = 0f,
+    /** Largest lateral span (0..2) and excursion (0..1) reached by an active voice. */
+    val stagePanSwing: Float = 0f,
+    val stageExcursion: Float = 0f,
+    /** Peak inter-aural level difference measured inside the last block (dB). */
+    val stageMaxIldDb: Float = 0f,
+    /** L/R energy balance of the stage bus in the last block (dB, positive = left). */
+    val stageBalanceDb: Float = 0f,
+    /** Peak level really injected in the mix for the stage bus (dBFS, -120 when silent). */
+    val stageOutputLevelDb: Float = -120f,
+    /** Spatial engine state description (stage version, panner, style strength). */
+    val stageSpatialEngine: String = "",
 )
