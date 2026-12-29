@@ -1,6 +1,6 @@
 # Rapport de test — Sonic Sphere v0.28.0-alpha01 « AUDIBLE SPATIALIZATION BREAKTHROUGH »
 
-**Date :** 29 décembre 2026 (UTC) · **Commit de code :** `@@CODE_COMMIT@@` · **Version :** `0.28.0-alpha01` (versionCode 35).
+**Date :** 29 décembre 2026 (UTC) · **Commit de code :** `5247900279fe5afd0b40b2557197ebcc04481e8d` · **Version :** `0.28.0-alpha01` (versionCode 35).
 **Résumé :** 657 tests JVM, 92 suites, **0 échec, 0 ignoré** ; build Release OK ; APK vérifié. **Aucune écoute humaine, aucun Pixel 6a / Android 16, aucun test instrumenté, aucun émulateur, UI non vue.** « Hikaru Nara » et « I Really Want to Stay at Your House » **non testés** (indisponibles).
 
 ## 1. Tests JVM
