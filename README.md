@@ -59,7 +59,7 @@ Installation de la version de test :
 <!-- RELEASE-CURRENT-START -->
 ## Dernière version publiée
 
-**Version publiée : `0.27.0-alpha01`** · **Date de publication : 2026-12-29** (29 décembre 2026, 15:05 UTC) · **versionCode : 34**
+**Version publiée : `0.27.0-alpha01`** · **Date de publication : 2026-12-29** (29 décembre 2026, 15:06 UTC) · **versionCode : 34**
 
 **Release GitHub :** [v0.27.0-alpha01 — pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.27.0-alpha01) · **Notes de version :** [notes détaillées](docs/RELEASE_NOTES_V027.md) · [fiche de release](docs/releases/v0.27.0-alpha01.md) · [validation Pixel 6a](docs/PIXEL6A_VALIDATION_V027.md) · [audit v0.27](docs/AUDIT_V027.md) · [comparaisons A/B](docs/AB_COMPARISONS_V027.md)
 
@@ -70,7 +70,7 @@ APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29�
 SHA-256 : `a1c99a790c74091dacfcd6f8f530c85ed40d96f5fb34de773f3f1b0c79eeb200` (fichier `SonicSphere.apk.sha256` joint à la release)
 <!-- RELEASE-CURRENT-END -->
 
-L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.27.0-alpha01` (commit de code `18ba2fe84ae63390175fcd99fea579d3c1963664`, merge `--no-ff` sur `main` `8be434289eb9f8e7d174d9659422eaacb8f4247e` ; documentation de release dans le commit du tag `commit de documentation de release (ce commit)`, au-dessus du merge) : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : [docs/releases/v0.27.0-alpha01.md](docs/releases/v0.27.0-alpha01.md) et [docs/TEST_REPORT_V027.md](docs/TEST_REPORT_V027.md)).
+L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.27.0-alpha01` (commit de code `18ba2fe84ae63390175fcd99fea579d3c1963664`, merge `--no-ff` sur `main` `8be434289eb9f8e7d174d9659422eaacb8f4247e` ; documentation de release dans le commit du tag `commit de documentation de release `79f5bbbffddbd58d43cf59cb0171800c82ad0e39``, au-dessus du merge) : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : [docs/releases/v0.27.0-alpha01.md](docs/releases/v0.27.0-alpha01.md) et [docs/TEST_REPORT_V027.md](docs/TEST_REPORT_V027.md)).
 
 > **Pré-release alpha.** Les releases v0.5.1+ sont marquées **pré-release** sur GitHub : l'API « latest release » ne retient que les versions stables et pointe encore sur v0.5.0-alpha01. Le lien ci-dessus pointe directement sur le tag `v0.27.0-alpha01`, **dernière version effectivement publiée** (assets vérifiés : `SonicSphere.apk` et `SonicSphere.apk.sha256`, digest GitHub identique au SHA-256). La dernière release officielle reste **v0.10.0-alpha01** ; la v0.27.0-alpha01 est une pré-release de test, **non encore validée sur appareil physique ni à l'écoute** (aucune écoute humaine, aucun Pixel 6a / Android 16 ; « Hikaru Nara » et « I Really Want to Stay at Your House » non testés). Règle et contrôle automatique : [docs/RELEASE_MAINTENANCE.md](docs/RELEASE_MAINTENANCE.md).
 
