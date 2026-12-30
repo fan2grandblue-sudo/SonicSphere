@@ -1,0 +1,7 @@
+version,style,n_items,az_abs_mean,az_max_mean,mean_orbit,mean_wide,mean_air,gesture_runs_mean,mean_gesture_s_mean,limiter_gr_mean_db,limiter_gr_max_db,voice_p05_mean_db,voice_step_max_mean_db,body_delta_mean_db,wet_guard_active_pct_mean,bass_guard_active_pct_mean,hard_clip_total
+v030,DIRECTOR,9,0.063,0.156,0.552,0.314,0.056,4.56,1.85,1.27,5.37,-0.64,1.67,0.02,0.0,0.0,0
+v030,CINEMATIC,9,0.157,0.403,0.653,0.325,0.136,5.78,1.41,1.36,5.82,-0.85,2.47,0.02,0.0,0.0,0
+v030,DREAMSCAPE,9,0.144,0.363,0.726,0.309,0.213,4.67,1.86,1.38,6.09,-0.87,2.78,0.06,0.0,0.0,0
+v031,DIRECTOR,9,0.072,0.185,0.594,0.338,0.088,4.89,1.86,0.88,3.48,-0.97,1.83,-0.18,18.1,12.8,0
+v031,CINEMATIC,9,0.163,0.505,0.786,0.380,0.199,6.22,1.30,0.97,3.99,-1.54,3.44,-0.20,21.1,12.8,0
+v031,DREAMSCAPE,9,0.149,0.477,0.760,0.348,0.280,6.00,1.40,0.99,3.91,-1.83,3.55,0.02,20.4,12.8,0

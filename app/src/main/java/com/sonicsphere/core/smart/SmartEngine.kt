@@ -685,6 +685,8 @@ class SmartEngine(
     val enableSpatialV029: Boolean = false,
     /** v0.30: true = Spatial Restoration, True Music Intelligence & Dynamic Direction (V030 stack). */
     val enableSpatialV030: Boolean = false,
+    /** v0.31: Immersion intensive, Voice-First Protection and saturation guard (V031 stack). */
+    val enableSpatialV031: Boolean = false,
 ) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
@@ -746,6 +748,8 @@ class SmartEngine(
     // v0.30: spatial restoration + true music intelligence + dynamic direction + Spatial Score follower.
     private val spatialSystemV030 = com.sonicsphere.core.stage.SmartSpatialSystemV030(sampleRate)
     @Volatile var spatialTelemetryV030: com.sonicsphere.core.stage.StageTelemetryV030? = null
+    private val spatialSystemV031 = com.sonicsphere.core.stage.SmartSpatialSystemV031(sampleRate)
+    @Volatile var spatialTelemetryV031: com.sonicsphere.core.stage.StageTelemetryV031? = null
     private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
@@ -815,6 +819,12 @@ class SmartEngine(
     }
 
     fun clearSpatialScoreV030() { spatialSystemV030.clearScore() }
+    val spatialDirectiveV031: com.sonicsphere.core.stage.SpatialDirectiveV031 get() = spatialSystemV031.lastDirective
+    val spatialSystem31: com.sonicsphere.core.stage.SmartSpatialSystemV031 get() = spatialSystemV031
+    fun loadSpatialScoreV031(score: com.sonicsphere.core.stage.SpatialScoreV030?, expectedTrackKey: String? = null) {
+        spatialSystemV031.loadScore(score, expectedTrackKey)
+    }
+    fun clearSpatialScoreV031() { spatialSystemV031.clearScore() }
 
     /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
     val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot?
@@ -846,6 +856,8 @@ class SmartEngine(
         spatialTelemetryV029 = null
         spatialSystemV030.reset()
         spatialTelemetryV030 = null
+        spatialSystemV031.reset()
+        spatialTelemetryV031 = null
     }
 
     /** v0.17: whether the atmosphere bus is enabled by the user settings. */
@@ -955,6 +967,8 @@ class SmartEngine(
         spatialTelemetryV029 = null
         spatialSystemV030.reset()
         spatialTelemetryV030 = null
+        spatialSystemV031.reset()
+        spatialTelemetryV031 = null
         lastStagePlan = null
         lastEmotion = null
         lastAtmospherePlan = null
@@ -1050,6 +1064,9 @@ class SmartEngine(
             }
             if (enableSpatialV030) {
                 spatialSystemV030.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
+            }
+            if (enableSpatialV031) {
+                spatialSystemV031.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
             }
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
@@ -1204,6 +1221,15 @@ class SmartEngine(
                 m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
                 style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
                 telemetry = spatialTelemetryV030, nowMs = nowMs,
+                playbackPositionMs = scorePositionMs, playing = scorePlaying,
+            )
+        }
+        // v0.31: immersion intensive, voice-first protection, saturation guard, score follower.
+        if (enableSpatialV031) {
+            spatialSystemV031.update(
+                m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
+                telemetry = spatialTelemetryV031, nowMs = nowMs,
                 playbackPositionMs = scorePositionMs, playing = scorePlaying,
             )
         }

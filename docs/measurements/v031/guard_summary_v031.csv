@@ -1,0 +1,10 @@
+item,wet_guard_active_pct,wet_guard_min_db,bass_guard_active_pct,bass_guard_min_db,prelimiter_peak_max,limiter_gr_mean_db,limiter_gr_max_db,voice_band_delta_min_db,hard_clip
+brickwall_pop,76.8,-6.02,82.4,-1.92,1.220,2.84,2.96,-0.94,0
+calm_piano,0.0,0.00,0.0,0.00,0.132,0.00,0.00,-0.55,0
+dynamic_pop,0.0,0.00,0.0,0.00,0.478,0.00,0.00,-0.29,0
+electronic_dense,70.7,-5.95,0.0,0.00,1.261,3.79,3.99,-1.61,0
+hot_bass_voice,31.5,-4.47,3.2,-0.34,0.991,1.87,2.21,-1.42,0
+instrumental_groove,0.0,0.00,0.0,0.00,0.465,0.00,0.00,-0.48,0
+melancholic_nocturne,0.0,0.00,0.0,0.00,0.266,0.00,0.00,-0.39,0
+powerful_bass,0.0,0.00,29.6,-0.66,0.965,0.00,0.00,-0.18,0
+structured_track,0.0,0.00,0.0,0.00,0.341,0.00,0.00,-0.58,0
