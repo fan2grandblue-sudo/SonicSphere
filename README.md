@@ -59,7 +59,7 @@ Installation de la version de test :
 <!-- RELEASE-CURRENT-START -->
 ## Dernière version publiée
 
-**Version publiée : `0.30.0-alpha01`** · **Date de publication : @@DATE@@** · **versionCode : 37**
+**Version publiée : `0.30.0-alpha01`** · **Date de publication : 2026-12-30** · **versionCode : 37**
 
 **Release GitHub :** [v0.30.0-alpha01 — pré-release de test](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.30.0-alpha01) · **Notes de version :** [notes détaillées](docs/RELEASE_NOTES_V030.md) · [fiche de release](docs/releases/v0.30.0-alpha01.md) · [audit v0.30](docs/AUDIT_V030.md) · [open source](docs/OPEN_SOURCE_MUSIC_AI_V030.md) · [intelligence musicale](docs/MUSIC_INTELLIGENCE_V030.md) · [Spatial Score](docs/SPATIAL_SCORE_V030.md) · [direction artistique](docs/ARTISTIC_DIRECTION_V030.md) · [stabilité audio](docs/AUDIO_STABILITY_V030.md) · [comparaisons A/B](docs/AB_COMPARISONS_V030.md) · [limites](docs/LIMITS_V030.md) · [rapport de tests](docs/TEST_REPORT_V030.md) · [Pixel 6a](docs/PIXEL6A_VALIDATION_V030.md) · [mesures](docs/measurements/v030/README.md)
 
