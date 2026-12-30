@@ -38,6 +38,9 @@ import com.sonicsphere.core.stage.StageTelemetryV029
 import com.sonicsphere.core.stage.SpatialDirectiveV030
 import com.sonicsphere.core.stage.MusicSpatialStageV030
 import com.sonicsphere.core.stage.StageTelemetryV030
+import com.sonicsphere.core.stage.SpatialDirectiveV031
+import com.sonicsphere.core.stage.MusicSpatialStageV031
+import com.sonicsphere.core.stage.StageTelemetryV031
 import com.sonicsphere.core.stage.SpatialStageV024
 import com.sonicsphere.core.stage.StageBus
 import com.sonicsphere.core.stage.StageTelemetryV025
@@ -369,6 +372,18 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     // air layer, controllable reverb room, slow/gentle level control, bass 0 dB).
     @Volatile private var musicSpatialV030Pending: SpatialDirectiveV030? = null
     private val musicStageV030 = MusicSpatialStageV030(sampleRate, maxFrames)
+    @Volatile private var musicSpatialV031Pending: SpatialDirectiveV031? = null
+    private val musicStageV031 = MusicSpatialStageV031(sampleRate, maxFrames)
+
+    fun setMusicSpatialV031(d: SpatialDirectiveV031?) {
+        musicSpatialV031Pending = d
+    }
+
+    val musicSpatialV031Active: Boolean get() = musicStageV031.isActive
+    fun musicSpatialV031Blocks(): Long = musicStageV031.blocksProcessed()
+    fun musicSpatialV031PeakOverUnityBlocks(): Long = musicStageV031.peakOverUnityBlockCount()
+    fun musicSpatialV031NeutralBlocks(): Long = musicStageV031.neutralBlockCount()
+    fun musicSpatialTelemetryV031(): StageTelemetryV031 = musicStageV031.telemetry()
 
     fun setMusicSpatialV030(d: SpatialDirectiveV030?) {
         musicSpatialV030Pending = d
@@ -803,6 +818,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         musicStageV029.reset()
         musicSpatialV030Pending = null
         musicStageV030.reset()
+        musicSpatialV031Pending = null
+        musicStageV031.reset()
         stageCueRead.set(stageCueWrite.get())
         stageDuck = 1f
         stageLevelGain = 1f
@@ -1506,12 +1523,14 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // after the user's spatial layers and before the space/stereo/dynamics stages. Inactive
         // or neutral directive = bit-exact passthrough; bypass never touches it.
         if (!pl.bypass) {
+            val d31 = musicSpatialV031Pending
             val d30 = musicSpatialV030Pending
             val d29 = musicSpatialV029Pending
             val d28 = musicSpatialV028Pending
             val d27 = musicSpatialV027Pending
             val d26 = musicSpatialV026Pending
-            if (d30 != null) musicStageV030.process(workL, workR, n, d30)
+            if (d31 != null) musicStageV031.process(workL, workR, n, d31)
+            else if (d30 != null) musicStageV030.process(workL, workR, n, d30)
             else if (d29 != null) musicStageV029.process(workL, workR, n, d29)
             else if (d28 != null) musicStageV028.process(workL, workR, n, d28)
             else if (d27 != null) musicStageV027.process(workL, workR, n, d27)
@@ -1684,7 +1703,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 silenceAtmosphereForBypass()
                 silenceStageForBypass()
             }
-            limiter.predictiveAttack = musicSpatialV030Pending != null
+            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null
             limiter.process(workL, workR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
@@ -1815,7 +1834,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 silenceStageForBypass()
             }
             // 9. Mandatory safety limiter on the final signal (normalisation + volume included).
-            limiter.predictiveAttack = musicSpatialV030Pending != null
+            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null
             limiter.process(outL, outR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
@@ -2153,6 +2172,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         musicStageV028.clear()
         musicStageV029.clear()
         musicStageV030.clear()
+        musicStageV031.clear()
         if (stage.isEnabled) stage.setEnabled(false)
         stageCueRead.set(stageCueWrite.get())
         stageDuck = 1f
