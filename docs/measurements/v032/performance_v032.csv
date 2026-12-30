@@ -1,0 +1,10 @@
+config,version,style,items,total_audio_s,total_wall_ms,mean_realtime_x,min_item_realtime_x
+v030_director,v030,DIRECTOR,16,132.0,6052.3,21.8,10.2
+v030_cinematic,v030,CINEMATIC,16,132.0,6911.6,19.1,11.0
+v030_dreamscape,v030,DREAMSCAPE,16,132.0,6190.5,21.3,12.1
+v031_director,v031,DIRECTOR,16,132.0,6948.2,19.0,8.5
+v031_cinematic,v031,CINEMATIC,16,132.0,6816.2,19.4,8.8
+v031_dreamscape,v031,DREAMSCAPE,16,132.0,9303.6,14.2,3.1
+v032_director,v032,DIRECTOR,16,132.0,7982.5,16.5,11.0
+v032_cinematic,v032,CINEMATIC,16,132.0,7805.2,16.9,7.6
+v032_dreamscape,v032,DREAMSCAPE,16,132.0,6738.7,19.6,11.3

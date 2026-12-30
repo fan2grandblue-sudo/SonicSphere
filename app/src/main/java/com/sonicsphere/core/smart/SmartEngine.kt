@@ -687,6 +687,8 @@ class SmartEngine(
     val enableSpatialV030: Boolean = false,
     /** v0.31: Immersion intensive, Voice-First Protection and saturation guard (V031 stack). */
     val enableSpatialV031: Boolean = false,
+    /** v0.32: Voice-First Recovery, DSP Stability & Intelligent Spatial Protection (V032 stack). */
+    val enableSpatialV032: Boolean = false,
 ) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
@@ -750,6 +752,8 @@ class SmartEngine(
     @Volatile var spatialTelemetryV030: com.sonicsphere.core.stage.StageTelemetryV030? = null
     private val spatialSystemV031 = com.sonicsphere.core.stage.SmartSpatialSystemV031(sampleRate)
     @Volatile var spatialTelemetryV031: com.sonicsphere.core.stage.StageTelemetryV031? = null
+    private val spatialSystemV032 = com.sonicsphere.core.stage.SmartSpatialSystemV032(sampleRate)
+    @Volatile var spatialTelemetryV032: com.sonicsphere.core.stage.StageTelemetryV032? = null
     private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
@@ -825,6 +829,12 @@ class SmartEngine(
         spatialSystemV031.loadScore(score, expectedTrackKey)
     }
     fun clearSpatialScoreV031() { spatialSystemV031.clearScore() }
+    val spatialDirectiveV032: com.sonicsphere.core.stage.SpatialDirectiveV032 get() = spatialSystemV032.lastDirective
+    val spatialSystem32: com.sonicsphere.core.stage.SmartSpatialSystemV032 get() = spatialSystemV032
+    fun loadSpatialScoreV032(score: com.sonicsphere.core.stage.SpatialScoreV030?, expectedTrackKey: String? = null) {
+        spatialSystemV032.loadScore(score, expectedTrackKey)
+    }
+    fun clearSpatialScoreV032() { spatialSystemV032.clearScore() }
 
     /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
     val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot?
@@ -858,6 +868,8 @@ class SmartEngine(
         spatialTelemetryV030 = null
         spatialSystemV031.reset()
         spatialTelemetryV031 = null
+        spatialSystemV032.reset()
+        spatialTelemetryV032 = null
     }
 
     /** v0.17: whether the atmosphere bus is enabled by the user settings. */
@@ -969,6 +981,8 @@ class SmartEngine(
         spatialTelemetryV030 = null
         spatialSystemV031.reset()
         spatialTelemetryV031 = null
+        spatialSystemV032.reset()
+        spatialTelemetryV032 = null
         lastStagePlan = null
         lastEmotion = null
         lastAtmospherePlan = null
@@ -1067,6 +1081,9 @@ class SmartEngine(
             }
             if (enableSpatialV031) {
                 spatialSystemV031.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
+            }
+            if (enableSpatialV032) {
+                spatialSystemV032.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
             }
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
@@ -1230,6 +1247,15 @@ class SmartEngine(
                 m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
                 style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
                 telemetry = spatialTelemetryV031, nowMs = nowMs,
+                playbackPositionMs = scorePositionMs, playing = scorePlaying,
+            )
+        }
+        // v0.32: voice-first recovery, DSP stability, intelligent spatial protection, score follower.
+        if (enableSpatialV032) {
+            spatialSystemV032.update(
+                m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
+                telemetry = spatialTelemetryV032, nowMs = nowMs,
                 playbackPositionMs = scorePositionMs, playing = scorePlaying,
             )
         }
