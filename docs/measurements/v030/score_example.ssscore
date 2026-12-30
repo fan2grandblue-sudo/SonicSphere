@@ -1,0 +1,25 @@
+SSSCORE 2
+track	structured_track_12s
+duration_ms	12000
+source	preanalysis
+confidence	0.348
+created_at_ms	0
+generator	SonicSphere 0.30.0-alpha01
+events	16
+960	SECTION	INSTRUMENTAL	0.526	0	preanalysis	label=passage instrumental
+960	GESTURE	FIGURE8	0.610	0	preanalysis	section=INSTRUMENTAL
+1600	EMOTION	DREAMY	0.300	0	preanalysis	value=0.62;label=atmosphère rêveuse
+2496	TRANSITION	RHYTHM_CHANGE	0.800	0	preanalysis	
+5568	EMOTION	RISING	0.424	0	preanalysis	value=0.67;label=montée / libération
+5696	EMOTION	DREAMY	0.428	0	preanalysis	value=0.68;label=atmosphère rêveuse
+6208	TRANSITION	DROP	0.950	0	preanalysis	
+6208	GESTURE	ALTERNATE	0.750	0	preanalysis	transition=DROP
+6208	EMOTION	RISING	0.444	0	preanalysis	value=0.80;label=montée / libération
+6336	ENERGY	RISE	0.403	0	preanalysis	trendDb=3.63
+6464	SECTION	DROP	0.369	0	preanalysis	label=drop
+8000	INSTRUMENT	BASS	0.696	0	preanalysis	presence=0.98;label=basses
+8128	EMOTION	ENERGY	0.500	0	preanalysis	value=0.72;label=énergie
+8704	SECTION	INSTRUMENTAL	0.443	0	preanalysis	label=passage instrumental
+8704	GESTURE	FIGURE8	0.577	0	preanalysis	section=INSTRUMENTAL
+11392	ENERGY	RISE	0.378	0	preanalysis	trendDb=3.41
+checksum	89ade3d11caf2d67

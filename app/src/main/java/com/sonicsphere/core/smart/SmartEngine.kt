@@ -683,6 +683,8 @@ class SmartEngine(
     val enableSpatialV028: Boolean = false,
     /** v0.29: true = Audio Stability, Musical Intelligence & Artistic Direction (MusicSpatialStageV029 + director v0.29). */
     val enableSpatialV029: Boolean = false,
+    /** v0.30: true = Spatial Restoration, True Music Intelligence & Dynamic Direction (V030 stack). */
+    val enableSpatialV030: Boolean = false,
 ) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
@@ -697,6 +699,8 @@ class SmartEngine(
     private var voiceConfidence = 0f
     private var voiceAnchorActive = false
     private var lastRmsDb = -90f
+    private var scorePositionMs = -1L
+    private var scorePlaying = false
     private var lastChangeReason = "Aucun changement accepté"
     private var previousProfile: ModeId? = null
     private var pendingCandidate: ModeId? = null
@@ -739,6 +743,9 @@ class SmartEngine(
     // v0.29: audio stability + musical intelligence + gesture director.
     private val spatialSystemV029 = com.sonicsphere.core.stage.SmartSpatialSystemV029(sampleRate)
     @Volatile var spatialTelemetryV029: com.sonicsphere.core.stage.StageTelemetryV029? = null
+    // v0.30: spatial restoration + true music intelligence + dynamic direction + Spatial Score follower.
+    private val spatialSystemV030 = com.sonicsphere.core.stage.SmartSpatialSystemV030(sampleRate)
+    @Volatile var spatialTelemetryV030: com.sonicsphere.core.stage.StageTelemetryV030? = null
     private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
@@ -796,6 +803,19 @@ class SmartEngine(
     /** v0.29: current music-spatial system (tests / diagnostics; read on the control thread). */
     val spatialSystem29: com.sonicsphere.core.stage.SmartSpatialSystemV029 get() = spatialSystemV029
 
+    /** v0.30: last music-spatial directive (DIRECTOR / CINEMATIC / DREAMSCAPE). Control thread only. */
+    val spatialDirectiveV030: com.sonicsphere.core.stage.SpatialDirectiveV030 get() = spatialSystemV030.lastDirective
+
+    /** v0.30: current music-spatial system (tests / diagnostics; read on the control thread). */
+    val spatialSystem30: com.sonicsphere.core.stage.SmartSpatialSystemV030 get() = spatialSystemV030
+
+    /** v0.30: load a pre-analysed Spatial Score (null clears it). Control thread only. */
+    fun loadSpatialScoreV030(score: com.sonicsphere.core.stage.SpatialScoreV030?, expectedTrackKey: String? = null) {
+        spatialSystemV030.loadScore(score, expectedTrackKey)
+    }
+
+    fun clearSpatialScoreV030() { spatialSystemV030.clearScore() }
+
     /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
     val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot?
         get() = if (legacyStageV023) stageSystem.lastSnapshot else stageSystemV024.lastSnapshot
@@ -824,6 +844,8 @@ class SmartEngine(
         spatialTelemetryV028 = null
         spatialSystemV029.reset()
         spatialTelemetryV029 = null
+        spatialSystemV030.reset()
+        spatialTelemetryV030 = null
     }
 
     /** v0.17: whether the atmosphere bus is enabled by the user settings. */
@@ -931,6 +953,8 @@ class SmartEngine(
         spatialTelemetryV028 = null
         spatialSystemV029.reset()
         spatialTelemetryV029 = null
+        spatialSystemV030.reset()
+        spatialTelemetryV030 = null
         lastStagePlan = null
         lastEmotion = null
         lastAtmospherePlan = null
@@ -975,7 +999,9 @@ class SmartEngine(
      * Control thread: evaluates the rules and advances the state machine.
      * Call every 300–600 ms. Returns the active decision.
      */
-    fun tick(nowMs: Long): SmartDecision {
+    fun tick(nowMs: Long, playbackPositionMs: Long = -1L, playing: Boolean = false): SmartDecision {
+        scorePositionMs = playbackPositionMs
+        scorePlaying = playing
         val m = analyzer.current()
         val baseCandidate = evaluate(m, nowMs)
         // Temporal memory: one entry per analyzer hop (duplicate timestamps are ignored).
@@ -1021,6 +1047,9 @@ class SmartEngine(
             }
             if (enableSpatialV029) {
                 spatialSystemV029.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : traitement neutre, la queue de réverbération décroît naturellement")
+            }
+            if (enableSpatialV030) {
+                spatialSystemV030.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
             }
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
@@ -1167,6 +1196,15 @@ class SmartEngine(
                 m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
                 style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
                 telemetry = spatialTelemetryV029, nowMs = nowMs,
+            )
+        }
+        // v0.30: spatial restoration, true music intelligence, dynamic direction and score follower.
+        if (enableSpatialV030) {
+            spatialSystemV030.update(
+                m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
+                telemetry = spatialTelemetryV030, nowMs = nowMs,
+                playbackPositionMs = scorePositionMs, playing = scorePlaying,
             )
         }
         val candidate = baseCandidate.copy(

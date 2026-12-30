@@ -101,6 +101,12 @@ class Limiter(lookahead: Int = 64, maxFrames: Int = 2048) {
     private val bufferSize: Int = lookahead + maxFrames + 1
     @Volatile var ceiling: Float = 0.97f
     @Volatile var releaseMs: Float = 140f
+    /**
+     * v0.30 predictive attack: target slightly below ceiling, hold while the input needs
+     * reduction. Disabled by default so legacy v0.25–v0.29 paths keep their exact historical
+     * limiter behaviour; EngineCore enables it only while MusicSpatialStageV030 is active.
+     */
+    @Volatile var predictiveAttack: Boolean = false
 
     private val delayL = FloatArray(bufferSize)
     private val delayR = FloatArray(bufferSize)
@@ -111,9 +117,13 @@ class Limiter(lookahead: Int = 64, maxFrames: Int = 2048) {
     private var releaseCoeff = 0.0003f
     private var lastFs = -1
     private var lastReleaseMs = Float.NaN
+    private var lastPredictive = false
 
     /** Max gain reduction (positive dB) since last [resetMeter]. */
     var meterMaxGrDb: Float = 0f
+        private set
+    /** Samples that needed the ±ceiling safety clamp since last [reset]. Should stay 0. */
+    var clampedSamples: Long = 0L
         private set
 
     fun reset() {
@@ -123,6 +133,7 @@ class Limiter(lookahead: Int = 64, maxFrames: Int = 2048) {
         gain = 1f
         hold = 0
         meterMaxGrDb = 0f
+        clampedSamples = 0L
         lastFs = -1
     }
 
@@ -131,11 +142,14 @@ class Limiter(lookahead: Int = 64, maxFrames: Int = 2048) {
     }
 
     fun process(l: FloatArray, r: FloatArray, frames: Int, fs: Int) {
-        if (lastFs != fs || lastReleaseMs != releaseMs) {
+        if (lastFs != fs || lastReleaseMs != releaseMs || lastPredictive != predictiveAttack) {
             lastFs = fs
             lastReleaseMs = releaseMs
-            // Reach ~95 % of the required reduction within the look-ahead window.
-            attackCoeff = 1f - exp(-3f / max(1, lookahead))
+            lastPredictive = predictiveAttack
+            // v0.30 predictive mode reaches ~99.9 % of the required reduction within the
+            // look-ahead window; legacy mode keeps the original exp(-3/L) attack.
+            attackCoeff = if (predictiveAttack) 1f - exp(-14f / max(1, lookahead))
+            else 1f - exp(-3f / max(1, lookahead))
             releaseCoeff = DspMath.smoothingCoeff(fs, releaseMs)
         }
         val ceil = max(ceiling, 0.05f)
@@ -157,14 +171,33 @@ class Limiter(lookahead: Int = 64, maxFrames: Int = 2048) {
             writePos++
             if (writePos >= size) writePos = 0
 
-            if (needed < g) {
-                g += (needed - g) * attackCoeff
-                if (g > needed) g = needed
-                holdLeft = lookahead
-            } else if (holdLeft > 0) {
-                holdLeft--
+            if (predictiveAttack) {
+                if (peak > ceil) {
+                    // Hold as long as the input itself needs reduction, even when g has already
+                    // reached the target (the old "needed < g" test let the gain release during a
+                    // sustained loud tone, then the safety clamp clipped the next peak).
+                    val target = (ceil / peak) * 0.9998f
+                    if (target < g) {
+                        g += (target - g) * attackCoeff
+                        if (g > target) g = target
+                    }
+                    holdLeft = lookahead
+                } else if (holdLeft > 0) {
+                    holdLeft--
+                } else {
+                    g += (1f - g) * releaseCoeff
+                }
             } else {
-                g += (1f - g) * releaseCoeff
+                // Historical behaviour (v0.25–v0.29 paths): bit-for-bit compatible.
+                if (needed < g) {
+                    g += (needed - g) * attackCoeff
+                    if (g > needed) g = needed
+                    holdLeft = lookahead
+                } else if (holdLeft > 0) {
+                    holdLeft--
+                } else {
+                    g += (1f - g) * releaseCoeff
+                }
             }
             if (g > 1f) g = 1f
             if (g < 0f) g = 0f
@@ -174,9 +207,10 @@ class Limiter(lookahead: Int = 64, maxFrames: Int = 2048) {
 
             var yl = outL * g
             var yr = outR * g
-            // Safety clamp: the output can never exceed the ceiling.
-            if (yl > ceil) yl = ceil else if (yl < -ceil) yl = -ceil
-            if (yr > ceil) yr = ceil else if (yr < -ceil) yr = -ceil
+            // Safety clamp: the output can never exceed the ceiling. Counted so benches can prove
+            // that the look-ahead attack anticipates peaks on its own (clampedSamples stays 0).
+            if (yl > ceil) { yl = ceil; clampedSamples++ } else if (yl < -ceil) { yl = -ceil; clampedSamples++ }
+            if (yr > ceil) { yr = ceil; clampedSamples++ } else if (yr < -ceil) { yr = -ceil; clampedSamples++ }
             l[n] = yl
             r[n] = yr
         }

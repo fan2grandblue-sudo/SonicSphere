@@ -344,7 +344,7 @@ class EngineHub private constructor(private val appContext: Context) {
     // engines on the whole bass-free music (MusicSpatialStageV028: orbite binaurale, largeur
     // Immersive, profondeur/réverbération, basses indépendantes); no added sound is rendered.
     // v0.25 and v0.26 are kept in the code and their tests, but not used by the app path.
-    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = false, enableSpatialV029 = true).also {
+    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = false, enableSpatialV029 = false, enableSpatialV030 = true).also {
         it.aiHost.attach(YamnetMusicModel(appContext))
         // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), loaded lazily off the audio thread.
         it.musicAi.attach(Clap2EmotionEngine(appContext))
@@ -356,6 +356,50 @@ class EngineHub private constructor(private val appContext: Context) {
     val control: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "sonic-control").apply { isDaemon = true }
     }
+
+    // v0.30: offline Spatial Score pre-analysis for locally accessible WAV files. Runs on its own
+    // background thread (never the control tick, never the audio thread); non-WAV and streaming
+    // sources keep the autonomous real-time analysis (documented limit).
+    private val scoreExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "sonic-score-preview").apply { isDaemon = true }
+    }
+    @Volatile private var scoreRequestId: Long = 0L
+    @Volatile private var scorePending: com.sonicsphere.core.stage.SpatialScoreV030? = null
+    @Volatile private var scorePendingKey: String? = null
+    @Volatile private var scoreStatus: String = "aucun score (analyse temps réel)"
+    private var scoreAppliedKey: String? = null
+
+    private fun scheduleScorePreanalysis(trackId: String) {
+        val track = music.library.track(trackId)
+        val req = ++scoreRequestId
+        scorePending = null; scorePendingKey = null; scoreAppliedKey = null
+        if (track == null || track.uri.isBlank()) { scoreStatus = "aucun fichier local accessible : analyse temps réel"; return }
+        scoreStatus = "pré-analyse en cours (WAV local)…"
+        try {
+            scoreExecutor.submit {
+                try {
+                    val uri = Uri.parse(track.uri)
+                    val stream = if (uri.scheme == "file") java.io.FileInputStream(java.io.File(uri.path ?: ""))
+                    else appContext.contentResolver.openInputStream(uri)
+                    if (stream == null) { if (req == scoreRequestId) scoreStatus = "flux illisible : analyse temps réel"; return@submit }
+                    val score = stream.use { com.sonicsphere.core.stage.SpatialScoreAnalyzerV030.analyzeWav(it, track.id) }
+                    if (req == scoreRequestId) {
+                        if (score != null && score.events.isNotEmpty()) {
+                            scorePending = score; scorePendingKey = track.id
+                            scoreStatus = "score prêt : ${score.events.size} événements (${score.source})"
+                        } else {
+                            scoreStatus = "format non WAV ou score vide : analyse temps réel"
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (req == scoreRequestId) scoreStatus = "pré-analyse impossible (${e.javaClass.simpleName}) : analyse temps réel"
+                }
+            }
+        } catch (e: Exception) { scoreStatus = "pré-analyse non planifiée : analyse temps réel" }
+    }
+
+    /** v0.30: last score pre-analysis status (diagnostics/tests). */
+    fun scorePreanalysisStatus(): String = scoreStatus
 
     // ------------------------------------------------------------------ control state (control thread only)
     // Read by the audio thread (SMART analysis gate), hence @Volatile.
@@ -889,9 +933,9 @@ class EngineHub private constructor(private val appContext: Context) {
      * neutralised.
      */
     private fun updateV025Diagnostics(nowMs: Long, on: Boolean) {
-        val d = smart.spatialDirectiveV029
-        val st = smart.spatialTelemetryV029
-        val rep = smart.spatialSystem29.director.guardian.lastReport
+        val d = smart.spatialDirectiveV030
+        val st = smart.spatialTelemetryV030
+        val rep = smart.spatialSystem30.director.guardian.lastReport
         val blocks = if (on && st != null) st.blocks else 0L
         val active = on && d.active
         val applied = active && !d.neutral && blocks > 0L
@@ -900,13 +944,11 @@ class EngineHub private constructor(private val appContext: Context) {
         val flags = when {
             d.guardianVeto -> "sortie hors plage avant limiteur : traitement neutre d'urgence (la queue de réverbération décroît)"
             d.guardianFlags != 0 -> listOfNotNull(
-                if ((d.guardianFlags and 1) != 0) "largeur / corrélation" else null,
-                if ((d.guardianFlags and 2) != 0) "dérive d'équilibre" else null,
-                if ((d.guardianFlags and 4) != 0) "dynamique" else null,
-                if ((d.guardianFlags and 8) != 0) "bande corps / voix" else null,
-                if ((d.guardianFlags and 16) != 0) "basses" else null,
-                if ((d.guardianFlags and 32) != 0) "continuité" else null,
-            ).joinToString(", ") + " · scène réduite ×%.2f (jamais neutralisée)".format(d.trimFactor)
+                if ((d.guardianFlags and 1) != 0) "largeur / corrélation (diagnostic)" else null,
+                if ((d.guardianFlags and 8) != 0) "bande corps / voix (diagnostic)" else null,
+                if ((d.guardianFlags and 16) != 0) "basses (diagnostic)" else null,
+            ).joinToString(", ") + " · aucun trim spatial (v0.30)"
+            d.trimFactor < 0.999f -> "faille technique réelle : scène réduite ×%.2f (plancher 0,70, jamais neutralisée hors urgence)".format(d.trimFactor)
             else -> ""
         }
         val v027Status = when {
@@ -916,10 +958,10 @@ class EngineHub private constructor(private val appContext: Context) {
             d.ceilingLimited || d.trimFactor < 0.999f -> "accepté après plafond / atténuation du gardien ×%.2f".format(d.trimFactor)
             else -> "accepté tel quel"
         }
-        val requested = if (active) "orbite %.2f→%.2f · largeur %.2f→%.2f · azimut corps %+.2f→%+.2f (%s) · azimut aigu %+.2f→%+.2f · distance %.2f · élévation %+.2f · largeur Immersive %.2f · air %.2f · réflexions %.2f · réverb %.1f dB · basses %+.1f dB".format(
-            d.rawOrbitMix, d.orbitMix, d.rawWideMix, d.wideMix, d.rawAzimuth, d.azimuth, if (d.protectVoice) "voix protégée : mobilité modérée" else "mobilité complète", d.rawAzimuthHigh, d.azimuthHigh, d.distance, d.elevation, d.width, d.air, d.reflections, d.reverbDb, d.bassTrimDb) else ""
-        val rendered = if (st != null && blocks > 0L) "orbite %.2f · largeur %.2f · azimut corps %+.2f · aigu %+.2f · distance %.2f · élévation %+.2f · largeur Immersive %.2f · air %.2f · réflexions %.2f · réverb %.1f dB · basses %+.1f dB · ITD %.0f µs (aigu %.0f µs)".format(
-            st.appliedOrbitMix, st.appliedWideMix, st.appliedAzimuth, st.appliedAzimuthHigh, st.appliedDistance, st.appliedElevation, st.appliedWidth, st.appliedAir, st.appliedReflections, st.appliedReverbDb, st.appliedBassDb, st.itdUs, st.itdHighUs) else ""
+        val requested = if (active) "orbite %.2f→%.2f · largeur %.2f→%.2f · air %.2f · azimut corps %+.2f→%+.2f (%s) · aigu %+.2f→%+.2f · air %+.2f · distance %.2f · élévation %+.2f · largeur Immersive %.2f · air %.2f · réflexions %.2f · réverb %.1f dB (%s) · basses %+.1f dB".format(
+            d.rawOrbitMix, d.orbitMix, d.rawWideMix, d.wideMix, d.airMix, d.rawAzimuth, d.azimuth, if (d.protectVoice) "voix protégée : mobilité modérée" else "mobilité complète", d.rawAzimuthHigh, d.azimuthHigh, d.azimuthAir, d.distance, d.elevation, d.width, d.air, d.reflections, d.reverbDb, d.roomPolicy, d.bassTrimDb) else ""
+        val rendered = if (st != null && blocks > 0L) "orbite %.2f · largeur %.2f · air %.2f · azimut corps %+.2f · aigu %+.2f · air %+.2f · distance %.2f · élévation %+.2f · largeur Immersive %.2f · air %.2f · réflexions %.2f · réverb %.1f dB · basses %+.1f dB · ITD %.0f µs (aigu %.0f µs, air %.0f µs)".format(
+            st.appliedOrbitMix, st.appliedWideMix, st.appliedAirMix, st.appliedAzimuth, st.appliedAzimuthHigh, st.appliedAzimuthAir, st.appliedDistance, st.appliedElevation, st.appliedWidth, st.appliedAir, st.appliedReflections, st.appliedReverbDb, st.appliedBassDb, st.itdUs, st.itdHighUs, st.itdAirUs) else ""
         atmosphereDiag = AtmosphereDiagnostics(
             selectedStyle = smartConfig.atmosphereStyle,
             appliedStyle = if (active) d.style else null,
@@ -927,7 +969,7 @@ class EngineHub private constructor(private val appContext: Context) {
             requestedActive = on,
             busEnabled = active,
             busActive = applied && growing,
-            analysisSource = if (on) "Directeur v0.29 : Music Analysis Engine (sections/transitions probabilistes) + gestes spatiaux + Focus Engine + Bass Intelligence + gardien à réduction bornée (musique traitée, aucun son ajouté)" else "SMART arrêté ou ambiance désactivée",
+            analysisSource = if (on) "Directeur v0.30 : Music Intelligence (sections/transitions/émotions/instruments probabilistes) + gestes centrés + 3e couche air + Reverb Room pilotée + gardien technique + Spatial Score (${scoreStatus} ; suivi=${d.scoreSource}, sync=${d.scoreInSync})" else "SMART arrêté ou ambiance désactivée",
             analysisConfidence = d.momentConfidence,
             usesLocalFallback = true,
             phase = when {
@@ -947,8 +989,8 @@ class EngineHub private constructor(private val appContext: Context) {
             requestedLayerGains = requested,
             renderedLayerGains = rendered,
             activeBlocks = blocks,
-            stageMode = "v0.29 (stabilité audio + intelligence musicale + direction par gestes) · couches doublons retirées : ${v025StrippedLayers.ifBlank { "aucune" }}",
-            v025Path = "MusicSpatialStageV029 (EngineCore) · mix sec/transformé réel (orbite + largeur + profondeur + réverb à queue préservée) · aucun écrêtage interne, limiteur 0,97 en aval · basses indépendantes · aucun bus de sons ajoutés",
+            stageMode = "v0.30 (restauration spatiale + intelligence musicale + direction dynamique + Spatial Score) · couches doublons retirées : ${v025StrippedLayers.ifBlank { "aucune" }}",
+            v025Path = "MusicSpatialStageV030 (EngineCore) · orbite biaisée zéro + 3e couche air contre-phase + largeur + profondeur + Reverb Room pilotée (off/fade 1 s/queue préservée) · basses 0 dB hors scène · aucun écrêtage interne, limiteur 0,97 en aval · aucun bus de sons ajoutés",
             v025Moment = d.moment,
             v025MomentConfidence = d.momentConfidence,
             v025Section = d.section,
@@ -1232,7 +1274,19 @@ class EngineHub private constructor(private val appContext: Context) {
         if (musicSnap.trackId != lastSmartTrackId) {
             val previousTrack = lastSmartTrackId
             lastSmartTrackId = musicSnap.trackId
-            if (previousTrack != null && automation == "SMART") smart.resetAtmosphereDirection()
+            if (previousTrack != null && automation == "SMART") {
+                smart.resetAtmosphereDirection()
+                smart.clearSpatialScoreV030()
+            }
+            scorePending = null; scorePendingKey = null; scoreAppliedKey = null
+            if (musicSnap.trackId != null && automation == "SMART") scheduleScorePreanalysis(musicSnap.trackId)
+            else if (musicSnap.trackId == null) scoreStatus = "source externe / aucune piste locale : analyse temps réel"
+        }
+        val pendingScore = scorePending
+        if (pendingScore != null && scorePendingKey == musicSnap.trackId) {
+            scorePending = null
+            smart.loadSpatialScoreV030(pendingScore, musicSnap.trackId)
+            scoreAppliedKey = musicSnap.trackId
         }
         syncLoudnessTrackLocked(musicSnap, now)
         val anyPlaying = playing || musicSnap.playing
@@ -1269,7 +1323,7 @@ class EngineHub private constructor(private val appContext: Context) {
                 updateConflictsIfNeeded(plan.layers)
             }
             "SMART" -> {
-                val decision = smart.tick(now)
+                val decision = smart.tick(now, if (musicSnap.trackId != null) musicSnap.positionMs else -1L, musicSnap.playing)
                 val profileSpec = Modes.spec(decision.profile)
                 val art = decision.artistic
                 // v0.9 personalities:
@@ -1355,8 +1409,9 @@ class EngineHub private constructor(private val appContext: Context) {
             lastAtmoPushed = false
             // Directive computed by the last smart.tick() -> audio thread, then refresh the telemetry
             // snapshot that the next tick will read (control thread only).
-            engine.setMusicSpatialV029(smart.spatialDirectiveV029)
-            smart.spatialTelemetryV029 = engine.musicSpatialTelemetryV029()
+            engine.setMusicSpatialV030(smart.spatialDirectiveV030)
+            smart.spatialTelemetryV030 = engine.musicSpatialTelemetryV030()
+            engine.setMusicSpatialV029(null)
             updateV025Diagnostics(now, true)
         } else if (atmoOn) {
         // ---- legacy added-sound paths (v0.20-v0.24), kept for the published contracts and benches, never executed.
@@ -1426,11 +1481,11 @@ class EngineHub private constructor(private val appContext: Context) {
             }
             engine.setMusicSpatialV026(null)
             engine.setMusicSpatialV028(null)
-            engine.setMusicSpatialV029(null)
+            engine.setMusicSpatialV030(null)
             engine.setMusicSpatial(null)
             smart.spatialTelemetryV026 = null
             smart.spatialTelemetryV028 = null
-            smart.spatialTelemetryV029 = null
+            smart.spatialTelemetryV030 = null
             if (lastAtmoPushed) {
                 engine.setAtmosphere(false, null)
                 // Stop right now on the control thread side too: the next engine block is silent.
@@ -2036,11 +2091,11 @@ class EngineHub private constructor(private val appContext: Context) {
                     engine.setAtmosphere(false, null)
                     engine.setMusicSpatialV026(null)
                     engine.setMusicSpatialV028(null)
-                    engine.setMusicSpatialV029(null)
+                    engine.setMusicSpatialV030(null)
                     engine.setMusicSpatial(null)
                     smart.spatialTelemetryV026 = null
                     smart.spatialTelemetryV028 = null
-                    smart.spatialTelemetryV029 = null
+                    smart.spatialTelemetryV030 = null
                     lastAtmoPushed = false
                     diagLastEnabled = false
                     message = "SMART Immersive désactivé : musique d'origine, sans ajout sonore"
