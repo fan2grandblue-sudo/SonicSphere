@@ -1,0 +1,6 @@
+profile,configured_delay_ms,real_latency_ms,future_buffered_ms,future_buffered_samples,memory_bytes,state,underrun_blocks,warmup_blocks,cpu_ms_6s,realtime_x_jvm
+OFF,0,0.0,0.0,0,2097152,off,0,0,29.62,202.5
+S0_5,500,500.0,500.0,24000,2097152,actif,0,24000,2.20,2731.1
+S1,1000,1000.0,1000.0,48000,2097152,actif,0,48000,4.17,1437.6
+S2,2000,2000.0,2000.0,96000,2097152,actif,0,96000,1.50,4010.1
+S3,3000,3000.0,3000.0,144000,2097152,actif,0,144000,2.38,2520.4

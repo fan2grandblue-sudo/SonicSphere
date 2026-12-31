@@ -47,6 +47,14 @@ import com.sonicsphere.core.stage.StageTelemetryV032
 import com.sonicsphere.core.stage.SpatialDirectiveV033
 import com.sonicsphere.core.stage.MusicSpatialStageV033
 import com.sonicsphere.core.stage.StageTelemetryV033
+import com.sonicsphere.core.stage.SpatialDirectiveV034
+import com.sonicsphere.core.stage.MusicSpatialStageV034
+import com.sonicsphere.core.stage.StageTelemetryV034
+import com.sonicsphere.core.stage.LookaheadProfileV034
+import com.sonicsphere.core.stage.LookaheadCueV034
+import com.sonicsphere.core.stage.LookaheadStatsV034
+import com.sonicsphere.core.stage.LookaheadBufferV034
+import com.sonicsphere.core.stage.FutureFeatureAnalyzerV034
 import com.sonicsphere.core.stage.SpatialStageV024
 import com.sonicsphere.core.stage.StageBus
 import com.sonicsphere.core.stage.StageTelemetryV025
@@ -384,6 +392,48 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     private val musicStageV032 = MusicSpatialStageV032(sampleRate, maxFrames)
     @Volatile private var musicSpatialV033Pending: SpatialDirectiveV033? = null
     private val musicStageV033 = MusicSpatialStageV033(sampleRate, maxFrames)
+    @Volatile private var musicSpatialV034Pending: SpatialDirectiveV034? = null
+    private val musicStageV034 = MusicSpatialStageV034(sampleRate, maxFrames)
+
+    /** v0.34: Predictive Spatial Engine, Adaptive Balance & True Lookahead stage. */
+    fun setMusicSpatialV034(d: SpatialDirectiveV034?) {
+        musicSpatialV034Pending = d
+    }
+
+    val musicSpatialV034Active: Boolean get() = musicStageV034.isActive
+    fun musicSpatialV034Blocks(): Long = musicStageV034.blocksProcessed()
+    fun musicSpatialV034PeakOverUnityBlocks(): Long = musicStageV034.peakOverUnityBlockCount()
+    fun musicSpatialV034NeutralBlocks(): Long = musicStageV034.neutralBlockCount()
+    fun musicSpatialTelemetryV034(): StageTelemetryV034 = musicStageV034.telemetry()
+    fun musicSpatialV034LastPreLimiterPeak(): Float = musicStageV034.lastPreLimiterPeak()
+    fun musicSpatialV034LastFinalBalanceDb(): Float = musicStageV034.lastFinalBalanceDb()
+    fun musicSpatialV034LastWetBalanceDb(): Float = musicStageV034.lastWetBalanceDb()
+
+    // ---- v0.34 true lookahead (external sources): fixed-delay circular buffer + future analyzer.
+    // Audio thread: push captured block, pull the block delayed by D (D = 0 is bit-exact), feed the
+    // analyzer with the captured samples that are still ahead of the output. Control thread only
+    // reads stats / builds immutable cues (no allocation or I/O in the audio loop).
+    private val lookaheadBuffer = LookaheadBufferV034(sampleRate, maxFrames, LookaheadProfileV034.OFF)
+    private val futureAnalyzer = FutureFeatureAnalyzerV034(sampleRate)
+    private val laL = FloatArray(maxFrames)
+    private val laR = FloatArray(maxFrames)
+    @Volatile private var lookaheadResetRequested = false
+
+    /** Control thread: choose the lookahead delay profile (0 / 0.5 / 1 / 2 / 3 s). */
+    fun setLookaheadV034(profile: LookaheadProfileV034) { lookaheadBuffer.requestProfile(profile) }
+    /** Control thread: real-time fallback (low resources / capture loss); no audio cut. */
+    fun lookaheadFallbackV034() { lookaheadBuffer.requestRealtimeFallback() }
+    /** Control thread: re-enable the configured lookahead delay after a fallback. */
+    fun lookaheadRearmV034() { lookaheadBuffer.requestRearm() }
+    /** Control thread: drop buffered content (track change / seek) and continue in real time. */
+    fun flushLookaheadV034() { lookaheadBuffer.requestFlush(); lookaheadResetRequested = true }
+    fun lookaheadStatsV034(): LookaheadStatsV034 = lookaheadBuffer.stats()
+    /** Control thread: immutable cue built from the buffered future samples (allocates). */
+    fun lookaheadCueV034(): LookaheadCueV034 {
+        val st = lookaheadBuffer.stats()
+        val eff = if (st.state == "off") 0 else st.effectiveDelaySamples
+        return futureAnalyzer.buildCue(st.pulledSamples, eff, st.futureBufferedMs.toInt(), sampleRate, eff == 0)
+    }
 
     /** v0.33: Adaptive Stereo Balance, True Spatial Immersion & Audio Fidelity stage. */
     fun setMusicSpatialV033(d: SpatialDirectiveV033?) {
@@ -867,6 +917,11 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         musicStageV032.reset()
         musicSpatialV033Pending = null
         musicStageV033.reset()
+        musicSpatialV034Pending = null
+        musicStageV034.reset()
+        lookaheadBuffer.requestProfile(LookaheadProfileV034.OFF)
+        lookaheadBuffer.requestFlush()
+        lookaheadResetRequested = true
         stageCueRead.set(stageCueWrite.get())
         stageDuck = 1f
         stageLevelGain = 1f
@@ -1227,6 +1282,18 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     fun render(inL: FloatArray, inR: FloatArray, outL: FloatArray, outR: FloatArray, frames: Int) {
         val n = min(frames, maxFrames)
         val t0 = System.nanoTime()
+        // v0.34 true lookahead (external sources): fixed-delay ring. OFF = bit-exact passthrough
+        // (no copy back); active = play what was captured D samples ago and analyse the captured
+        // samples that are still ahead of the output (the only honest "future" of a live source).
+        lookaheadBuffer.pushAndPull(inL, inR, laL, laR, n)
+        if (lookaheadResetRequested) {
+            lookaheadResetRequested = false
+            futureAnalyzer.reset()
+        }
+        if (lookaheadBuffer.isEnabled) {
+            futureAnalyzer.feed(laL, laR, n, lookaheadBuffer.writtenSamples() - n)
+            for (i in 0 until n) { inL[i] = laL[i]; inR[i] = laR[i] }
+        }
         // Per-block smoothing coefficient (~40 ms time constant), independent of the block size.
         blockWetK = (1f - kotlin.math.exp(-n.toFloat() / (sampleRate * 0.040f))).coerceIn(0.001f, 1f)
 
@@ -1570,6 +1637,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // after the user's spatial layers and before the space/stereo/dynamics stages. Inactive
         // or neutral directive = bit-exact passthrough; bypass never touches it.
         if (!pl.bypass) {
+            val d34 = musicSpatialV034Pending
             val d33 = musicSpatialV033Pending
             val d32 = musicSpatialV032Pending
             val d31 = musicSpatialV031Pending
@@ -1578,7 +1646,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             val d28 = musicSpatialV028Pending
             val d27 = musicSpatialV027Pending
             val d26 = musicSpatialV026Pending
-            if (d33 != null) musicStageV033.process(workL, workR, n, d33)
+            if (d34 != null) musicStageV034.process(workL, workR, n, d34)
+            else if (d33 != null) musicStageV033.process(workL, workR, n, d33)
             else if (d32 != null) musicStageV032.process(workL, workR, n, d32)
             else if (d31 != null) musicStageV031.process(workL, workR, n, d31)
             else if (d30 != null) musicStageV030.process(workL, workR, n, d30)
@@ -1754,7 +1823,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 silenceAtmosphereForBypass()
                 silenceStageForBypass()
             }
-            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null
+            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null
             limiter.process(workL, workR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
@@ -1885,7 +1954,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 silenceStageForBypass()
             }
             // 9. Mandatory safety limiter on the final signal (normalisation + volume included).
-            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null
+            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null
             limiter.process(outL, outR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
@@ -2226,6 +2295,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         musicStageV031.clear()
         musicStageV032.clear()
         musicStageV033.clear()
+        musicStageV034.clear()
         if (stage.isEnabled) stage.setEnabled(false)
         stageCueRead.set(stageCueWrite.get())
         stageDuck = 1f
