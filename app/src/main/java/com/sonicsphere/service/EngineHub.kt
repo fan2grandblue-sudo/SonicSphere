@@ -344,7 +344,7 @@ class EngineHub private constructor(private val appContext: Context) {
     // engines on the whole bass-free music (MusicSpatialStageV028: orbite binaurale, largeur
     // Immersive, profondeur/réverbération, basses indépendantes); no added sound is rendered.
     // v0.25 and v0.26 are kept in the code and their tests, but not used by the app path.
-    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = false, enableSpatialV029 = false, enableSpatialV030 = false, enableSpatialV031 = false, enableSpatialV033 = true).also {
+    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = false, enableSpatialV029 = false, enableSpatialV030 = false, enableSpatialV031 = false, enableSpatialV033 = false, enableSpatialV034 = true).also {
         it.aiHost.attach(YamnetMusicModel(appContext))
         // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), loaded lazily off the audio thread.
         it.musicAi.attach(Clap2EmotionEngine(appContext))
@@ -365,16 +365,25 @@ class EngineHub private constructor(private val appContext: Context) {
     }
     @Volatile private var scoreRequestId: Long = 0L
     @Volatile private var scorePending: com.sonicsphere.core.stage.SpatialScoreV030? = null
+    @Volatile private var timelinePendingV034: com.sonicsphere.core.stage.PredictiveTimelineV034? = null
     @Volatile private var scorePendingKey: String? = null
     @Volatile private var scoreStatus: String = "aucun score (analyse temps réel)"
     private var scoreAppliedKey: String? = null
+    // v0.34 lookahead (external sources): profile actually requested, re-arm and seek detection.
+    private var lookaheadDesiredV034: com.sonicsphere.core.stage.LookaheadProfileV034 = com.sonicsphere.core.stage.LookaheadProfileV034.OFF
+    private var lookaheadRearmPendingV034: Boolean = false
+    private var lastLookaheadPosMs: Long = -1L
+    private var lastLookaheadRoute: String = ""
 
     private fun scheduleScorePreanalysis(trackId: String) {
         val track = music.library.track(trackId)
         val req = ++scoreRequestId
-        scorePending = null; scorePendingKey = null; scoreAppliedKey = null
-        if (track == null || track.uri.isBlank()) { scoreStatus = "aucun fichier local accessible : analyse temps réel"; return }
-        scoreStatus = "pré-analyse en cours (WAV local)…"
+        scorePending = null; timelinePendingV034 = null; scorePendingKey = null; scoreAppliedKey = null
+        if (track == null || track.uri.isBlank()) {
+            scoreStatus = "source externe / flux non accessible : prélecture circulaire (lookahead) + analyse temps réel"
+            return
+        }
+        scoreStatus = "pré-analyse en cours (WAV local, timeline prédictive v0.34)…"
         try {
             scoreExecutor.submit {
                 try {
@@ -382,13 +391,14 @@ class EngineHub private constructor(private val appContext: Context) {
                     val stream = if (uri.scheme == "file") java.io.FileInputStream(java.io.File(uri.path ?: ""))
                     else appContext.contentResolver.openInputStream(uri)
                     if (stream == null) { if (req == scoreRequestId) scoreStatus = "flux illisible : analyse temps réel"; return@submit }
-                    val score = stream.use { com.sonicsphere.core.stage.SpatialScoreAnalyzerV030.analyzeWav(it, track.id) }
+                    val pair = stream.use { com.sonicsphere.core.stage.SpatialScoreAnalyzerV034.analyzeWav(it, track.id) }
                     if (req == scoreRequestId) {
-                        if (score != null && score.events.isNotEmpty()) {
-                            scorePending = score; scorePendingKey = track.id
-                            scoreStatus = "score prêt : ${score.events.size} événements (${score.source})"
+                        val score = pair?.second
+                        if (pair != null && score != null && score.events.isNotEmpty()) {
+                            scorePending = score; timelinePendingV034 = pair.first; scorePendingKey = track.id
+                            scoreStatus = "timeline prédictive prête : ${pair.first.events.size} événements, score ${score.events.size} (${score.source})"
                         } else {
-                            scoreStatus = "format non WAV ou score vide : analyse temps réel"
+                            scoreStatus = "format non WAV ou score vide : analyse temps réel (prélecture externe si capture)"
                         }
                     }
                 } catch (e: Exception) {
@@ -933,10 +943,11 @@ class EngineHub private constructor(private val appContext: Context) {
      * neutralised.
      */
     private fun updateV025Diagnostics(nowMs: Long, on: Boolean) {
-        val d = smart.spatialDirectiveV033
-        val st = smart.spatialTelemetryV033
-        val rep = smart.spatialSystem33.director.guardian.lastReport
-        val blocks = if (on && st != null) st.blocks else 0L
+        val d = smart.spatialDirectiveV034
+        val st = smart.spatialTelemetryV034
+        val stBase = st?.base ?: com.sonicsphere.core.stage.StageTelemetryV033()
+        val rep = smart.spatialSystem34.director.guardian.lastReport
+        val blocks = if (on && stBase != null) stBase.blocks else 0L
         val active = on && d.active
         val applied = active && !d.neutral && blocks > 0L
         val growing = blocks > diagLastV025Blocks
@@ -960,8 +971,8 @@ class EngineHub private constructor(private val appContext: Context) {
         }
         val requested = if (active) "orbite %.2f→%.2f · largeur %.2f→%.2f · air %.2f · azimut corps %+.2f→%+.2f (%s) · aigu %+.2f→%+.2f · air %+.2f · distance %.2f · élévation %+.2f · largeur Immersive %.2f · air %.2f · réflexions %.2f · réverb %.1f dB (%s) · basses %+.1f dB".format(
             d.rawOrbitMix, d.orbitMix, d.rawWideMix, d.wideMix, d.airMix, d.rawAzimuth, d.azimuth, if (d.protectVoice) "voix protégée : mobilité modérée" else "mobilité complète", d.rawAzimuthHigh, d.azimuthHigh, d.azimuthAir, d.distance, d.elevation, d.width, d.air, d.reflections, d.reverbDb, d.roomPolicy, d.bassTrimDb) else ""
-        val rendered = if (st != null && blocks > 0L) "orbite %.2f · largeur %.2f · air %.2f · azimut corps %+.2f · aigu %+.2f · air %+.2f · distance %.2f · élévation %+.2f · largeur Immersive %.2f · air %.2f · réflexions %.2f · réverb %.1f dB · basses %+.1f dB · ITD %.0f µs (aigu %.0f µs, air %.0f µs)".format(
-            st.appliedOrbitMix, st.appliedWideMix, st.appliedAirMix, st.appliedAzimuth, st.appliedAzimuthHigh, st.appliedAzimuthAir, st.appliedDistance, st.appliedElevation, st.appliedWidth, st.appliedAir, st.appliedReflections, st.appliedReverbDb, st.appliedBassDb, st.itdUs, st.itdHighUs, st.itdAirUs) else ""
+        val rendered = if (blocks > 0L) "orbite %.2f · largeur %.2f · air %.2f · azimut corps %+.2f · aigu %+.2f · air %+.2f · distance %.2f · élévation %+.2f · largeur Immersive %.2f · air %.2f · réflexions %.2f · réverb %.1f dB · basses %+.1f dB · ITD %.0f µs (aigu %.0f µs, air %.0f µs)".format(
+            stBase.appliedOrbitMix, stBase.appliedWideMix, stBase.appliedAirMix, stBase.appliedAzimuth, stBase.appliedAzimuthHigh, stBase.appliedAzimuthAir, stBase.appliedDistance, stBase.appliedElevation, stBase.appliedWidth, stBase.appliedAir, stBase.appliedReflections, stBase.appliedReverbDb, stBase.appliedBassDb, stBase.itdUs, stBase.itdHighUs, stBase.itdAirUs) else ""
         atmosphereDiag = AtmosphereDiagnostics(
             selectedStyle = smartConfig.atmosphereStyle,
             appliedStyle = if (active) d.style else null,
@@ -1016,47 +1027,47 @@ class EngineHub private constructor(private val appContext: Context) {
             v025ReverbRequested = d.reverbDb,
             v025BassRequestedDb = d.bassTrimDb,
             v025ProtectVoice = d.protectVoice,
-            v025AppliedWidth = if (active && st != null) st.appliedWidth else 0f,
-            v025AppliedDepth = if (active && st != null) st.appliedDistance else 0f,
-            v025AppliedFocus = if (active && st != null) st.appliedAzimuth else 0f,
-            v025AppliedSpherical = if (active && st != null) st.appliedWideMix else 0f,
-            v025AppliedReverb = if (active && st != null) st.appliedReverbDb else 0f,
-            v025AppliedBassDb = if (active && st != null) st.appliedBassDb else 0f,
-            v025OutPeak = if (active && st != null) st.outPeak else 0f,
-            v025InPeak = if (active && st != null) st.inPeak else 0f,
-            v025SidePct = if (active && st != null) st.sidePct else 0f,
-            v025Correlation = if (active && st != null) st.correlation else 1f,
-            v025BalanceDb = if (active && st != null) st.balanceDb else 0f,
-            v025DriftDb = if (active && st != null) st.driftDb else 0f,
-            v025RmsDeltaDb = if (active && st != null) st.rmsDeltaDb else 0f,
-            v025BassDeltaDb = if (active && st != null) st.bassBandDeltaDb else 0f,
-            v025RestDeltaDb = if (active && st != null) st.bodyDeltaDb else 0f,
+            v025AppliedWidth = if (active && st != null) stBase.appliedWidth else 0f,
+            v025AppliedDepth = if (active && st != null) stBase.appliedDistance else 0f,
+            v025AppliedFocus = if (active && st != null) stBase.appliedAzimuth else 0f,
+            v025AppliedSpherical = if (active && st != null) stBase.appliedWideMix else 0f,
+            v025AppliedReverb = if (active && st != null) stBase.appliedReverbDb else 0f,
+            v025AppliedBassDb = if (active && st != null) stBase.appliedBassDb else 0f,
+            v025OutPeak = if (active && st != null) stBase.outPeak else 0f,
+            v025InPeak = if (active && st != null) stBase.inPeak else 0f,
+            v025SidePct = if (active && st != null) stBase.sidePct else 0f,
+            v025Correlation = if (active && st != null) stBase.correlation else 1f,
+            v025BalanceDb = if (active && st != null) stBase.balanceDb else 0f,
+            v025DriftDb = if (active && st != null) stBase.driftDb else 0f,
+            v025RmsDeltaDb = if (active && st != null) stBase.rmsDeltaDb else 0f,
+            v025BassDeltaDb = if (active && st != null) stBase.bassBandDeltaDb else 0f,
+            v025RestDeltaDb = if (active && st != null) stBase.bodyDeltaDb else 0f,
             v025Blocks = blocks,
-            v025NeutralBlocks = if (on && st != null) st.neutralBlocks else 0L,
-            v025TrimmedBlocks = if (on && st != null) st.peakOverUnityBlocks else 0L,
-            v025GuardianReductions = if (on && st != null) st.peakOverUnityBlocks else 0L,
+            v025NeutralBlocks = if (on && st != null) stBase.neutralBlocks else 0L,
+            v025TrimmedBlocks = if (on && st != null) stBase.peakOverUnityBlocks else 0L,
+            v025GuardianReductions = if (on && st != null) stBase.peakOverUnityBlocks else 0L,
             v025PeakTrim = 1f,
-            v025RmsGain = if (active && st != null) st.rmsGain else 1f,
+            v025RmsGain = if (active && st != null) stBase.rmsGain else 1f,
             v027Engine = "SpatialUnit (orbite corps/voix + aigu) + ImmersiveUnit (largeur/air/réflexions) + ReverbUnit (sans basses) · découpe 180 Hz / 1,4 kHz",
             v027OrbitRaw = d.rawOrbitMix,
             v027WideRaw = d.rawWideMix,
             v027OrbitRequested = d.orbitMix,
             v027WideRequested = d.wideMix,
-            v027OrbitApplied = if (active && st != null) st.appliedOrbitMix else 0f,
-            v027WideApplied = if (active && st != null) st.appliedWideMix else 0f,
+            v027OrbitApplied = if (active && st != null) stBase.appliedOrbitMix else 0f,
+            v027WideApplied = if (active && st != null) stBase.appliedWideMix else 0f,
             v027AzimuthHighRequested = d.azimuthHigh,
-            v027AzimuthHighApplied = if (active && st != null) st.appliedAzimuthHigh else 0f,
+            v027AzimuthHighApplied = if (active && st != null) stBase.appliedAzimuthHigh else 0f,
             v027ElevationRequested = d.elevation,
-            v027ElevationApplied = if (active && st != null) st.appliedElevation else 0f,
+            v027ElevationApplied = if (active && st != null) stBase.appliedElevation else 0f,
             v027AirRequested = d.air,
-            v027AirApplied = if (active && st != null) st.appliedAir else 0f,
+            v027AirApplied = if (active && st != null) stBase.appliedAir else 0f,
             v027ReflectionsRequested = d.reflections,
-            v027ReflectionsApplied = if (active && st != null) st.appliedReflections else 0f,
-            v027DryGainApplied = if (active && st != null) st.appliedDryGain else 1f,
-            v027BassTrimApplied = if (active && st != null) st.appliedBassDb else 0f,
-            v027ItdUs = if (active && st != null) st.itdUs else 0f,
-            v027ItdHighUs = if (active && st != null) st.itdHighUs else 0f,
-            v027BodyDeltaDb = if (active && st != null) st.bodyDeltaDb else 0f,
+            v027ReflectionsApplied = if (active && st != null) stBase.appliedReflections else 0f,
+            v027DryGainApplied = if (active && st != null) stBase.appliedDryGain else 1f,
+            v027BassTrimApplied = if (active && st != null) stBase.appliedBassDb else 0f,
+            v027ItdUs = if (active && st != null) stBase.itdUs else 0f,
+            v027ItdHighUs = if (active && st != null) stBase.itdHighUs else 0f,
+            v027BodyDeltaDb = if (active && st != null) stBase.bodyDeltaDb else 0f,
             v027TrimFactor = d.trimFactor,
             v027CeilingLimited = d.ceilingLimited,
             v027Status = v027Status,
@@ -1278,16 +1289,28 @@ class EngineHub private constructor(private val appContext: Context) {
                 smart.resetAtmosphereDirection()
                 smart.clearSpatialScoreV031()
                 smart.clearSpatialScoreV033()
+                smart.clearSpatialScoreV034()
             }
-            scorePending = null; scorePendingKey = null; scoreAppliedKey = null
+            scorePending = null; timelinePendingV034 = null; scorePendingKey = null; scoreAppliedKey = null
+            // v0.34: a track change never reuses buffered future samples of the previous track.
+            engine.flushLookaheadV034(); lookaheadRearmPendingV034 = true; lastLookaheadPosMs = -1L
             if (musicSnap.trackId != null && automation == "SMART") scheduleScorePreanalysis(musicSnap.trackId)
-            else if (musicSnap.trackId == null) scoreStatus = "source externe / aucune piste locale : analyse temps réel"
+            else if (musicSnap.trackId == null) scoreStatus = "source externe / aucune piste locale : prélecture circulaire (lookahead) + analyse temps réel"
         }
+        // v0.34: seek detection on local playback (position jump) -> flush the lookahead state.
+        val posForLa = musicSnap.positionMs
+        if (posForLa >= 0L && lastLookaheadPosMs >= 0L && kotlin.math.abs(posForLa - lastLookaheadPosMs) > 2500L) {
+            engine.flushLookaheadV034(); lookaheadRearmPendingV034 = true
+        }
+        if (posForLa >= 0L) lastLookaheadPosMs = posForLa
         val pendingScore = scorePending
         if (pendingScore != null && scorePendingKey == musicSnap.trackId) {
             scorePending = null
+            val tl = timelinePendingV034; timelinePendingV034 = null
             smart.loadSpatialScoreV031(pendingScore, musicSnap.trackId)
             smart.loadSpatialScoreV033(pendingScore, musicSnap.trackId)
+            smart.loadSpatialScoreV034(pendingScore, musicSnap.trackId)
+            smart.loadTimelineV034(tl, musicSnap.trackId)
             scoreAppliedKey = musicSnap.trackId
         }
         syncLoudnessTrackLocked(musicSnap, now)
@@ -1326,6 +1349,26 @@ class EngineHub private constructor(private val appContext: Context) {
             }
             "SMART" -> {
                 val decision = smart.tick(now, if (musicSnap.trackId != null) musicSnap.positionMs else -1L, musicSnap.playing)
+                // v0.34 true lookahead: ONLY for external sources (no local track = captured stream).
+                // Local files use the pre-analysed timeline (no added latency). A route change, seek
+                // or track change flushes the buffer and re-arms it (warm-up silence is expected).
+                val externalSource = musicSnap.trackId == null && anyPlaying
+                val desired = if (externalSource) com.sonicsphere.core.stage.LookaheadProfileV034.RECOMMENDED else com.sonicsphere.core.stage.LookaheadProfileV034.OFF
+                if (desired != lookaheadDesiredV034) {
+                    lookaheadDesiredV034 = desired
+                    engine.setLookaheadV034(desired)
+                    lookaheadRearmPendingV034 = desired != com.sonicsphere.core.stage.LookaheadProfileV034.OFF
+                    lastLookaheadRoute = route.name
+                }
+                if (route.name != lastLookaheadRoute) {
+                    lastLookaheadRoute = route.name
+                    if (externalSource) { engine.flushLookaheadV034(); engine.lookaheadRearmV034() }
+                }
+                if (lookaheadRearmPendingV034 && desired != com.sonicsphere.core.stage.LookaheadProfileV034.OFF) {
+                    lookaheadRearmPendingV034 = false
+                    engine.lookaheadRearmV034()
+                }
+                smart.lookaheadStreamV034 = if (externalSource) engine.lookaheadCueV034() else null
                 val profileSpec = Modes.spec(decision.profile)
                 val art = decision.artistic
                 // v0.9 personalities:
@@ -1415,6 +1458,8 @@ class EngineHub private constructor(private val appContext: Context) {
             smart.spatialTelemetryV031 = engine.musicSpatialTelemetryV031()
             engine.setMusicSpatialV033(smart.spatialDirectiveV033)
             smart.spatialTelemetryV033 = engine.musicSpatialTelemetryV033()
+            engine.setMusicSpatialV034(smart.spatialDirectiveV034)
+            smart.spatialTelemetryV034 = engine.musicSpatialTelemetryV034()
             engine.setMusicSpatialV029(null)
             updateV025Diagnostics(now, true)
         } else if (atmoOn) {
@@ -1487,7 +1532,10 @@ class EngineHub private constructor(private val appContext: Context) {
             engine.setMusicSpatialV028(null)
             engine.setMusicSpatialV031(null)
             engine.setMusicSpatialV033(null)
+            engine.setMusicSpatialV034(null)
             engine.setMusicSpatial(null)
+            smart.lookaheadStreamV034 = null
+            smart.spatialTelemetryV034 = null
             smart.spatialTelemetryV026 = null
             smart.spatialTelemetryV028 = null
             smart.spatialTelemetryV031 = null
@@ -2099,7 +2147,10 @@ class EngineHub private constructor(private val appContext: Context) {
                     engine.setMusicSpatialV028(null)
                     engine.setMusicSpatialV031(null)
                     engine.setMusicSpatialV033(null)
+                    engine.setMusicSpatialV034(null)
                     engine.setMusicSpatial(null)
+                    smart.lookaheadStreamV034 = null
+                    smart.spatialTelemetryV034 = null
                     smart.spatialTelemetryV026 = null
                     smart.spatialTelemetryV028 = null
                     smart.spatialTelemetryV031 = null
