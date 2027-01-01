@@ -23,7 +23,7 @@ APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29�
 SHA-256 : `{sha}` (fichier `SonicSphere.apk.sha256` joint à la release)
 <!-- RELEASE-CURRENT-END -->'''
 s = s[:start] + block + s[end:]
-par_start = s.index("L'APK publié est le build Release signé local des sources applicatives")
+par_start = s.index("APK publié est le build Release signé local") - 2
 par_end = s.index('**Sonic Sphere** est une application Android', par_start)
 newpar = f'''L'APK publié est le build Release signé local des mêmes sources applicatives que la branche/tag `v0.35.0-alpha01` : les secrets de signature ne sont pas configurés dans GitHub Actions, le workflow `Android Release` ne reconstruit donc pas l'APK (détail : [docs/releases/v0.35.0-alpha01.md](docs/releases/v0.35.0-alpha01.md)). Release GitHub id {rid}, pré-release publiée le {pub}, `make_latest=false` ; tag annoté `v0.35.0-alpha01` (objet {tagobj}) pointant le commit de fusion sur `main` (`{merge}`) ; PR impossible (HTTP 403, fusion `--no-ff` sur `main`) ; contrôle README réussi. Traçabilité complète dans la fiche de release.
 
