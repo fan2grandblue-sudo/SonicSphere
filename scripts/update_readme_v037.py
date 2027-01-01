@@ -21,9 +21,10 @@ block = f'''<!-- RELEASE-CURRENT-START -->
 **Téléchargement direct (APK Release signé) :**  
 👉 **[SonicSphere.apk — v0.37.0-alpha01](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/{tag}/SonicSphere.apk)** 👈
 
-APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.37.0-alpha01`** (versionCode 44) · **{int(size):,} octets**  \\
+APK **Release signé** (schéma v2, non debuggable) · Android 10 à 15 (API 29–35) · paquet `com.sonicsphere` · version **`0.37.0-alpha01`** (versionCode 44) · **{' '.join([str(size)[i:i+3] for i in range(0, len(str(size)), 3)]) if False else f'{int(size):,}'.replace(',', ' ')} octets**  \\
 SHA-256 : `{sha}` (fichier `SonicSphere.apk.sha256` joint à la release)
-<!-- RELEASE-CURRENT-END -->'''
+<!-- RELEASE-CURRENT-END -->
+'''
 s = s[:start] + block + s[end:]
 # Traceability paragraph right after END marker.
 line_start = s.index("L'APK publié est le build Release signé local")
@@ -38,7 +39,8 @@ s = s[:a0] + alpha + s[a1:]
 # Intro paragraph.
 i0 = s.index('**Sonic Sphere** est une application Android')
 i1 = s.index('**Dépôt :**', i0)
-intro = f'''**Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, **32 modes** + 2 modes Intelligence, MIX, SMART Music Director, **SMART Immersive** à trois styles réels DIRECTOR / CINEMATIC / DREAMSCAPE, onglet **SMART** autonome). **SMART Music Spatial v0.37 — SPATIAL RESTORATION & AUDIO ENGINE CORRECTION** : `TruePeakGuardV037` (plafond d'étage 0,975 sous le limiteur moteur 0,97, 4× 12 taps, file monotone O(1), latence 135 éch.) ; `MusicSpatialStageV037` (limiteur basses à look-ahead 64 éch. avant recombinaison, plafond somme 0,94, porte de crête 2,00, plancher 0,50 ; `DRY_SIDE_POW 0.96`, wet side 1,00 ; fades 10/30 ms, crossfade d'activation 30 ms ; latence totale 263 éch. = 5,479 ms) ; `SpatialEngineV037` (ITD voix 0, pan voix 40 ms) ; `StereoBalanceV037` (servo final always-on, constantes V0.36, sortie−entrée) ; `SmartSpatialDirectorV037` (démarrage SMART immédiat sans neutralité, `OBSERVATION_MS=0`, baseOrbit 0,675/0,96/0,90, baseSide 4,1/8,6/8,10 dB, gScale 0,78/1,26/1,12) ; démarrage SMART premier bloc actif, zéro bloc neutre. JVM desktop : 32,1/33,0/35,2× temps réel, voix 1,95/3,03/3,26 dB ≤ V0.34, garde TP 16,3/17,5/17,3 % < V0.36, basses Δ −0,13/−0,08/−0,05 dB. Aucun son ajouté, aucune bibliothèque applicative ajoutée, aucune permission Internet.'''
+intro = f'''**Sonic Sphere** est une application Android d'amélioration et de spatialisation audio : un **moteur DSP réel** en Kotlin (22 blocs, **32 modes** + 2 modes Intelligence, MIX, SMART Music Director, **SMART Immersive** à trois styles réels DIRECTOR / CINEMATIC / DREAMSCAPE, onglet **SMART** autonome). **SMART Music Spatial v0.37 — SPATIAL RESTORATION & AUDIO ENGINE CORRECTION** : `TruePeakGuardV037` (plafond d'étage 0,975 sous le limiteur moteur 0,97, 4× 12 taps, file monotone O(1), latence 135 éch.) ; `MusicSpatialStageV037` (limiteur basses à look-ahead 64 éch. avant recombinaison, plafond somme 0,94, porte de crête 2,00, plancher 0,50 ; `DRY_SIDE_POW 0.96`, wet side 1,00 ; fades 10/30 ms, crossfade d'activation 30 ms ; latence totale 263 éch. = 5,479 ms) ; `SpatialEngineV037` (ITD voix 0, pan voix 40 ms) ; `StereoBalanceV037` (servo final always-on, constantes V0.36, sortie−entrée) ; `SmartSpatialDirectorV037` (démarrage SMART immédiat sans neutralité, `OBSERVATION_MS=0`, baseOrbit 0,675/0,96/0,90, baseSide 4,1/8,6/8,10 dB, gScale 0,78/1,26/1,12) ; démarrage SMART premier bloc actif, zéro bloc neutre. JVM desktop : 23,3–26,6× temps réel en passage final de suite complète (pire item 14,1×), voix 1,95/3,03/3,26 dB ≤ V0.34, garde TP 16,3/17,5/17,3 % < V0.36, basses Δ −0,13/−0,08/−0,05 dB. Aucun son ajouté, aucune bibliothèque applicative ajoutée, aucune permission Internet.
+'''
 s = s[:i0] + intro + s[i1:]
 # Repo line links outside history.
 old_dep = s[s.index('**Dépôt :**'):s.index('\n', s.index('**Dépôt :**'))]
@@ -53,7 +55,7 @@ if news_pos != -1 and '## Nouveautés v0.37.0-alpha01' not in s:
 - **Basses/voix** : limiteur basses à look-ahead 64 éch. avant recombinaison (plafond 0,94, crête 2,00, plancher 0,50) ; garde TP beaucoup moins sollicitée en A/B (16,3/17,5/17,3 % contre 18,0/18,8/18,4 % en V0.36 ; réduction max −0,97/−1,05/−1,14 dB contre −1,30/−1,40/−1,47) ; voix hors démarrage 1,95/3,03/3,26 dB (≤ V0.34 2,23/3,07/3,40) ; basses Δ −0,13/−0,08/−0,05 dB (meilleures que V0.34 −0,22, un peu sous V0.36 −0,01 à −0,06).
 - **Démarrage SMART** : `OBSERVATION_MS=0`, scène active dès le premier tick sans analyse, zéro bloc neutre, fades 10 ms / 30 ms (V0.36 : 200 ms), crossfade d'activation 30 ms sans clic ; latence mesurée 263 éch. = 5,479 ms.
 - **Équilibre stéréo** : servo final always-on, constantes V0.36 ; biais centré DIRECTOR −0,570 dB (limite 0,576 ; V0.36 −0,478), CINEMATIC −0,330 (V0.36 −0,304), DREAMSCAPE −0,163 (V0.36 −0,798) ; mouvement stéréo conservé.
-- **Performance** : 33,39× temps réel moyen JVM desktop (0,937× V0.36, ≥ 0,85× par mode), tas JVM stable ; pas de mesure Pixel 6a / Android 16.
+- **Performance** : 23,3–26,6× temps réel JVM desktop en passage final de suite complète (pire item 14,1× ; rapport thread CPU 0,823× V0.36 en suite complète, 0,93–1,05× en isolé), tas JVM 206,9 → 241,2 Mo en suite complète ; pas de mesure Pixel 6a / Android 16.
 - **Validation** : {fullsuite} ; bancs V0.37 : Peak Guard A–E, 192 rendus A/B, 132 rendus basses/voix, 30 balance + 10 signaux par étage, démarrage, 75 WAV, CSV et graphiques SVG (`scripts/analysis_v037.py` → « Contrôles V0.37 OK »). Détails : [docs/TEST_REPORT_V037.md](docs/TEST_REPORT_V037.md), [docs/releases/v0.37.0-alpha01.md](docs/releases/v0.37.0-alpha01.md).
 
 '''
