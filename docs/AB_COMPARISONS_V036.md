@@ -24,7 +24,7 @@ Signal d'essai : aucun morceau original (Grand Blue / Cyberpunk absents).
 | Corrélation | 0,616 | 0,615 | **0,628** | 0,489 | 0,475 | **0,505** | 0,469 | 0,465 | **0,489** |
 | Az |moy| | 0,204 | 0,211 | **0,211** | 0,444 | 0,431 | **0,431** | 0,454 | 0,432 | **0,432** |
 | |Biais balance final| (dB) | 1,603 | 0,428 | **0,343** | 2,102 | 0,582 | **0,505** | 2,030 | 0,610 | **0,527** |
-| Temps réel moyen (JVM) | 19,50× | 6,96× | **19,54×** | — | — | — | — | — | — |
+| Temps réel moyen (JVM) | 27,69× | 8,50× | **25,28×** | — | — | — | — | — | — |
 
 ## Analyse
 
@@ -38,7 +38,7 @@ Signal d'essai : aucun morceau original (Grand Blue / Cyberpunk absents).
 - **Balance** : amélioration des trois modes en A/B (CINE 0,582 → 0,505 ; DREAM 0,610 → 0,527 ; DIR 0,428 →
   0,343). Banc balance dédié : CINE 0,516 → 0,482 ; DREAM 0,648 → 0,477 ; DIR 0,368 → 0,409 (+0,041,
   sous le seuil révisé +0,12 dB) ; centré DREAM −1,149 → −0,798.
-- **CPU** : 19,54× vs 6,96× (2,81×) ; garde 1,96× plus rapide (356,9× vs 181,7×).
+- **CPU** : 25,28× vs 8,50× (**2,97×**) ; V0.34 27,69× ; garde 1,95× plus rapide (379,0× vs 194,5×).
 - **True-peak** : 0,985 constamment, aucun hard clip.
 
 ## WAV et CSV

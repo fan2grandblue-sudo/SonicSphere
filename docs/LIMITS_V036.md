@@ -32,7 +32,7 @@
 | Balance DREAMSCAPE améliorée | **Atteint** | Banc : 0,648 → 0,477 ; centré −1,149 → −0,798 ; A/B : 0,610 → 0,527. Résidu centré non nul |
 | Balance DIRECTOR non dégradée | **Partiellement** | A/B : 0,428 → 0,343 (mieux) ; banc : 0,368 → 0,409 (+0,041 dB, seuil test passé de +0,05 à +0,12 dB avec justification) ; excursion banc 0,89× V0.35 |
 | True-peak maîtrisé | **Atteint** | max 0,985 ≤ 1,0, 0 hard clip, crête ≤ 0,970–0,971 |
-| CPU amélioré vs V0.35 | **Atteint (JVM)** | 19,54× vs 6,96× (2,81×) ; garde 1,96× plus rapide (356,9× vs 181,7×) |
+| CPU amélioré vs V0.35 | **Atteint (JVM)** | 25,28× vs 8,50× (2,97×) ; garde 1,95× plus rapide (379,0× vs 194,5×) |
 | Zéro allocation évitable | **Atteint par construction/tests JVM** | pas d'allocation dans process, buffers préalloués ; non vérifié par allocation profiler sur Android |
 | Suite JVM complète | **Exécutée** | Voir TEST_REPORT_V036.md |
 | APK release | **Compilé** | Voir fiche release |

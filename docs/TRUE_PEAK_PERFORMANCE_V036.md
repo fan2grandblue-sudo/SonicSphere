@@ -27,20 +27,21 @@ seuil `DEFAULT_CEILING = 0,95` FS, attaque 0,6 ms, sortie alignée `OUT_DELAY = 
 
 | Mesure | V0.34 | V0.35 | **V0.36** | Rapport V0.36 / V0.35 |
 |---|---|---|---|---|
-| Garde seul, 8 s, médiane | — | 44,03 ms (181,7×) | **22,41 ms (356,9×)** | **1,96×** |
-| Chaîne A/B totale (144 rendus) | 19,50× | 6,96× | **19,54×** | **2,81×** |
+| Garde seul, 8 s, médiane | — | 41,13 ms (194,5×) | **21,11 ms (379,0×)** | **1,95×** |
+| Chaîne A/B totale (144 rendus) | 27,69× | 8,50× | **25,28×** | **2,97×** |
 | Rendus mesurés | 48 | 48 | 48 | — |
 
 - Le gain chaîne vient de l'extraction de `buildWetAndMeasure` et `composeFinalRest` :
   `MusicSpatialStageV036.process` passe de 8 757 octets de bytecode (V0.35, au-dessus de la limite HotSpot
   `DontCompileHugeMethods` = 8 000 → interprété) à 7 645 octets (compilé JIT). Gain ≈ 2,8–3,0× selon les runs
-  (mesures antérieures isolées : 25,6× vs 8,6×, soit 2,97×), ramenant le coût au niveau de V0.34 tout en
+  (mesures antérieures : 19,54× vs 6,96×, soit 2,81× ; 25,6× vs 8,6×), ramenant le coût au niveau de V0.34 tout en
   gardant la protection 4× et les améliorations qualité.
-- Mémoire : `memory_v036.csv` — tas JVM +14,4 Mo sur 144 rendus (48,5 → 62,9 Mo), mesure desktop, pas RSS
-  Android. Aucune allocation par bloc sur le thread audio (buffers préalloués) ; le garde n'alloue pas.
+- Mémoire : `memory_v036.csv` — tas JVM +180,2 Mo (306,6 → 486,8 Mo) lors du run de suite complète de 25 min
+  (pic cumulé de tas, pas une fuite par morceau ; mesure antérieure isolée : +14,4 Mo sur 144 rendus).
+  Desktop uniquement, pas RSS Android. Aucune allocation par bloc sur le thread audio (buffers préalloués) ; le garde n'alloue pas.
 - Latence : garde 135 échantillons ≈ 2,81 ms (inchangée vs V0.35) ; prélecture ajoute le retard configurable.
 - Coût par bloc (48 kHz, blocs de 128/256) : non instrumenté séparément ; le test 8 s couvre 8 000 blocs de
-  48 échantillons ou 1 500 blocs de 256 ; la médiane 22,4 ms / 8 s = 2,8 µs par seconde audio.
+  48 échantillons ou 1 500 blocs de 256 ; la médiane 21,1 ms / 8 s ≈ 2,64 µs par seconde audio.
 
 ## Limites
 

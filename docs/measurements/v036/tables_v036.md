@@ -18,9 +18,9 @@ True peak V0.36 pire : 0.9850 (brickwall_pop / DIRECTOR)
 
 | Version | Temps réel moyen (JVM desktop) |
 |---|---|
-| v034 | 19.50× |
-| v035 | 6.96× |
-| v036 | 19.54× |
+| v034 | 27.69× |
+| v035 | 8.50× |
+| v036 | 25.28× |
 
 | Mode | |biais| V0.34 | |biais| V0.35 | |biais| V0.36 | Excursion V0.35 | Excursion V0.36 |
 |---|---|---|---|---|---|
@@ -35,5 +35,5 @@ Banc basses/voix : 99 lignes (11 signaux × 3 versions × 3 modes)
 
 | Garde | ms (8 s) | Temps réel |
 |---|---|---|
-| TruePeakGuardV035 | 44.029 | 181.7× |
-| TruePeakGuardV036 | 22.414 | 356.9× |
+| TruePeakGuardV035 | 41.131 | 194.5× |
+| TruePeakGuardV036 | 21.108 | 379.0× |
