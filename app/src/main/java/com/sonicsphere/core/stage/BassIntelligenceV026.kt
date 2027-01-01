@@ -18,7 +18,7 @@ data class BassAssessmentV026(
  *
  * Audit of v0.25: the v0.25 class added up to +1.0 dB (CINEMATIC) / +0.75 dB (DREAMSCAPE) of bass
  * gain when the low band was not flagged "heavy", and the shared reverb was fed by the FULL mid
- * (bass included), so the room added low-frequency energy. On « Hikaru Nara » this was heard as
+ * (bass included), so the room added low-frequency energy. On « Hikaru Nara » (Your Lie in April OP1) this was heard as
  * "DREAMSCAPE adds bass" — a bass boost, not a spatial effect.
  *
  * v0.26 rules (identical for DIRECTOR, CINEMATIC and DREAMSCAPE — the modes never differ by a

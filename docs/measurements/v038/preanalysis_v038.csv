@@ -1,0 +1,5 @@
+file,format,codec,sample_rate,channels,pcm_s,events,score_events,confidence,analysis_ms,cache_hit,cache_sr,cache_ch,cache_codec,fp16
+mix_stereo_44100_16.wav,WAV,PCM 16-bit,44100,2,8.000,39,39,0.365,80,1,44100,2,PCM 16-bit,8e7f676d744d344d
+mix_mono_48000_24.wav,WAV,PCM 24-bit,48000,1,3.675,19,19,0.370,39,1,48000,1,PCM 24-bit,9352277f063a7b2c
+short_stereo_48000_cbr96.mp3,MP3,MPEG Layer III (JLayer JVM),48000,2,6.048,31,31,0.386,75,1,48000,2,MPEG Layer III (JLayer JVM),587017d9573de4f0
+mix_stereo_48000_aaclc.m4a,M4A,AAC-LC (JAAD JVM),48000,2,30.037,116,116,0.395,241,1,48000,2,AAC-LC (JAAD JVM),24407582b297e2d4

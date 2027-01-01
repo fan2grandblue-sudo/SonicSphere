@@ -21,8 +21,7 @@
   de stabilité, modes, reverb, presets et performance.
 - **Extraits musicaux réels libres** : Chopin, Beethoven, Choral Compline, Monroeville,
   Under The Spell (déjà présents dans les versions précédentes), utilisés pour la stabilité et le banc.
-- **Morceaux commerciaux** : « I Really Want to Stay at Your House » (Cyberpunk OST), « Grand Blue
-  OP1 » (Hikaru Nara), « Black Sorrow — Alien Stage » **non disponibles → NON TESTÉS**. Aucun résultat
+- **Morceaux commerciaux** : « I Really Want to Stay at Your House » (Cyberpunk OST), « Hikaru Nara » (Your Lie in April OP1), « Grand Blue » de Shōnan no Kaze (Grand Blue OP1), « Black Sorrow — Alien Stage » **non disponibles → NON TESTÉS**. Aucun résultat
   ne doit être interprété comme une validation sur ces morceaux.
 - Aucun test d'écoute humaine ; aucune mesure de latence audio réelle, CPU ou mémoire sur appareil.
 - Perf JVM desktop (`performance_v030.csv`) : v027 22,2× (min 14,4), v028 21,8× (15,6), v029 22,2×

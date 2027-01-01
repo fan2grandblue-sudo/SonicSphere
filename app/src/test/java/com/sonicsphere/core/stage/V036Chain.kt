@@ -45,10 +45,13 @@ class V036ChainOut(
     val balResidualLowMeanDb: Double = 0.0, val balResidualHighMeanDb: Double = 0.0,
     // ---- v0.37 extras (defaults for v0.30..v0.36)
     val lowLimiterActivePct: Double = 0.0, val lowLimiterMaxRedDb: Double = 0.0, val lowLimiterMeanDb: Double = 0.0,
+    // ---- v0.38 extras (defaults for v0.30..v0.37)
+    val tpGuardTouchedPct: Double = 0.0, val balanceGateMin: Double = 1.0, val balanceGateMean: Double = 1.0,
+    val itdVoiceUsMean: Double = 0.0, val itdVoiceUsMax: Double = 0.0,
 )
 
 object V036Chain {
-    enum class Version { V30, V32, V33, V34, V35, V36, V37 }
+    enum class Version { V30, V32, V33, V34, V35, V36, V37, V38 }
     const val TICK_MS = 64L
     const val BLOCK = 256
 
@@ -60,6 +63,7 @@ object V036Chain {
         Version.V35 -> engine.musicSpatialV035LastPreLimiterPeak().toDouble()
         Version.V36 -> engine.musicSpatialV036LastPreLimiterPeak().toDouble()
         Version.V37 -> engine.musicSpatialV037LastPreLimiterPeak().toDouble()
+        Version.V38 -> engine.musicSpatialV038LastPreLimiterPeak().toDouble()
     }
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -78,6 +82,7 @@ object V036Chain {
             enableSpatialV035 = version == Version.V35,
             enableSpatialV036 = version == Version.V36,
             enableSpatialV037 = version == Version.V37,
+            enableSpatialV038 = version == Version.V38,
         )
         smart.updateConfig(smart.config.copy(aiEnabled = false, atmosphereEnabled = true, atmosphereStyle = style))
         if (score != null) {
@@ -89,9 +94,10 @@ object V036Chain {
                 Version.V35 -> smart.loadSpatialScoreV035(score, score.trackKey)
                 Version.V36 -> smart.loadSpatialScoreV035(score, score.trackKey)
                 Version.V37 -> smart.loadSpatialScoreV035(score, score.trackKey)
+                Version.V38 -> smart.loadSpatialScoreV035(score, score.trackKey)
             }
         }
-        if ((version == Version.V35 || version == Version.V36 || version == Version.V37) && timeline != null) {
+        if ((version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38) && timeline != null) {
             smart.loadTimelineV035(timeline, score?.trackKey)
         }
         val engine = EngineCore(sr)
@@ -125,6 +131,7 @@ object V036Chain {
         var corrLowMaxAbs = 0.0; var corrHighMaxAbs = 0.0
         var finalCorrActivePct = 0.0; var finalQuietPct = 0.0; var vmsMin = 1.0
         var anticSum = 0.0; var anticTicks = 0
+        var tpTouchedPct = 0.0; var gateMin = 1.0; var gateSum = 0.0; var itdSum = 0.0; var itdMax = 0.0
         var laPre = 0; var laStream = 0; var laNone = 0
         val roles = LinkedHashSet<String>(); val trajectories = LinkedHashSet<String>()
         var v34Usable = 0
@@ -290,6 +297,42 @@ object V036Chain {
                         v35Usable++
                         usable++
                     }
+                    Version.V38 -> {
+                        val d = smart.spatialDirectiveV038
+                        if (d.scoreLoaded) scoreLoadedSeen++
+                        if (d.scoreInSync) scoreInSyncSeen++
+                        engine.setMusicSpatialV038(d)
+                        val tel = engine.musicSpatialTelemetryV038()
+                        smart.spatialTelemetryV038 = tel
+                        consumeBase(tel.base, d.gesture)
+                        finBiasSum += tel.finalBalanceDb - tel.inputBalanceDb
+                        finBiasAbsSum += abs(tel.finalBalanceDb - tel.inputBalanceDb).toDouble()
+                        inBalSum += tel.inputBalanceDb
+                        biasLowSum += tel.biasLowDb; biasHighSum += tel.biasHighDb
+                        corrLowMaxAbs = max(corrLowMaxAbs, abs(tel.corrLowDb).toDouble())
+                        corrHighMaxAbs = max(corrHighMaxAbs, abs(tel.corrHighDb).toDouble())
+                        finalCorrActivePct = max(finalCorrActivePct, tel.finalCorrectionActivePct.toDouble())
+                        finalQuietPct = max(finalQuietPct, tel.finalQuietPct.toDouble())
+                        vmsMin = minOf(vmsMin, tel.voiceMotionScale.toDouble())
+                        anticSum += d.anticipation; if (d.anticipationActive) anticTicks++
+                        when (d.lookaheadSource) { "preanalysis" -> laPre++; "stream" -> laStream++; else -> laNone++ }
+                        if (d.roleV034.isNotBlank()) roles.add(d.roleV034)
+                        if (d.trajectory.isNotBlank()) trajectories.add(d.trajectory)
+                        tpGuardPct = max(tpGuardPct, tel.truePeakGuardActivePct.toDouble())
+                        tpGuardMaxRed = minOf(tpGuardMaxRed, tel.truePeakGuardMaxRedDb.toDouble())
+                        agcMin = minOf(agcMin, tel.voiceLevelAgcDb.toDouble()); agcMax = max(agcMax, tel.voiceLevelAgcDb.toDouble())
+                        balResLowSum += tel.balanceResidualLowDb; balResHighSum += tel.balanceResidualHighDb
+                        lowLimActivePct = max(lowLimActivePct, engine.musicSpatialV038LowLimiterActivePct().toDouble())
+                        lowLimMaxRed = minOf(lowLimMaxRed, engine.musicSpatialV038LowLimiterMaxRedDb().toDouble())
+                        lowLimMean = engine.musicSpatialV038LowLimiterMeanDb().toDouble()
+                        tpTouchedPct = max(tpTouchedPct, engine.musicSpatialV038TpGuardTouchedPct().toDouble())
+                        val gate = engine.musicSpatialV038LastBalanceGate().toDouble()
+                        gateMin = minOf(gateMin, gate); gateSum += gate
+                        val itd = tel.base.itdUs.toDouble()
+                        itdSum += itd; itdMax = max(itdMax, itd)
+                        v35Usable++
+                        usable++
+                    }
                     Version.V35, Version.V36 -> {
                         val is36 = version == Version.V36
                         val d = smart.spatialDirectiveV035
@@ -364,11 +407,11 @@ object V036Chain {
         // of the common engine limiter look-ahead. Align the recorded output to the input time
         // axis for content-comparison metrics (true peak, levels, voice gain per frame); the
         // latency itself is reported separately (2.81 ms at 48 kHz).
-        if (version == Version.V35 || version == Version.V36 || version == Version.V37) {
+        if (version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38) {
             // V0.36/V0.37 align the full chain latency: stage look-ahead (64) + true-peak guard (135)
             // + engine safety limiter look-ahead (64) = 263 samples. V0.35 keeps its historical
             // 135-sample alignment for comparability with the published V0.35 tables.
-            val d = if (version == Version.V36 || version == Version.V37) alignV36 else TruePeakGuardV035.OUT_DELAY
+            val d = if (version == Version.V36 || version == Version.V37 || version == Version.V38) alignV36 else TruePeakGuardV035.OUT_DELAY
             if (total > d) {
                 System.arraycopy(outL, d, outL, 0, total - d)
                 System.arraycopy(outR, d, outR, 0, total - d)
@@ -380,7 +423,7 @@ object V036Chain {
         val db = blocks.coerceAtLeast(1)
         val d34 = v34Usable.coerceAtLeast(1)
         val d35 = v35Usable.coerceAtLeast(1)
-        val vFin = if (version == Version.V35 || version == Version.V36 || version == Version.V37) v35Usable else v34Usable
+        val vFin = if (version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38) v35Usable else v34Usable
         val dFin = vFin.coerceAtLeast(1)
         return V036ChainOut(
             outL, outR, rev.toDoubleArray(), az.toDoubleArray(), azH.toDoubleArray(), azA.toDoubleArray(),
@@ -403,6 +446,7 @@ object V036Chain {
             gestures, ticks, usable, scoreLoadedSeen, scoreInSyncSeen,
             tpGuardPct, tpGuardMaxRed, agcMin, agcMax, balResLowSum / d35, balResHighSum / d35,
             lowLimActivePct, lowLimMaxRed, lowLimMean,
+            tpTouchedPct, gateMin, if (vFin > 0) gateSum / vFin else 1.0, if (vFin > 0) itdSum / vFin else 0.0, itdMax,
         )
     }
 }

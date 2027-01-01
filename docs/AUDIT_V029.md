@@ -1,7 +1,7 @@
 # Audit v0.29 — AUDIO STABILITY, MUSICAL INTELLIGENCE & ARTISTIC DIRECTION
 
 **Date :** 29 décembre 2026 (UTC) · **Point de départ :** `main` `5f2c80f` (v0.28.0-alpha01 publiée) · **Version :** `0.29.0-alpha01` (versionCode 36), branche `v0.29.0-alpha01`.
-**Type :** pré-release de test. **Aucune écoute humaine n'a été faite** ; aucun test Pixel 6a / Android 16, aucun émulateur, aucun test instrumenté ; **UI non vue**. Les morceaux commerciaux cités dans la mission (**« Hikaru Nara » / Grand Blue OP1, « Black Sorrow », « Cyberpunk OST »**) **ne sont pas disponibles** et **n'ont pas été testés** : les mesures portent sur 5 signaux de stress synthétiques et 6 extraits libres (24 kHz suréchantillonnés ×2 à 48 kHz).
+**Type :** pré-release de test. **Aucune écoute humaine n'a été faite** ; aucun test Pixel 6a / Android 16, aucun émulateur, aucun test instrumenté ; **UI non vue**. Les morceaux commerciaux cités dans la mission (**« Hikaru Nara » (Your Lie in April OP1), « Grand Blue » de Shōnan no Kaze (Grand Blue OP1), « Black Sorrow », « Cyberpunk OST »**) **ne sont pas disponibles** et **n'ont pas été testés** : les mesures portent sur 5 signaux de stress synthétiques et 6 extraits libres (24 kHz suréchantillonnés ×2 à 48 kHz).
 
 ## 1. Ce que la mission demandait
 

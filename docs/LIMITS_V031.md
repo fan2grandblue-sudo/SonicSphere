@@ -6,7 +6,7 @@ Date : 30 décembre 2026.
 
 - **Aucune écoute humaine** n'a été effectuée. Les résultats sont des mesures JVM et des WAV générés ; « perceptible à l'écoute », « plus agréable », « voix stable » ne sont **pas validés humainement**.
 - **Aucun test sur Pixel 6a ni Android 16**, aucun émulateur, aucun test instrumenté, **UI non vue**. La compatibilité, la latence réelle, la consommation CPU/batterie, la mémoire RSS et la chauffe sur appareil ne sont pas mesurées. Les temps réels (27–33×) et la mémoire (+19,4 Mo de tas JVM) sont des mesures **desktop JVM**, pas des garanties mobiles.
-- **Morceaux de référence non testés** car non disponibles : *I Really Want to Stay at Your House* (Cyberpunk OST), *Grand Blue — Opening 1* (Hikaru Nara), *Black Sorrow* (Alien Stage). Substituts : signaux synthétiques et extraits libres du dépôt. Protocole d'écoute fourni dans [AB_COMPARISONS_V031.md](AB_COMPARISONS_V031.md).
+- **Morceaux de référence non testés** car non disponibles : *I Really Want to Stay at Your House* (Cyberpunk OST), *Hikaru Nara* (Your Lie in April OP1), *Black Sorrow* (Alien Stage). Substituts : signaux synthétiques et extraits libres du dépôt. Protocole d'écoute fourni dans [AB_COMPARISONS_V031.md](AB_COMPARISONS_V031.md).
 - **Sources externes** (YouTube, Musicolet) : non testées sur appareil ; le chemin temps réel et l'absence de permission Internet sont conservés dans le code.
 
 ## 2. Spatialisation
