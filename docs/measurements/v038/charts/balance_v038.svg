@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520">
+<rect width="1100" height="520" fill="#0e1116"/>
+<text x="16" y="26" fill="#e8eef7" font-family="sans-serif" font-size="17" font-weight="bold">V0.38 balance stéréo — erreur absolue et biais final (10 signaux, 3 modes)</text>
+<line x1="70" y1="60" x2="70" y2="390" stroke="#44506a"/>
+<line x1="70" y1="390" x2="1030" y2="390" stroke="#44506a"/>
+<line x1="70" y1="390.0" x2="1030" y2="390.0" stroke="#222b3a"/>
+<text x="64" y="394.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.00</text>
+<line x1="70" y1="307.5" x2="1030" y2="307.5" stroke="#222b3a"/>
+<text x="64" y="311.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.75</text>
+<line x1="70" y1="225.0" x2="1030" y2="225.0" stroke="#222b3a"/>
+<text x="64" y="229.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">1.50</text>
+<line x1="70" y1="142.5" x2="1030" y2="142.5" stroke="#222b3a"/>
+<text x="64" y="146.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">2.25</text>
+<line x1="70" y1="60.0" x2="1030" y2="60.0" stroke="#222b3a"/>
+<text x="64" y="64.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">3.00</text>
+<text x="76" y="72" fill="#93a4bf" font-family="sans-serif" font-size="11">dB</text>
+<rect x="102.0" y="254.4" width="63.0" height="135.6" fill="#4da3ff"><title>v0.37 err abs DIRECTOR = 1.232</title></rect>
+<rect x="422.0" y="253.8" width="63.0" height="136.2" fill="#4da3ff"><title>v0.37 err abs CINEMATIC = 1.238</title></rect>
+<rect x="742.0" y="255.1" width="63.0" height="134.9" fill="#4da3ff"><title>v0.37 err abs DREAMSCAPE = 1.226</title></rect>
+<rect x="200" y="414" width="10" height="10" fill="#4da3ff"/>
+<text x="214" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">v0.37 err abs</text>
+<rect x="166.0" y="267.0" width="63.0" height="123.0" fill="#ffb84d"><title>v0.38 err abs DIRECTOR = 1.118</title></rect>
+<rect x="486.0" y="262.6" width="63.0" height="127.4" fill="#ffb84d"><title>v0.38 err abs CINEMATIC = 1.158</title></rect>
+<rect x="806.0" y="241.1" width="63.0" height="148.9" fill="#ffb84d"><title>v0.38 err abs DREAMSCAPE = 1.354</title></rect>
+<rect x="350" y="414" width="10" height="10" fill="#ffb84d"/>
+<text x="364" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">v0.38 err abs</text>
+<rect x="230.0" y="141.6" width="63.0" height="248.4" fill="#5fd38d"><title>v0.37 |biais final| DIRECTOR = 2.259</title></rect>
+<rect x="550.0" y="151.9" width="63.0" height="238.1" fill="#5fd38d"><title>v0.37 |biais final| CINEMATIC = 2.164</title></rect>
+<rect x="870.0" y="123.5" width="63.0" height="266.5" fill="#5fd38d"><title>v0.37 |biais final| DREAMSCAPE = 2.423</title></rect>
+<rect x="500" y="414" width="10" height="10" fill="#5fd38d"/>
+<text x="514" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">v0.37 |biais final|</text>
+<rect x="294.0" y="138.6" width="63.0" height="251.4" fill="#ef6f8a"><title>v0.38 |biais final| DIRECTOR = 2.285</title></rect>
+<rect x="614.0" y="150.1" width="63.0" height="239.9" fill="#ef6f8a"><title>v0.38 |biais final| CINEMATIC = 2.181</title></rect>
+<rect x="934.0" y="132.8" width="63.0" height="257.2" fill="#ef6f8a"><title>v0.38 |biais final| DREAMSCAPE = 2.338</title></rect>
+<rect x="650" y="414" width="10" height="10" fill="#ef6f8a"/>
+<text x="664" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">v0.38 |biais final|</text>
+<text x="230.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">DIRECTOR</text>
+<text x="550.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">CINEMATIC</text>
+<text x="870.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">DREAMSCAPE</text>
+</svg>

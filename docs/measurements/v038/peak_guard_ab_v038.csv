@@ -1,0 +1,20 @@
+config,description,true_peak_est,max_peak,hard_clip,voice_delta_db,bass_delta_db,voice_step_steady_db,voice_p05_db,low_lim_active_pct,low_lim_max_red_db,tp_guard_active_pct,tp_guard_touched_pct,tp_guard_max_red_db,side_out_pct,pan_excursion_db,balance_err_abs_db,balance_gate,safety_applied
+A_reference,original music / no treatment,1.0445,1.0400,6,0.000,0.000,0.000,0.000,0.0,0.00,0.0,0.100,0.00,0.14,0.45,0.000,1.000,0
+B_no_final_protection_no_safety,V0.38 stage spatial+rider+balance; final rest/TP guards OFF; no safety,0.9933,0.9933,0,3.200,-0.278,0.889,2.536,24.7,-2.72,0.0,0.000,0.00,1.41,0.83,0.175,1.000,0
+B_safety_only,same as B + independent per-block sample-peak safety at 0.95,0.9511,0.9500,0,3.198,-0.298,0.889,2.536,24.7,-2.72,0.0,0.000,0.00,1.41,0.83,0.175,1.000,1
+C_no_low_limiter,V0.38 stage without bass-bus limiter,0.9764,0.9764,0,3.173,-0.110,0.887,2.445,0.0,0.00,7.0,10.667,-1.46,1.37,0.83,0.170,1.000,0
+D_no_rider_agc,V0.38 stage without rider/AGC,0.9817,0.9817,0,5.073,-0.549,1.330,3.713,34.9,-4.68,2.9,5.760,-0.39,1.82,0.99,0.228,1.000,0
+E_no_spatialisation,V0.38 stage without spatialisation,0.9588,0.9588,0,-0.108,-0.116,0.157,-0.230,10.9,-0.81,0.0,0.000,0.00,0.14,0.43,0.002,1.000,0
+F_spatial_no_balance,V0.38 stage spatial ON; balance servo OFF,0.9760,0.9760,0,3.216,-0.296,0.921,2.569,25.9,-2.55,0.4,0.907,-0.12,1.90,0.86,0.123,1.000,0
+G_low_only,low-band limiter alone,0.9603,0.9603,0,-0.005,-0.122,0.166,-0.129,11.8,-0.87,0.0,0.000,0.00,0.14,0.43,0.004,1.000,0
+G_rest_only,rest-bus limiter alone,1.0185,1.0185,6,-0.005,-0.039,0.167,-0.129,0.0,0.00,0.0,0.000,0.00,0.14,0.43,0.000,1.000,0
+G_rider_only,rider/AGC alone,1.0135,1.0135,5,-0.107,-0.042,0.157,-0.230,0.0,0.00,0.0,0.000,0.00,0.14,0.43,0.002,1.000,0
+G_balance_only,balance servo alone,1.0186,1.0186,6,-0.005,-0.039,0.167,-0.129,0.0,0.00,0.0,0.000,0.00,0.14,0.43,0.001,1.000,0
+G_tp_guard_only,TruePeakGuardV038 alone,0.9770,0.9754,0,-0.010,-0.060,0.167,-0.129,0.0,0.00,2.2,4.053,-0.38,0.14,0.43,0.001,1.000,0
+G_spatial_only,spatialisation alone (no protection),1.2689,1.2689,205,5.088,0.130,1.354,3.729,0.0,0.00,0.0,0.000,0.00,2.32,1.01,0.151,1.000,0
+G_bass_tamer_only,bass transient tamer alone,1.0185,1.0185,6,-0.005,-0.039,0.167,-0.129,0.0,0.00,0.0,0.000,0.00,0.14,0.43,0.000,1.000,0
+H_spatial_tp,spatialisation + TruePeakGuardV038,0.9802,0.9802,0,5.036,-0.205,1.450,3.729,0.0,0.00,10.3,14.987,-2.27,2.37,1.01,0.159,1.000,0
+H_full_no_tp,full internal stage guards; TP guard OFF,0.9933,0.9933,0,3.200,-0.278,0.889,2.536,24.7,-2.72,0.0,0.000,0.00,1.41,0.83,0.175,1.000,0
+H_full_stage_v038,full V0.38 stage (all protections),0.9752,0.9752,0,3.198,-0.282,0.889,2.536,24.7,-2.72,0.7,1.547,-0.16,1.41,0.83,0.175,1.000,0
+H_full_chain_v037,full V0.37 SMART chain (V036Chain),0.9752,0.9698,0,3.744,-0.395,1.353,2.000,0.0,0.00,0.0,0.100,0.00,5.73,6.31,0.673,1.000,0
+H_full_chain_v038,full V0.38 SMART chain (V036Chain),0.9770,0.9698,0,3.723,-0.393,1.425,1.899,0.0,0.00,0.0,0.100,0.00,5.09,6.53,0.729,1.000,0

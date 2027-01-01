@@ -5,7 +5,7 @@
 ## 1. Pourquoi c'est indispensable
 
 - Les mesures v0.29 sont **JVM desktop** (VM partagée) : elles ne disent rien du temps réel, de la latence, de la charge CPU, de la chauffe ni de l'autonomie sur un téléphone.
-- **Personne n'a écouté** les rendus : les craquements décrits sur « Hikaru Nara » (Grand Blue OP1), « Black Sorrow » et « Cyberpunk OST » ne peuvent être déclarés corrigés sans écoute sur ces morceaux (non disponibles ici).
+- **Personne n'a écouté** les rendus : les craquements décrits sur « Hikaru Nara » (Your Lie in April OP1), « Black Sorrow » et « Cyberpunk OST » ne peuvent être déclarés corrigés sans écoute sur ces morceaux (non disponibles ici).
 - La stabilité de la Reverb Room, l'absence de alternance voix/basses et le rendu des gestes (DIRECTOR / CINEMATIC / DREAMSCAPE) sont mesurés, pas entendus.
 
 ## 2. Préparation

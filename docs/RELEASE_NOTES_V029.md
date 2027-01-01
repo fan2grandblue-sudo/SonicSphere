@@ -72,7 +72,7 @@ Format texte versionné, léger, avec **checksum FNV-1a 64** : en-tête `SSSCORE
 ## 7. Limites (honnêtes)
 
 1. **Aucune écoute humaine** : les craquements et l'alternance voix/basses décrits par l'utilisateur ne sont pas confirmés corrigés à l'oreille ; les 6 critères d'acceptation ne sont **pas** déclarés validés.
-2. **Morceaux commerciaux non testés** : « Hikaru Nara » (Grand Blue OP1), « Black Sorrow », « Cyberpunk OST » non disponibles.
+2. **Morceaux commerciaux non testés** : « Hikaru Nara » (Your Lie in April OP1), « Black Sorrow », « Cyberpunk OST » non disponibles.
 3. **Dynamique** : Δ moyen un peu plus négatif qu'en v0.28 (−0,75 vs −0,63 dB) ; le limiteur travaille plus (jusqu'à 5,2 dB sur `electronic_dense`, 3,4 sur `brickwall_pop`) ; la voix baisse de −1,38 dB sur `electronic_dense` (p05 −4,13).
 4. **Voix/basses** : couplage résiduel un peu plus fort sur le panneau chaud (corr −0,47 vs −0,38), dû au limiteur sur crêtes coïncidentes.
 5. **Trim du gardien** jusqu'à 94 % sur `calm_piano` et 78–80 % sur `melancholic_nocturne` : scène réduite (mais plus de neutre ni de veto).

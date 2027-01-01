@@ -5,7 +5,7 @@
 - **Aucune écoute humaine** : toutes les mesures sont des mesures de niveau, de crête, de débit ou de distorsion sur signaux ; la qualité perçue n'est pas validée.
 - **Aucun test Pixel 6a / Android 16**, aucun émulateur, aucun test instrumenté. Les chiffres de performance sont desktop JVM ; la mémoire mesurée est le tas JVM, pas la RSS Android.
 - **UI non vue**, `lintDebug` non relancé.
-- **YouTube / Musicolet** non testés ; **morceaux commerciaux** non testés (« I Really Want to Stay at Your House », « Hikaru Nara » / Grand Blue OP1, « Black Sorrow ») — matériaux synthétiques et substituts uniquement.
+- **YouTube / Musicolet** non testés ; **morceaux commerciaux** non testés (« I Really Want to Stay at Your House », « Hikaru Nara » (Your Lie in April OP1), « Grand Blue » de Shōnan no Kaze (Grand Blue OP1), « Black Sorrow ») — matériaux synthétiques et substituts uniquement.
 - **Recherche open source en ligne indisponible** le 30 décembre 2026 : aucun ajout de dépendance, licences non revérifiées (voir [OPEN_SOURCE_AUDIO_V032.md](OPEN_SOURCE_AUDIO_V032.md)).
 - Pas de HRTF mesurée (modèle paramétrique « HRTF-lite »), **pas de séparation de sources** revendiquée : la « voix » est une bande 180–1400 Hz / 300–3400 Hz plus un ancrage du directeur.
 

@@ -307,7 +307,14 @@ object AudioFingerprintV035 {
  * score + 4096-event timeline caps (each entry a few tens of KiB).
  */
 class SpatialScoreCacheV035(private val dir: File, private val maxEntries: Int = 32) {
-    data class Entry(val timeline: PredictiveTimelineV035, val score: SpatialScoreV030, val fingerprint: String)
+    data class Entry(
+        val timeline: PredictiveTimelineV035,
+        val score: SpatialScoreV030,
+        val fingerprint: String,
+        /** v0.38: real container/codec/sample-rate/channels so a cache hit never lies (V0.35
+         *  always returned "CACHE / cache v035" at 48 kHz stereo whatever the source). */
+        val info: AudioSourceInfoV035? = null,
+    )
 
     private fun keyFile(trackKey: String, suffix: String): File {
         val k = AudioFingerprintV035.sha256Hex(trackKey.toByteArray(Charsets.UTF_8))
@@ -327,20 +334,37 @@ class SpatialScoreCacheV035(private val dir: File, private val maxEntries: Int =
             val tl = TimelineCodecV035.decode(tlF.readText()) ?: return null
             if (score.trackKey != trackKey || tl.trackKey != trackKey) return null
             meta.setLastModified(System.currentTimeMillis())
-            Entry(tl, score, fingerprint)
+            // v0.38 optional metadata line (old v0.35 meta files have 4 lines → info = null).
+            // Meta layout: 0 fingerprint, 1 cache version, 2 trackKey, 3 timestamp, 4 info line.
+            val info = if (m.size >= 5 && m[4].startsWith("info\t")) {
+                val p = m[4].split('\t')
+                val sr = p.getOrNull(3)?.toIntOrNull() ?: 0
+                val ch = p.getOrNull(4)?.toIntOrNull() ?: 0
+                val frames = p.getOrNull(5)?.toLongOrNull() ?: 0L
+                if (sr > 0 && ch > 0) AudioSourceInfoV035(
+                    format = p.getOrNull(1).orEmpty(), codec = p.getOrNull(2).orEmpty(),
+                    sampleRate = sr, channels = ch, durationMs = tl.durationMs,
+                    pcmFrames = frames,
+                ) else null
+            } else null
+            Entry(tl, score, fingerprint, info)
         } catch (e: Exception) {
             null
         }
     }
 
     @Synchronized
-    fun save(trackKey: String, fingerprint: String, timeline: PredictiveTimelineV035, score: SpatialScoreV030): Boolean {
+    fun save(
+        trackKey: String, fingerprint: String, timeline: PredictiveTimelineV035, score: SpatialScoreV030,
+        info: AudioSourceInfoV035? = null,
+    ): Boolean {
         return try {
             if (!dir.isDirectory && !dir.mkdirs()) return false
             val meta = keyFile(trackKey, "meta"); val scoreF = keyFile(trackKey, "score"); val tlF = keyFile(trackKey, "tl")
             writeAtomic(scoreF, score.toText())
             writeAtomic(tlF, TimelineCodecV035.encode(timeline))
-            writeAtomic(meta, "$fingerprint\n${PreanalysisPipelineV035.CACHE_VERSION}\n$trackKey\n${System.currentTimeMillis()}\n")
+            val infoLine = if (info != null) "info\t${cleanField(info.format)}\t${cleanField(info.codec)}\t${info.sampleRate}\t${info.channels}\t${info.pcmFrames}\n" else ""
+            writeAtomic(meta, "$fingerprint\n${PreanalysisPipelineV035.CACHE_VERSION}\n$trackKey\n${System.currentTimeMillis()}\n$infoLine")
             evict()
             true
         } catch (e: Exception) {
@@ -370,6 +394,8 @@ class SpatialScoreCacheV035(private val dir: File, private val maxEntries: Int =
         }
     }
 
+    private fun cleanField(s: String): String = s.replace('\t', ' ').replace('\n', ' ').trim()
+
     private fun writeAtomic(target: File, text: String) {
         val tmp = File(target.parentFile, target.name + ".tmp")
         tmp.writeText(text)
@@ -398,10 +424,11 @@ object MultiformatPreanalysisV035 {
         onProgress: (Float) -> Unit = {},
     ): PreanalysisResultV035 {
         cache?.load(trackKey, fingerprint)?.let { e ->
-            return PreanalysisResultV035(e.timeline, e.score, AudioSourceInfoV035("CACHE", "cache v035", 48000, 2, e.timeline.durationMs), fingerprint, true, 0L, 0L, e.timeline.durationMs)
+            val info = e.info?.copy(durationMs = e.timeline.durationMs) ?: AudioSourceInfoV035("CACHE", "cache v035 (métadonnées absentes)", 0, 0, e.timeline.durationMs)
+            return PreanalysisResultV035(e.timeline, e.score, info, fingerprint, true, 0L, info.pcmFrames, e.timeline.durationMs)
         }
         val res = PreanalysisPipelineV035.analyze(sourceProvider(), trackKey, fingerprint, maxEvents, cancelled, onProgress)
-        cache?.save(trackKey, fingerprint, res.timeline, res.score)
+        cache?.save(trackKey, fingerprint, res.timeline, res.score, res.info)
         return res
     }
 }

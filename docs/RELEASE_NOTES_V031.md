@@ -41,7 +41,7 @@ V0.31 pousse l'immersion spatiale (unité binaurale élargie, 20 gestes, orbites
 ## Non testé / limites
 
 - **Aucune écoute humaine**, **aucun Pixel 6a / Android 16**, aucun émulateur, UI non vue, lint non relancé, latence/CPU/mémoire/batterie sur appareil non mesurés.
-- **« I Really Want to Stay at Your House », « Grand Blue — Opening 1 » (Hikaru Nara), « Black Sorrow — Alien Stage » non testés** (non disponibles) ; substituts synthétiques et extraits libres.
+- **« I Really Want to Stay at Your House », « Hikaru Nara » (Your Lie in April OP1), « Grand Blue » de Shōnan no Kaze, « Black Sorrow — Alien Stage » non testés** (non disponibles) ; substituts synthétiques et extraits libres.
 - **SSSCORE2 plus riche non implémenté** (pas de zones voix/basses/intensité planifiée dans l'analyseur) ; YouTube/Musicolet non testés.
 - **Recherche open source non revérifiée en ligne** (outil web indisponible le 30 décembre 2026) ; aucune bibliothèque ajoutée.
 - Le trim de noyau sec est désactivé ; la crête pré-limiteur peut atteindre 1,408 FS sur `hot_bass_voice` CINÉMATIQUE et le limiteur la ramène à 0,970.

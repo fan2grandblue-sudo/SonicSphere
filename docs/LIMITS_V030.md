@@ -5,7 +5,7 @@
   validés à l'oreille**. Les mesures JVM ne remplacent pas une écoute.
 - Aucun test Pixel 6a / Android 16, aucun émulateur, aucun test instrumenté, UI non vue,
   `lintDebug` non relancé. CPU/RSS/latence réels inconnus (seuls des chiffres JVM desktop existent).
-- Morceaux commerciaux « I Really Want to Stay at Your House », « Grand Blue OP1 », « Black Sorrow »
+- Morceaux commerciaux « I Really Want to Stay at Your House », « Hikaru Nara » (Your Lie in April OP1), « Grand Blue » de Shōnan no Kaze (Grand Blue OP1), « Black Sorrow »
   non testés (non disponibles). Les extraits réels libres et signaux synthétiques ne les remplacent pas.
 - Aucun test YouTube ni Musicolet ; la capture externe réelle et sa latence/position ne sont pas
   vérifiées.

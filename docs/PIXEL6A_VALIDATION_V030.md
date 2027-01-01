@@ -18,7 +18,7 @@ sont pas des mesures appareil.
    - basses, voix, pompage, craquements, coupures sur morceaux chargés en basses ;
    - transitions, pauses, reprises, changement de morceau, changement de mode.
 4. Tester les morceaux de référence s'ils sont disponibles : « I Really Want to Stay at Your House »,
-   « Grand Blue OP1 » (Hikaru Nara), « Black Sorrow — Alien Stage ». **Non testés ici.**
+   « Hikaru Nara » (Your Lie in April OP1), « Grand Blue » de Shōnan no Kaze (Grand Blue OP1) (Hikaru Nara), « Black Sorrow — Alien Stage ». **Non testés ici.**
 5. Mesurer : stabilité audio (aucun underrun), latence perceptible, CPU/chauffe/consommation
    (`adb shell dumpsys batterystats`, `top`, `dumpsys meminfo com.sonicsphere`), mémoire (PSS/RSS),
    comportement en arrière-plan, verrouillage d'écran, notifications.

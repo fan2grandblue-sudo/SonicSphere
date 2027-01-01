@@ -82,7 +82,7 @@ Matériel : Pixel 6a sous Android 16 si disponible (sinon autre Android), casque
 1. **Préparation** : mêmes morceaux importés localement, mêmes réglages SMART, mêmes positions de départ, noter le mode et le timestamp.
 2. **Références demandées** (à faire si les fichiers sont disponibles ; **non testées ici**) :
    - *I Really Want to Stay at Your House* (Cyberpunk OST) : intro, couplet voix, refrain, passage basse/transition.
-   - *Grand Blue — Opening 1* (Hikaru Nara) : montée, refrain énergique, passage batterie/basse, changement d'énergie.
+   - *Hikaru Nara* (Your Lie in April OP1) ; contrôle séparé : *Grand Blue* (Shōnan no Kaze, Grand Blue OP1) : montée, refrain énergique, passage batterie/basse, changement d'énergie.
    - *Black Sorrow* (Alien Stage) : voix principale, passages riches en basses, transition/climax.
 3. **Modes et paires** : pour chaque extrait de 30–45 s, écouter V0.30 puis V0.31 dans le même mode (DIRECTOR, CINEMATIC, DREAMSCAPE), à 10 s d'intervalle minimum, 2 répétitions en ordre inversé (ABBA) pour limiter le biais.
 4. **Grille de notation (1–5)** :

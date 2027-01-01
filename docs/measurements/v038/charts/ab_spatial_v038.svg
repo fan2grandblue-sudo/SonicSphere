@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520">
+<rect width="1100" height="520" fill="#0e1116"/>
+<text x="16" y="26" fill="#e8eef7" font-family="sans-serif" font-size="17" font-weight="bold">V0.38 comparaison A/B — excursion de panoramique (16 matériaux)</text>
+<line x1="70" y1="60" x2="70" y2="390" stroke="#44506a"/>
+<line x1="70" y1="390" x2="1030" y2="390" stroke="#44506a"/>
+<line x1="70" y1="390.0" x2="1030" y2="390.0" stroke="#222b3a"/>
+<text x="64" y="394.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.00</text>
+<line x1="70" y1="307.5" x2="1030" y2="307.5" stroke="#222b3a"/>
+<text x="64" y="311.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">3.75</text>
+<line x1="70" y1="225.0" x2="1030" y2="225.0" stroke="#222b3a"/>
+<text x="64" y="229.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">7.50</text>
+<line x1="70" y1="142.5" x2="1030" y2="142.5" stroke="#222b3a"/>
+<text x="64" y="146.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">11.25</text>
+<line x1="70" y1="60.0" x2="1030" y2="60.0" stroke="#222b3a"/>
+<text x="64" y="64.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">15.00</text>
+<text x="76" y="72" fill="#93a4bf" font-family="sans-serif" font-size="11">dB</text>
+<rect x="89.2" y="243.0" width="50.2" height="147.0" fill="#4da3ff"><title>DIRECTOR v034 = 6.680</title></rect>
+<rect x="281.2" y="238.7" width="50.2" height="151.3" fill="#4da3ff"><title>DIRECTOR v035 = 6.876</title></rect>
+<rect x="473.2" y="252.1" width="50.2" height="137.9" fill="#4da3ff"><title>DIRECTOR v036 = 6.268</title></rect>
+<rect x="665.2" y="239.9" width="50.2" height="150.1" fill="#4da3ff"><title>DIRECTOR v037 = 6.822</title></rect>
+<rect x="857.2" y="233.2" width="50.2" height="156.8" fill="#4da3ff"><title>DIRECTOR v038 = 7.126</title></rect>
+<rect x="200" y="414" width="10" height="10" fill="#4da3ff"/>
+<text x="214" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">DIRECTOR</text>
+<rect x="140.4" y="213.7" width="50.2" height="176.3" fill="#ffb84d"><title>CINEMATIC v034 = 8.014</title></rect>
+<rect x="332.4" y="214.9" width="50.2" height="175.1" fill="#ffb84d"><title>CINEMATIC v035 = 7.959</title></rect>
+<rect x="524.4" y="217.7" width="50.2" height="172.3" fill="#ffb84d"><title>CINEMATIC v036 = 7.831</title></rect>
+<rect x="716.4" y="207.8" width="50.2" height="182.2" fill="#ffb84d"><title>CINEMATIC v037 = 8.281</title></rect>
+<rect x="908.4" y="209.4" width="50.2" height="180.6" fill="#ffb84d"><title>CINEMATIC v038 = 8.211</title></rect>
+<rect x="350" y="414" width="10" height="10" fill="#ffb84d"/>
+<text x="364" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">CINEMATIC</text>
+<rect x="191.6" y="219.0" width="50.2" height="171.0" fill="#5fd38d"><title>DREAMSCAPE v034 = 7.772</title></rect>
+<rect x="383.6" y="222.0" width="50.2" height="168.0" fill="#5fd38d"><title>DREAMSCAPE v035 = 7.635</title></rect>
+<rect x="575.6" y="229.4" width="50.2" height="160.6" fill="#5fd38d"><title>DREAMSCAPE v036 = 7.301</title></rect>
+<rect x="767.6" y="218.0" width="50.2" height="172.0" fill="#5fd38d"><title>DREAMSCAPE v037 = 7.817</title></rect>
+<rect x="959.6" y="215.2" width="50.2" height="174.8" fill="#5fd38d"><title>DREAMSCAPE v038 = 7.947</title></rect>
+<rect x="500" y="414" width="10" height="10" fill="#5fd38d"/>
+<text x="514" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">DREAMSCAPE</text>
+<text x="166.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v034</text>
+<text x="358.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v035</text>
+<text x="550.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v036</text>
+<text x="742.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v037</text>
+<text x="934.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v038</text>
+</svg>

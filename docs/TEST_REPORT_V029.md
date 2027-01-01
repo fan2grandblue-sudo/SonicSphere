@@ -74,7 +74,7 @@ Vérification : `sha256sum SonicSphere.apk` doit afficher `c106e2df7437760f43da6
 
 - **Aucune écoute humaine** : critères perceptifs non validés ; craquements et alternance voix/basses non confirmés à l'oreille.
 - **Aucun test Pixel 6a / Android 16**, aucun émulateur, aucun test instrumenté, **UI non vue** ; performances, latence, chauffe et autonomie non mesurées sur appareil.
-- **Morceaux commerciaux non testés** : « Hikaru Nara » (Grand Blue OP1), « Black Sorrow », « Cyberpunk OST » non disponibles.
+- **Morceaux commerciaux non testés** : « Hikaru Nara » (Your Lie in April OP1), « Black Sorrow », « Cyberpunk OST » non disponibles.
 - `lintDebug` non relancé ; true-peak non recalculé (crête échantillon ≤ 0,971) ; pas de HRTF mesurée.
 - Aucun test réseau (niveau C non activé) ; aucun modèle open source exécuté (niveau B non intégré).
 - Les WAV sont des rendus JVM du code de l'APK, pas des captures d'appareil.
