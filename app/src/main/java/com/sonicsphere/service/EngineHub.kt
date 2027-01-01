@@ -344,7 +344,7 @@ class EngineHub private constructor(private val appContext: Context) {
     // engines on the whole bass-free music (MusicSpatialStageV028: orbite binaurale, largeur
     // Immersive, profondeur/réverbération, basses indépendantes); no added sound is rendered.
     // v0.25 and v0.26 are kept in the code and their tests, but not used by the app path.
-    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = false, enableSpatialV029 = false, enableSpatialV030 = false, enableSpatialV031 = false, enableSpatialV033 = false, enableSpatialV034 = false, enableSpatialV035 = true).also {
+    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = false, enableSpatialV029 = false, enableSpatialV030 = false, enableSpatialV031 = false, enableSpatialV033 = false, enableSpatialV034 = false, enableSpatialV036 = true).also {
         it.aiHost.attach(YamnetMusicModel(appContext))
         // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), loaded lazily off the audio thread.
         it.musicAi.attach(Clap2EmotionEngine(appContext))
@@ -388,8 +388,9 @@ class EngineHub private constructor(private val appContext: Context) {
     private var lookaheadLastUnderrunsV035: Long = 0L
     private var lastLookaheadRouteV035: String = ""
     private var lastLookaheadPosMs: Long = -1L
+    private var lastLookaheadPosAtMs: Long = 0L
     private var lookaheadFlushPendingV035: Boolean = false
-    private val lookaheadAutoV035 = com.sonicsphere.core.stage.LookaheadAutoFallbackV035()
+    private val lookaheadAutoV035 = com.sonicsphere.core.stage.LookaheadAutoFallbackV036()
 
     private fun scheduleScorePreanalysis(trackId: String) {
         val track = music.library.track(trackId)
@@ -483,6 +484,8 @@ class EngineHub private constructor(private val appContext: Context) {
             anticipationAvailable = streamPred || timelinePred,
             realtimeOnly = desired == com.sonicsphere.core.stage.LookaheadProfileV035.OFF || lookaheadFallbackActiveV035 || st.state == "repli temps reel",
             fallbackAuto = lookaheadFallbackActiveV035,
+            captureUnavailable = snap.trackId == null && (captureStatus == com.sonicsphere.audio.CaptureStatus.ERROR || captureStatus == com.sonicsphere.audio.CaptureStatus.UNSUPPORTED),
+            rearming = lookaheadRearmPendingV035,
             preanalysisDone = scoreAppliedKey != null && scoreAppliedKey == lastSmartTrackId,
             preanalysisStatus = scoreStatus,
             preanalysisProgressPct = (scoreProgressV035 * 100f).toInt(),
@@ -1373,17 +1376,26 @@ class EngineHub private constructor(private val appContext: Context) {
             scoreDoneV035 = false; scoreProgressV035 = 0f; scoreEventsV035 = 0
             // v0.35: a track change never reuses buffered future samples of the previous track.
             engine.flushLookaheadV035(); lookaheadFlushPendingV035 = true; lookaheadRearmPendingV035 = true
-            lastLookaheadPosMs = -1L; lookaheadFallbackActiveV035 = false
+            lastLookaheadPosMs = -1L; lastLookaheadPosAtMs = 0L; lookaheadFallbackActiveV035 = false
             if (musicSnap.trackId != null && automation == "SMART") scheduleScorePreanalysis(musicSnap.trackId)
             else if (musicSnap.trackId == null) scoreStatus = "source externe / aucune piste locale : prelecture circulaire (lookahead) + analyse temps reel"
         }
         // v0.35: seek detection on local playback (position jump) -> flush lookahead + stale cues.
         val posForLa = musicSnap.positionMs
-        if (posForLa >= 0L && lastLookaheadPosMs >= 0L && kotlin.math.abs(posForLa - lastLookaheadPosMs) > 2500L) {
-            engine.flushLookaheadV035(); lookaheadRearmPendingV035 = true
-            smart.seekResetV035()
-        }
-        if (posForLa >= 0L) lastLookaheadPosMs = posForLa
+        // v0.36: detect short seeks too (< 2.5 s) by comparing the position delta with the
+        // elapsed wall time while playing; a real jump > 450 ms flushes stale lookahead/cues.
+        if (posForLa >= 0L) {
+            val prevPos = lastLookaheadPosMs; val prevAt = lastLookaheadPosAtMs
+            if (prevPos >= 0L && prevAt > 0L) {
+                val dt = (now - prevAt).coerceIn(0L, 5000L)
+                val expected = if (musicSnap.playing) dt else 0L
+                if (kotlin.math.abs((posForLa - prevPos) - expected) > 450L) {
+                    engine.flushLookaheadV035(); lookaheadRearmPendingV035 = true
+                    smart.seekResetV035()
+                }
+            }
+            lastLookaheadPosMs = posForLa; lastLookaheadPosAtMs = now
+        } else { lastLookaheadPosMs = -1L; lastLookaheadPosAtMs = 0L }
         val pendingScore = scorePendingV035
         if (pendingScore != null && scorePendingKey == musicSnap.trackId) {
             scorePendingV035 = null
@@ -1456,18 +1468,18 @@ class EngineHub private constructor(private val appContext: Context) {
                 // Automatic real-time fallback / re-arm (pure policy LookaheadAutoFallbackV035, JVM-tested).
                 val laAction = lookaheadAutoV035.update(now, externalSource, desired.delayMs, anyPlaying, laStats, SAMPLE_RATE)
                 when (laAction) {
-                    com.sonicsphere.core.stage.LookaheadAutoFallbackV035.Action.FALLBACK -> {
+                    com.sonicsphere.core.stage.LookaheadAutoFallbackV036.Action.FALLBACK -> {
                         // Captured audio passes through untouched until re-arm: no audio cut.
                         engine.lookaheadFallbackV035()
                         smart.seekResetV035()
                     }
-                    com.sonicsphere.core.stage.LookaheadAutoFallbackV035.Action.REARM -> {
+                    com.sonicsphere.core.stage.LookaheadAutoFallbackV036.Action.REARM -> {
                         // Cooldown elapsed while playing: flush, re-arm, warm up again.
                         engine.flushLookaheadV035(); engine.lookaheadRearmV035()
                         lookaheadRearmPendingV035 = false
                         smart.seekResetV035()
                     }
-                    com.sonicsphere.core.stage.LookaheadAutoFallbackV035.Action.NONE -> {}
+                    com.sonicsphere.core.stage.LookaheadAutoFallbackV036.Action.NONE -> {}
                 }
                 lookaheadFallbackActiveV035 = lookaheadAutoV035.fallbackActive
                 lookaheadLastUnderrunsV035 = laStats.underrunBlocks
@@ -1561,8 +1573,8 @@ class EngineHub private constructor(private val appContext: Context) {
             smart.spatialTelemetryV031 = engine.musicSpatialTelemetryV031()
             engine.setMusicSpatialV033(smart.spatialDirectiveV033)
             smart.spatialTelemetryV033 = engine.musicSpatialTelemetryV033()
-            engine.setMusicSpatialV035(smart.spatialDirectiveV035)
-            smart.spatialTelemetryV035 = engine.musicSpatialTelemetryV035()
+            engine.setMusicSpatialV036(smart.spatialDirectiveV035)
+            smart.spatialTelemetryV035 = engine.musicSpatialTelemetryV036()
             smart.spatialTelemetryV034 = null
             engine.setMusicSpatialV029(null)
             updateV025Diagnostics(now, true)
@@ -1636,7 +1648,7 @@ class EngineHub private constructor(private val appContext: Context) {
             engine.setMusicSpatialV028(null)
             engine.setMusicSpatialV031(null)
             engine.setMusicSpatialV033(null)
-            engine.setMusicSpatialV035(null)
+            engine.setMusicSpatialV036(null)
             engine.setMusicSpatial(null)
             smart.lookaheadStreamV035 = null
             smart.spatialTelemetryV035 = null
@@ -2251,7 +2263,7 @@ class EngineHub private constructor(private val appContext: Context) {
                     engine.setMusicSpatialV028(null)
                     engine.setMusicSpatialV031(null)
                     engine.setMusicSpatialV033(null)
-                    engine.setMusicSpatialV035(null)
+                    engine.setMusicSpatialV036(null)
                     engine.setMusicSpatial(null)
                     smart.lookaheadStreamV035 = null
                     smart.spatialTelemetryV035 = null

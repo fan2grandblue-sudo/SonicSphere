@@ -514,6 +514,10 @@ data class LookaheadUiStateV035(
     val anticipationAvailable: Boolean = false,
     val realtimeOnly: Boolean = true,
     val fallbackAuto: Boolean = false,
+    /** v0.36: external capture requested but unavailable (permission/unsupported/error). */
+    val captureUnavailable: Boolean = false,
+    /** v0.36: buffer flush + re-arm in progress after a fallback/track/seek. */
+    val rearming: Boolean = false,
     val preanalysisDone: Boolean = false,
     val preanalysisStatus: String = "",
     val preanalysisProgressPct: Int = 0,
@@ -523,10 +527,12 @@ data class LookaheadUiStateV035(
 /** Pure text for the existing SMART screen (unit-testable, no Android dependency). */
 fun lookaheadUiText(s: LookaheadUiStateV035): String {
     val la = when {
+        s.captureUnavailable -> "Prélecture : source non capturable (capture externe indisponible) · temps réel"
         !s.externalSource && !s.active -> "Prélecture : inactive (source locale, timeline pré-analysée si disponible)"
         s.active -> "Prélecture active · retard ${s.delayMs} ms (${s.profile.label})" +
             if (s.anticipationAvailable) " · analyse anticipée disponible" else " · pas d'événement anticipé fiable"
         s.fallbackAuto -> "Prélecture : repli automatique temps réel (instabilité détectée), réarmement en cours"
+        s.rearming -> "Prélecture : réarmement… (amorçage du tampon ${s.plannedDelayMs} ms)"
         s.realtimeOnly -> "Prélecture : temps réel uniquement (0 ms) · aucune analyse anticipée"
         else -> "Prélecture : amorçage… (retard prévu ${s.plannedDelayMs} ms)"
     }
