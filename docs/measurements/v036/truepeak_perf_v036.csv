@@ -1,0 +1,3 @@
+guard,seconds,ms_median,realtime_x,speedup_vs_v035,expected_tp_peak_cap,active_scope
+TruePeakGuardV035,8,44.029,181.7,1.000,1.000,jvm_desktop
+TruePeakGuardV036,8,22.414,356.9,1.964,0.951,jvm_desktop

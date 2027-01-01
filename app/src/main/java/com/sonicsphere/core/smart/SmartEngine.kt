@@ -695,6 +695,8 @@ class SmartEngine(
     val enableSpatialV034: Boolean = false,
     /** v0.35: Corrective Spatial Engine, unbiased balance, true-peak guard, multiformat pre-analysis (V035 stack). */
     val enableSpatialV035: Boolean = false,
+    /** v0.36: Audio Quality Recovery & Bass/Vocal Stability (V036 stage, same director). */
+    val enableSpatialV036: Boolean = false,
 ) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
@@ -1148,7 +1150,7 @@ class SmartEngine(
             if (enableSpatialV034) {
                 spatialSystemV034.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
             }
-            if (enableSpatialV035) {
+            if (enableSpatialV035 || enableSpatialV036) {
                 spatialSystemV035.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
             }
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
@@ -1345,7 +1347,7 @@ class SmartEngine(
             )
         }
         // v0.35: corrective spatial engine + multiformat pre-analysis timeline / stream lookahead.
-        if (enableSpatialV035) {
+        if (enableSpatialV035 || enableSpatialV036) {
             spatialSystemV035.update(
                 m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
                 style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
