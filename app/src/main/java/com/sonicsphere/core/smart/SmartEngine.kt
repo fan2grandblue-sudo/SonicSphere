@@ -693,6 +693,8 @@ class SmartEngine(
     val enableSpatialV033: Boolean = false,
     /** v0.34: Predictive Spatial Engine, Adaptive Balance, Music Intelligence & True Lookahead (V034 stack). */
     val enableSpatialV034: Boolean = false,
+    /** v0.35: Corrective Spatial Engine, unbiased balance, true-peak guard, multiformat pre-analysis (V035 stack). */
+    val enableSpatialV035: Boolean = false,
 ) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
@@ -764,6 +766,9 @@ class SmartEngine(
     @Volatile var spatialTelemetryV034: com.sonicsphere.core.stage.StageTelemetryV034? = null
     /** v0.34: live lookahead cue from the engine ring buffer (external sources), pushed each control tick. */
     @Volatile var lookaheadStreamV034: com.sonicsphere.core.stage.LookaheadCueV034? = null
+    private val spatialSystemV035 = com.sonicsphere.core.stage.SmartSpatialSystemV035(sampleRate)
+    @Volatile var spatialTelemetryV035: com.sonicsphere.core.stage.StageTelemetryV035? = null
+    @Volatile var lookaheadStreamV035: com.sonicsphere.core.stage.LookaheadCueV035? = null
     private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
@@ -860,6 +865,17 @@ class SmartEngine(
         spatialSystemV034.loadTimeline(timeline, expectedTrackKey)
     }
     fun clearSpatialScoreV034() { spatialSystemV034.clearScore() }
+    val spatialDirectiveV035: com.sonicsphere.core.stage.SpatialDirectiveV035 get() = spatialSystemV035.lastDirective
+    val spatialSystem35: com.sonicsphere.core.stage.SmartSpatialSystemV035 get() = spatialSystemV035
+    fun loadSpatialScoreV035(score: com.sonicsphere.core.stage.SpatialScoreV030?, expectedTrackKey: String? = null) {
+        spatialSystemV035.loadScore(score, expectedTrackKey)
+    }
+    fun loadTimelineV035(timeline: com.sonicsphere.core.stage.PredictiveTimelineV035?, expectedTrackKey: String? = null) {
+        spatialSystemV035.loadTimeline(timeline, expectedTrackKey)
+    }
+    fun clearSpatialScoreV035() { spatialSystemV035.clearScore() }
+    /** v0.35: drop anticipation state after seek / track change / flush (no stale cues). */
+    fun seekResetV035() { spatialSystemV035.seekReset() }
 
     /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
     val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot?
@@ -900,6 +916,9 @@ class SmartEngine(
         spatialSystemV034.reset()
         spatialTelemetryV034 = null
         lookaheadStreamV034 = null
+        spatialSystemV035.reset()
+        spatialTelemetryV035 = null
+        lookaheadStreamV035 = null
     }
 
     /** v0.17: whether the atmosphere bus is enabled by the user settings. */
@@ -1018,6 +1037,9 @@ class SmartEngine(
         spatialSystemV034.reset()
         spatialTelemetryV034 = null
         lookaheadStreamV034 = null
+        spatialSystemV035.reset()
+        spatialTelemetryV035 = null
+        lookaheadStreamV035 = null
         lastStagePlan = null
         lastEmotion = null
         lastAtmospherePlan = null
@@ -1125,6 +1147,9 @@ class SmartEngine(
             }
             if (enableSpatialV034) {
                 spatialSystemV034.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
+            }
+            if (enableSpatialV035) {
+                spatialSystemV035.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
             }
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
@@ -1317,6 +1342,16 @@ class SmartEngine(
                 telemetry = spatialTelemetryV034, nowMs = nowMs,
                 playbackPositionMs = scorePositionMs, playing = scorePlaying,
                 lookaheadStream = lookaheadStreamV034,
+            )
+        }
+        // v0.35: corrective spatial engine + multiformat pre-analysis timeline / stream lookahead.
+        if (enableSpatialV035) {
+            spatialSystemV035.update(
+                m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
+                telemetry = spatialTelemetryV035, nowMs = nowMs,
+                playbackPositionMs = scorePositionMs, playing = scorePlaying,
+                lookaheadStream = lookaheadStreamV035,
             )
         }
         val candidate = baseCandidate.copy(

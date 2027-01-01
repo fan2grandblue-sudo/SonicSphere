@@ -36,8 +36,8 @@ android {
         applicationId = "com.sonicsphere"
         minSdk = 29
         targetSdk = 35
-        versionCode = 41
-        versionName = "0.34.0-alpha01"
+        versionCode = 42
+        versionName = "0.35.0-alpha01"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -153,6 +153,9 @@ dependencies {
     // and by this artifact in JVM tests.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // v0.35 JVM-test-only decoders (NOT packaged in the APK; Android path uses MediaExtractor/MediaCodec)
+    testImplementation("com.googlecode.soundlibs:jlayer:1.0.1.4")
+    testImplementation("de.sfuhrm:jaad:0.8.7")
 
     // Instrumented tests (emulator API 35): real CLAP2-M ONNX inference through the Android path.
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
