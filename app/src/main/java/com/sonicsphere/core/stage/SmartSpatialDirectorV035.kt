@@ -192,7 +192,7 @@ enum class GestureKindV035(val label: String) {
 }
 
 /** Normalised, zero-centred gesture modulation (all channels are 0 at p=0 and p=1). */
-private data class GestureSampleV035(
+data class GestureSampleV035(
     val body: Float = 0f, val high: Float = 0f, val air: Float = 0f,
     val dist: Float = 0f, val elev: Float = 0f, val side: Float = 0f,
     val width: Float = 0f, val airDelta: Float = 0f, val refl: Float = 0f,
