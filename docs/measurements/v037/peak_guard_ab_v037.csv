@@ -1,0 +1,6 @@
+config,description,voice_delta_db,voice_step_steady_db,voice_p05_db,bass_delta_db,sub_delta_db,true_peak_est,max_peak,hard_clip,guard_max_red_db,guard_mean_red_db,guard_active_pct,guard_trigger_runs,guard_recovery_ms,bass_gr_corr,low_lim_active_pct,low_lim_max_red_db,goal_lo_lim_active_pct
+A_reference,original music / no treatment / no peak guard,-0.062,0.000,0.000,-0.001,0.000,0.9953,0.9950,0,0.000,0.000,0.0,0,0.0,0.000,0.0,0.000,0
+B_peak_guard_only,TruePeakGuardV037 alone on original music,-0.066,0.123,-0.001,-0.015,-0.005,0.9504,0.9501,0,-0.401,-0.154,1.1,21,2.1,0.220,0.0,0.000,0
+C_spatial_no_guard,V0.36 spatial stage / Peak Guard disabled (pre-guard tap),3.381,0.777,3.049,0.093,0.030,1.1090,1.1085,94,0.000,0.000,0.0,0,0.0,0.000,0.0,0.000,0
+D_full_v036,full V0.36 chain (full-band TruePeakGuardV036),3.356,0.863,2.909,-0.033,-0.047,0.9512,0.9508,0,-1.334,-0.326,4.7,111,2.8,0.392,0.0,0.000,0
+E_full_v037,full V0.37 chain (low-band look-ahead limiter + final guard),3.376,0.864,3.048,-0.102,-0.141,0.9751,0.9743,0,-0.101,-0.076,0.1,0,0.0,0.091,15.8,-1.807,0
