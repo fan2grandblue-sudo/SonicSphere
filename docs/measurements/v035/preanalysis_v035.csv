@@ -1,0 +1,11 @@
+file,format,codec,sample_rate,channels,nominal_s,pcm_s,analysis_ms,events,score_events,confidence,cache_hit,fingerprint16,bytes,summary
+mix_stereo_44100_16.wav,WAV,PCM 16-bit,44100,2,8.00,8.000,30,39,39,0.365,false,8e7f676d744d344d,1411244,"WAV · PCM 16-bit · 44100 Hz · 2 ch · 8 s · 39 événements, score 39 · confiance 0.37"
+mix_mono_48000_24.wav,WAV,PCM 24-bit,48000,1,4.00,3.675,38,19,19,0.370,false,9352277f063a7b2c,529244,"WAV · PCM 24-bit · 48000 Hz · 1 ch · 3 s · 19 événements, score 19 · confiance 0.37"
+mix_stereo_48000_32f.wav,WAV,IEEE float 32-bit,48000,2,3.00,2.756,38,10,10,0.358,false,4db68fa0d89964da,1058446,"WAV · IEEE float 32-bit · 48000 Hz · 2 ch · 2 s · 10 événements, score 10 · confiance 0.36"
+mix_stereo_44100_cbr128_id3.mp3,MP3,MPEG Layer III (JLayer JVM),44100,2,30.00,30.066,376,94,94,0.395,false,57d3d5d0ebbe208a,481171,"MP3 · MPEG Layer III (JLayer JVM) · 44100 Hz · 2 ch · 30 s · 94 événements, score 94 · confiance 0.39"
+mix_mono_44100_vbr.mp3,MP3,MPEG Layer III (JLayer JVM),44100,1,30.00,30.066,188,94,94,0.396,false,a92ca0561cacbe72,145784,"MP3 · MPEG Layer III (JLayer JVM) · 44100 Hz · 1 ch · 30 s · 94 événements, score 94 · confiance 0.40"
+short_stereo_48000_cbr96.mp3,MP3,MPEG Layer III (JLayer JVM),48000,2,6.00,6.048,51,31,31,0.386,false,587017d9573de4f0,72620,"MP3 · MPEG Layer III (JLayer JVM) · 48000 Hz · 2 ch · 6 s · 31 événements, score 31 · confiance 0.39"
+mix_stereo_48000_aaclc.m4a,M4A,AAC-LC (JAAD JVM),48000,2,30.00,30.037,725,116,116,0.395,false,24407582b297e2d4,521324,"M4A · AAC-LC (JAAD JVM) · 48000 Hz · 2 ch · 30 s · 116 événements, score 116 · confiance 0.39"
+mix_mono_44100_aaclc.m4a,M4A,AAC-LC (JAAD JVM),44100,1,30.00,30.023,273,133,133,0.381,false,11313a096e2e0693,252858,"M4A · AAC-LC (JAAD JVM) · 44100 Hz · 1 ch · 30 s · 133 événements, score 133 · confiance 0.38"
+long_120s_stereo_44100_aaclc.m4a,M4A,AAC-LC (JAAD JVM),44100,2,120.00,120.023,837,512,512,0.378,false,fa0816fb17cd4a63,1512362,"M4A · AAC-LC (JAAD JVM) · 44100 Hz · 2 ch · 120 s · 512 événements, score 512 · confiance 0.38"
+long_120s_stereo_44100_vbr.mp3,MP3,MPEG Layer III (JLayer JVM),44100,2,120.00,120.058,681,415,415,0.399,false,8f6c671df7d4c786,771246,"MP3 · MPEG Layer III (JLayer JVM) · 44100 Hz · 2 ch · 120 s · 415 événements, score 415 · confiance 0.40"

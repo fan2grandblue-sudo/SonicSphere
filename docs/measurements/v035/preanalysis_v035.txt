@@ -1,0 +1,10 @@
+mix_stereo_44100_16.wav: PCM 16-bit 44100 Hz 2 ch pcm=8.00s events=39 conf=0.37 t=30ms
+mix_mono_48000_24.wav: PCM 24-bit 48000 Hz 1 ch pcm=3.68s events=19 conf=0.37 t=38ms
+mix_stereo_48000_32f.wav: IEEE float 32-bit 48000 Hz 2 ch pcm=2.76s events=10 conf=0.36 t=38ms
+mix_stereo_44100_cbr128_id3.mp3: MPEG Layer III (JLayer JVM) 44100 Hz 2 ch pcm=30.07s events=94 conf=0.39 t=376ms
+mix_mono_44100_vbr.mp3: MPEG Layer III (JLayer JVM) 44100 Hz 1 ch pcm=30.07s events=94 conf=0.40 t=188ms
+short_stereo_48000_cbr96.mp3: MPEG Layer III (JLayer JVM) 48000 Hz 2 ch pcm=6.05s events=31 conf=0.39 t=51ms
+mix_stereo_48000_aaclc.m4a: AAC-LC (JAAD JVM) 48000 Hz 2 ch pcm=30.04s events=116 conf=0.39 t=725ms
+mix_mono_44100_aaclc.m4a: AAC-LC (JAAD JVM) 44100 Hz 1 ch pcm=30.02s events=133 conf=0.38 t=273ms
+long_120s_stereo_44100_aaclc.m4a: AAC-LC (JAAD JVM) 44100 Hz 2 ch pcm=120.02s events=512 conf=0.38 t=837ms
+long_120s_stereo_44100_vbr.mp3: MPEG Layer III (JLayer JVM) 44100 Hz 2 ch pcm=120.06s events=415 conf=0.40 t=681ms

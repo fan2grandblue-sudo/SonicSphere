@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,8 @@ import com.sonicsphere.core.modes.ModeId
 import com.sonicsphere.core.modes.Modes
 import com.sonicsphere.core.atmosphere.AtmosphereStyle
 import com.sonicsphere.core.atmosphere.DirectionStatus
+import com.sonicsphere.core.stage.LookaheadProfileV035
+import com.sonicsphere.core.stage.lookaheadUiText
 import com.sonicsphere.core.musicai.MusicAiState
 import com.sonicsphere.core.smart.SectionType
 import com.sonicsphere.core.smart.SmartConfig
@@ -102,6 +105,53 @@ fun SmartScreen(hub: EngineHub, state: HubState, notify: (String) -> Unit) {
                     )
                 },
             )
+
+            // ------------------------------------------------------------ Prélecture & préanalyse (v0.35, discret)
+            var laState by remember { mutableStateOf(hub.lookaheadUiStateV035()) }
+            LaunchedEffect(Unit) {
+                while (isActive) {
+                    laState = hub.lookaheadUiStateV035()
+                    delay(700)
+                }
+            }
+            SectionCard(
+                title = "Prélecture & préanalyse",
+                subtitle = "Buffer externe (échantillons capturés uniquement) et analyse hors ligne WAV / MP3 / M4A",
+                accent = SonicColors.Blue,
+            ) {
+                Text(
+                    lookaheadUiText(laState),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (laState.fallbackAuto) SonicColors.Warning else SonicColors.TextPrimary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (p in LookaheadProfileV035.entries) {
+                        val selected = laState.profile == p
+                        OutlinedButton(
+                            onClick = {
+                                hub.setLookaheadProfileV035(p)
+                                notify(
+                                    if (p == LookaheadProfileV035.OFF) "Prélecture externe : temps réel uniquement (0 ms)"
+                                    else "Prélecture externe : ${p.label} (sources capturées uniquement)",
+                                )
+                            },
+                            modifier = Modifier.weight(1f).testTag("lookahead_profile_${p.name}"),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (selected) SonicColors.Blue else SonicColors.TextSecondary),
+                        ) {
+                            Text(
+                                when (p) { LookaheadProfileV035.OFF -> "0"; LookaheadProfileV035.S0_5 -> "0,5"; LookaheadProfileV035.S1 -> "1"; LookaheadProfileV035.S2 -> "2"; LookaheadProfileV035.S3 -> "3" } + " s",
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "La prélecture (retard 0–3 s, 1 s recommandé) ne s'applique qu'aux sources externes réellement capturées ; les fichiers locaux utilisent directement la timeline pré-analysée, sans latence ajoutée. Repli automatique en temps réel si le buffer devient instable.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SonicColors.TextSecondary,
+                )
+            }
 
             // ------------------------------------------------------------ Transport
             SectionCard(title = "SMART — analyse locale du signal", subtitle = "Mesures DSP, règles pondérées, hystérésis, explications", accent = SonicColors.Success) {
