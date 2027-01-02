@@ -75,10 +75,12 @@ Matrice de protection : retirer la garde TP donne 1,2722 / 201 écrêtages (J3) 
 - Tests JVM V0.40 : 9 classes (`V040CoreTest`, `V040AbComparisonTest`, `V040BassVocalTest`,
   `V040BalanceTest`, `V040SpatialTest`, `V040ProtectionTest`, `V040SmartStartupTest`,
   `V040CpuTest`, `V040PreanalysisTest`), voir [docs/TEST_REPORT_V040.md](TEST_REPORT_V040.md).
-- Suite JVM complète : résultats détaillés dans [docs/TEST_REPORT_V040.md](TEST_REPORT_V040.md).
-- APK Release signé (`com.sonicsphere`, versionCode **47**, versionName `0.40.0-alpha01`), taille,
-  SHA-256, pré-release et traçabilité Git/README : consignés dans la fiche de release publiée avec
-  la synchronisation README.
+- Suite JVM complète : **160 classes, 850 tests, 0 échec, 0 erreur, 0 ignoré (BUILD SUCCESSFUL in
+  47m 1s)** — détail dans [docs/TEST_REPORT_V040.md](TEST_REPORT_V040.md).
+- APK Release signé : `com.sonicsphere`, versionCode **47**, versionName `0.40.0-alpha01`,
+  **146 769 885 octets**, SHA-256 `637fbb333de531a87b40d986622bca81db195b9936604b735198b053e66aa777`.
+- Release : https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.40.0-alpha01 (pré-release, assets `SonicSphere.apk` + `SonicSphere.apk.sha256`).
+- Traçabilité Git/README : [docs/releases/v0.40.0-alpha01.md](releases/v0.40.0-alpha01.md).
 
 ## Documentation
 

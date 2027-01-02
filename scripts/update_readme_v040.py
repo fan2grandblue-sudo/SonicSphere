@@ -24,6 +24,9 @@ must_replace(f'https://github.com/fan2grandblue-sudo/SonicSphere/releases/downlo
 must_replace('[![Version publiée](https://img.shields.io/badge/version-0.39.0--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/v0.39.0-alpha01)',
              f'[![Version publiée](https://img.shields.io/badge/version-0.40.0--alpha01-38bdf8)](https://github.com/fan2grandblue-sudo/SonicSphere/releases/tag/{tag})')
 
+must_replace(f'[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/{OLD_TAG}/SonicSphere.apk)',
+             f'[TÉLÉCHARGER SONIC SPHERE](https://github.com/fan2grandblue-sudo/SonicSphere/releases/download/{tag}/SonicSphere.apk)')
+
 # 2. Current release block.
 size_fmt = f'{int(size):,}'.replace(',', ' ')
 start = s.index('<!-- RELEASE-CURRENT-START -->')
