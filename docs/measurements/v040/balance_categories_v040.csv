@@ -1,0 +1,7 @@
+signal,in_balance_db,out_balance_on_db,out_balance_off_db,delta_on_off_db,rms_delta_on_off_db,rms_l_delta_db,rms_r_delta_db,balance_err_abs_db,corr_out,true_peak
+pan_left_soft,8.87,8.64,8.89,-0.247,-0.152,-0.181,0.066,0.391,0.945,0.7508
+pan_right_soft,-8.87,-9.22,-10.67,1.449,-0.570,0.745,-0.703,0.354,0.951,0.8286
+spectral_diff,2.65,2.99,2.48,0.508,-0.135,0.042,-0.467,0.452,-0.307,0.9778
+phase_diff,0.00,0.02,-0.04,0.066,-0.000,0.033,-0.033,0.074,-0.533,0.9092
+centered,0.00,-0.27,-0.93,0.655,-0.057,0.293,-0.362,0.107,0.962,0.8178
+voice_center_inst_off,3.23,3.20,2.89,0.308,0.001,0.104,-0.205,0.096,0.554,0.9752

@@ -1,0 +1,8 @@
+measure,value,unit,note
+jvm_heap_used_start,18.3,MB,JVM desktop heap (not Pixel 6a RSS)
+jvm_heap_used_end,153.1,MB,after CPU + ablation + micro benches
+jvm_heap_delta,134.8,MB,includes test data; no leak inference
+stage_audio_alloc_8s,48,bytes,V040 stage direct 8s render; HotSpot getThreadAllocatedBytes
+stage_audio_alloc_per_s,6.000,bytes/s,audio path allocation (0 expected)
+chain_v040_alloc_8s,36687600,bytes,V036Chain V040 8s render including control thread
+chain_v040_alloc_per_s,4585950.0,bytes/s,full chain incl. director/analyzer allocations
