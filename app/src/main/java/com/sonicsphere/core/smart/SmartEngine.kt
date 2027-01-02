@@ -703,6 +703,8 @@ class SmartEngine(
     val enableSpatialV038: Boolean = false,
     /** v0.39: diagnostic, CPU JIT fix, voice/bass and balance coordination (V039 stack). */
     val enableSpatialV039: Boolean = false,
+    /** v0.40: pan-aware stereo side, onset-selective bass limiter, contextual spatial grammar. */
+    val enableSpatialV040: Boolean = false,
 ) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
@@ -789,6 +791,10 @@ class SmartEngine(
     private val spatialSystemV039 = com.sonicsphere.core.stage.SmartSpatialSystemV039(sampleRate)
     @Volatile var spatialTelemetryV039: com.sonicsphere.core.stage.StageTelemetryV035? = null
     @Volatile var lookaheadStreamV039: com.sonicsphere.core.stage.LookaheadCueV035? = null
+    // v0.40: contextual spatial grammar + pan-aware stereo + transient-selective bass protection.
+    private val spatialSystemV040 = com.sonicsphere.core.stage.SmartSpatialSystemV040(sampleRate)
+    @Volatile var spatialTelemetryV040: com.sonicsphere.core.stage.StageTelemetryV035? = null
+    @Volatile var lookaheadStreamV040: com.sonicsphere.core.stage.LookaheadCueV035? = null
     private var lastStagePlan: StagePlan? = null
     private var lastEmotion: MusicEmotionAnalysis? = null
     private var lastAtmospherePlan: AtmospherePlanSummary? = null
@@ -892,18 +898,21 @@ class SmartEngine(
         if (enableSpatialV037) spatialSystemV037.loadScore(score, expectedTrackKey)
         if (enableSpatialV038) spatialSystemV038.loadScore(score, expectedTrackKey)
         if (enableSpatialV039) spatialSystemV039.loadScore(score, expectedTrackKey)
+        if (enableSpatialV040) spatialSystemV040.loadScore(score, expectedTrackKey)
     }
     fun loadTimelineV035(timeline: com.sonicsphere.core.stage.PredictiveTimelineV035?, expectedTrackKey: String? = null) {
         spatialSystemV035.loadTimeline(timeline, expectedTrackKey)
         if (enableSpatialV037) spatialSystemV037.loadTimeline(timeline, expectedTrackKey)
         if (enableSpatialV038) spatialSystemV038.loadTimeline(timeline, expectedTrackKey)
         if (enableSpatialV039) spatialSystemV039.loadTimeline(timeline, expectedTrackKey)
+        if (enableSpatialV040) spatialSystemV040.loadTimeline(timeline, expectedTrackKey)
     }
     fun clearSpatialScoreV035() {
         spatialSystemV035.clearScore()
         if (enableSpatialV037) spatialSystemV037.clearScore()
         if (enableSpatialV038) spatialSystemV038.clearScore()
         if (enableSpatialV039) spatialSystemV039.clearScore()
+        if (enableSpatialV040) spatialSystemV040.clearScore()
     }
     /** v0.35: drop anticipation state after seek / track change / flush (no stale cues).
      *  v0.38 FIX: the V0.37 system was never reset here (EngineHub only calls seekResetV035),
@@ -914,6 +923,7 @@ class SmartEngine(
         if (enableSpatialV037) spatialSystemV037.seekReset()
         if (enableSpatialV038) spatialSystemV038.seekReset()
         if (enableSpatialV039) spatialSystemV039.seekReset()
+        if (enableSpatialV040) spatialSystemV040.seekReset()
     }
     // v0.37 accessors (same director contract as V0.35, upgraded director).
     val spatialDirectiveV037: com.sonicsphere.core.stage.SpatialDirectiveV035 get() = spatialSystemV037.lastDirective
@@ -927,6 +937,10 @@ class SmartEngine(
     val spatialDirectiveV039: com.sonicsphere.core.stage.SpatialDirectiveV035 get() = spatialSystemV039.lastDirective
     val spatialSystem39: com.sonicsphere.core.stage.SmartSpatialSystemV039 get() = spatialSystemV039
     fun seekResetV039() { spatialSystemV039.seekReset() }
+    // v0.40 accessors + explicit seek reset (also included in seekResetV035).
+    val spatialDirectiveV040: com.sonicsphere.core.stage.SpatialDirectiveV035 get() = spatialSystemV040.lastDirective
+    val spatialSystem40: com.sonicsphere.core.stage.SmartSpatialSystemV040 get() = spatialSystemV040
+    fun seekResetV040() { spatialSystemV040.seekReset() }
 
     /** v0.23: last detector snapshot (short/base levels, step, flux ratio, latency). Control thread only. */
     val lastStageSnapshot: com.sonicsphere.core.stage.DetectorSnapshot?
@@ -979,6 +993,9 @@ class SmartEngine(
         spatialSystemV039.reset()
         spatialTelemetryV039 = null
         lookaheadStreamV039 = null
+        spatialSystemV040.reset()
+        spatialTelemetryV040 = null
+        lookaheadStreamV040 = null
     }
 
     /** v0.17: whether the atmosphere bus is enabled by the user settings. */
@@ -1241,6 +1258,15 @@ class SmartEngine(
                     spatialSystemV039.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
                 }
             }
+            if (enableSpatialV040) {
+                // v0.40: same immediate active startup; only an explicit disable stops the stage.
+                val cur = spatialSystemV040.lastDirective
+                if (config.atmosphereEnabled) {
+                    if (!cur.active || cur.neutral) spatialSystemV040.startupDirective(config.atmosphereStyle, nowMs)
+                } else {
+                    spatialSystemV040.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
+                }
+            }
             val base = prev?.copy(timestampMs = nowMs, metrics = m, reason = "Analyse en cours…") ?: baseCandidate.copy(
                 reason = "Analyse en cours…", confidence = 0f, freezeMotion = false, timestampMs = nowMs, metrics = m,
             )
@@ -1462,6 +1488,16 @@ class SmartEngine(
                 telemetry = spatialTelemetryV038, nowMs = nowMs,
                 playbackPositionMs = scorePositionMs, playing = scorePlaying,
                 lookaheadStream = lookaheadStreamV038 ?: lookaheadStreamV035,
+            )
+        }
+        // v0.40: contextual spatial grammar + pan-aware stereo + onset-selective bass limiter.
+        if (enableSpatialV040) {
+            spatialSystemV040.update(
+                m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
+                style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
+                telemetry = spatialTelemetryV040, nowMs = nowMs,
+                playbackPositionMs = scorePositionMs, playing = scorePlaying,
+                lookaheadStream = lookaheadStreamV040 ?: lookaheadStreamV035,
             )
         }
         // v0.39: coordinated stage + director.
