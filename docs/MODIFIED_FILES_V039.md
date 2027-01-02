@@ -45,7 +45,8 @@ Base : `main` à `891af80` (V0.38.0-alpha01). Tous les fichiers ci-dessous sont 
 `docs/SPATIAL_V039.md`, `docs/SMART_STARTUP_V039.md`, `docs/PREANALYSIS_V039.md`,
 `docs/OPEN_SOURCE_RESEARCH_V039.md`, `docs/AB_COMPARISONS_V039.md`, `docs/AUDIO_SIGNAL_PATH_V039.md`,
 `docs/LIMITS_V039.md`, `docs/TEST_REPORT_V039.md`, `docs/MODIFIED_FILES_V039.md`,
-`docs/RELEASE_NOTES_V039.md`, `docs/releases/v0.39.0-alpha01.md`, `docs/measurements/v039/README.md`.
+`docs/RELEASE_NOTES_V039.md`, `docs/measurements/v039/README.md` ; fiche de release
+`docs/releases/v0.39.0-alpha01.md` (commit de synchronisation après publication).
 
 ## Mesures (nouveau, `docs/measurements/v039/`)
 
