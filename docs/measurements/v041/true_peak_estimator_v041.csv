@@ -1,0 +1,11 @@
+signal,segment_sample_peak,estimator_4x_12tap,reference_16x_sinc,error_est_vs_ref_db,reference_vs_sample_db,guard_ceiling_note
+1k_phase45_0.95,0.95000,0.95000,0.95000,0.000,0.000,sample peak below true peak
+11.3k_0.90,0.90000,0.90000,0.90074,-0.007,0.007,near-Nyquist inter-sample peaks
+17k_0.80,0.79847,0.79847,0.80514,-0.072,0.072,high-frequency worst case
+two_tone_hot,1.05668,1.05725,1.05722,0.000,0.004,1000+1500 Hz
+hot_signal_input,0.81114,0.81491,0.81513,-0.002,0.043,synthetic hot master 1.04 sample peak
+guard_out_1k_0.96,0.95000,0.95000,0.95000,0.000,0.000,TruePeakGuardV040 ceiling 0.95
+stage_out_hot_1k,0.92843,0.92843,0.92843,0.000,0.000,full stage hot 1 kHz output
+chain_out_hot_1k,0.92126,0.92199,0.92201,-0.000,0.007,full V040 chain hot 1 kHz output
+chain_v041_out_hot_1k,0.95805,0.95805,0.95816,-0.001,0.001,full V041 chain hot 1 kHz output
+stage_v041_out_hot_1k,0.93028,0.93028,0.93028,0.000,0.000,full V041 stage hot 1 kHz output

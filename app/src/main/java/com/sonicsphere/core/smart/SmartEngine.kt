@@ -705,6 +705,8 @@ class SmartEngine(
     val enableSpatialV039: Boolean = false,
     /** v0.40: pan-aware stereo side, onset-selective bass limiter, contextual spatial grammar. */
     val enableSpatialV040: Boolean = false,
+    /** v0.41: balance-neutral dry core, single engine-bias trim, bus instrumentation (V041 stage). */
+    val enableSpatialV041: Boolean = false,
 ) {
     val analyzer = SignalAnalyzer(sampleRate)
     var config: SmartConfig = SmartConfig()
@@ -898,21 +900,21 @@ class SmartEngine(
         if (enableSpatialV037) spatialSystemV037.loadScore(score, expectedTrackKey)
         if (enableSpatialV038) spatialSystemV038.loadScore(score, expectedTrackKey)
         if (enableSpatialV039) spatialSystemV039.loadScore(score, expectedTrackKey)
-        if (enableSpatialV040) spatialSystemV040.loadScore(score, expectedTrackKey)
+        if (enableSpatialV040 || enableSpatialV041) spatialSystemV040.loadScore(score, expectedTrackKey)
     }
     fun loadTimelineV035(timeline: com.sonicsphere.core.stage.PredictiveTimelineV035?, expectedTrackKey: String? = null) {
         spatialSystemV035.loadTimeline(timeline, expectedTrackKey)
         if (enableSpatialV037) spatialSystemV037.loadTimeline(timeline, expectedTrackKey)
         if (enableSpatialV038) spatialSystemV038.loadTimeline(timeline, expectedTrackKey)
         if (enableSpatialV039) spatialSystemV039.loadTimeline(timeline, expectedTrackKey)
-        if (enableSpatialV040) spatialSystemV040.loadTimeline(timeline, expectedTrackKey)
+        if (enableSpatialV040 || enableSpatialV041) spatialSystemV040.loadTimeline(timeline, expectedTrackKey)
     }
     fun clearSpatialScoreV035() {
         spatialSystemV035.clearScore()
         if (enableSpatialV037) spatialSystemV037.clearScore()
         if (enableSpatialV038) spatialSystemV038.clearScore()
         if (enableSpatialV039) spatialSystemV039.clearScore()
-        if (enableSpatialV040) spatialSystemV040.clearScore()
+        if (enableSpatialV040 || enableSpatialV041) spatialSystemV040.clearScore()
     }
     /** v0.35: drop anticipation state after seek / track change / flush (no stale cues).
      *  v0.38 FIX: the V0.37 system was never reset here (EngineHub only calls seekResetV035),
@@ -923,7 +925,7 @@ class SmartEngine(
         if (enableSpatialV037) spatialSystemV037.seekReset()
         if (enableSpatialV038) spatialSystemV038.seekReset()
         if (enableSpatialV039) spatialSystemV039.seekReset()
-        if (enableSpatialV040) spatialSystemV040.seekReset()
+        if (enableSpatialV040 || enableSpatialV041) spatialSystemV040.seekReset()
     }
     // v0.37 accessors (same director contract as V0.35, upgraded director).
     val spatialDirectiveV037: com.sonicsphere.core.stage.SpatialDirectiveV035 get() = spatialSystemV037.lastDirective
@@ -939,6 +941,9 @@ class SmartEngine(
     fun seekResetV039() { spatialSystemV039.seekReset() }
     // v0.40 accessors + explicit seek reset (also included in seekResetV035).
     val spatialDirectiveV040: com.sonicsphere.core.stage.SpatialDirectiveV035 get() = spatialSystemV040.lastDirective
+    val spatialDirectiveV041: com.sonicsphere.core.stage.SpatialDirectiveV035 get() = spatialSystemV040.lastDirective
+    val spatialSystem41: com.sonicsphere.core.stage.SmartSpatialSystemV040 get() = spatialSystemV040
+    fun seekResetV041() { spatialSystemV040.seekReset() }
     val spatialSystem40: com.sonicsphere.core.stage.SmartSpatialSystemV040 get() = spatialSystemV040
     fun seekResetV040() { spatialSystemV040.seekReset() }
 
@@ -1258,7 +1263,7 @@ class SmartEngine(
                     spatialSystemV039.stop(nowMs, config.atmosphereStyle, "Analyse indisponible : musique d'origine, aucun traitement")
                 }
             }
-            if (enableSpatialV040) {
+            if (enableSpatialV040 || enableSpatialV041) {
                 // v0.40: same immediate active startup; only an explicit disable stops the stage.
                 val cur = spatialSystemV040.lastDirective
                 if (config.atmosphereEnabled) {
@@ -1491,7 +1496,7 @@ class SmartEngine(
             )
         }
         // v0.40: contextual spatial grammar + pan-aware stereo + onset-selective bass limiter.
-        if (enableSpatialV040) {
+        if (enableSpatialV040 || enableSpatialV041) {
             spatialSystemV040.update(
                 m = m, voiceAnchor = voiceAnchorActive, section = section.name, sectionConfidence = structure.confidence,
                 style = config.atmosphereStyle, enabled = config.atmosphereEnabled,
