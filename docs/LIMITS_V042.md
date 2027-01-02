@@ -25,10 +25,14 @@
    latence de sortie AudioTrack et latence perçue non mesurées.
 10. **HRTF** : modèle paramétrique « lite », pas de HRTF mesuré, pas de validation binaurale.
 11. **CI GitHub** : la CI Android était en échec sur `main` avant V0.42 (OOM de compilation, voir
-    `AUDIT_V042.md` A3). Le heap Gradle/Kotlin et le timeout ont été corrigés dans le dépôt, mais le
-    résultat du workflow après poussée n'est pas connu au moment de la rédaction ; à vérifier dans
-    l'onglet Actions (`Android CI`). Le workflow `Android Release` ne reconstruit pas l'APK tant que
-    les 4 secrets de signature ne sont pas configurés (l'APK publié est construit localement).
+    `AUDIT_V042.md` A3). Le heap Gradle/Kotlin est corrigé dans `gradle.properties` (poussé), mais
+    le **timeout 90 min n'a pas pu être appliqué** : le PAT n'a pas le scope `workflow` (push git
+    rejeté, API GitHub 403) ; `.github/workflows/android-ci.yml` reste à 40 min. La suite complète
+    JVM mesurée ici dure 42 min 07 s (2 forks) : la CI peut donc dépasser 40 min. À corriger via
+    l'UI GitHub ou un jeton avec scope `workflow`. Le résultat du workflow après poussée sur `main`
+    reste à vérifier dans l'onglet Actions (`Android CI`). Le workflow `Android Release` ne
+    reconstruit pas l'APK tant que les 4 secrets de signature ne sont pas configurés (l'APK publié
+    est construit localement).
 
 ## Résultats négatifs et régressions mesurés
 
@@ -83,4 +87,4 @@
 - Cycle de vie réel (Bluetooth, appels, perte de focus, changement de piste, seek, préanalyse).
 - Validation ITU-R BS.1770 si une conformité true-peak est exigée.
 - Séparation de sources réelle : hors périmètre temps réel (`OPEN_SOURCE_RESEARCH_V042.md`).
-- Vérifier le run `Android CI` après poussée sur `main` (heap 3 Go, timeout 90 min).
+- Vérifier le run `Android CI` après poussée sur `main` (heap 3 Go ; timeout workflow resté à 40 min, à modifier via l'UI GitHub).
