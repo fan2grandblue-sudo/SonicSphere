@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" viewBox="0 0 1100 560">
+<rect width="1100" height="560" fill="#0e1116"/>
+<text x="16" y="26" fill="#e8eef7" font-family="sans-serif" font-size="17" font-weight="bold">V0.41 distorsion — THD et IMD (dB, plus négatif = plus propre)</text>
+<line x1="70" y1="60" x2="70" y2="410" stroke="#44506a"/>
+<line x1="70" y1="410" x2="1030" y2="410" stroke="#44506a"/>
+<line x1="70" y1="410.0" x2="1030" y2="410.0" stroke="#222b3a"/>
+<text x="64" y="414.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">-170.00</text>
+<line x1="70" y1="322.5" x2="1030" y2="322.5" stroke="#222b3a"/>
+<text x="64" y="326.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">-127.50</text>
+<line x1="70" y1="235.0" x2="1030" y2="235.0" stroke="#222b3a"/>
+<text x="64" y="239.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">-85.00</text>
+<line x1="70" y1="147.5" x2="1030" y2="147.5" stroke="#222b3a"/>
+<text x="64" y="151.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">-42.50</text>
+<line x1="70" y1="60.0" x2="1030" y2="60.0" stroke="#222b3a"/>
+<text x="64" y="64.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.00</text>
+<text x="76" y="72" fill="#93a4bf" font-family="sans-serif" font-size="11">dB</text>
+<rect x="74.1" y="388.3" width="17.7" height="21.7" fill="#4da3ff"><title>THD v040_1k_over_ceiling = -159.440</title></rect>
+<rect x="119.8" y="388.3" width="17.7" height="21.7" fill="#4da3ff"><title>THD v038_1k_over_ceiling = -159.440</title></rect>
+<rect x="165.5" y="388.3" width="17.7" height="21.7" fill="#4da3ff"><title>THD v037_1k_over_ceiling = -159.440</title></rect>
+<rect x="211.3" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v040_two_tone_over_ceiling = 0.000</title></rect>
+<rect x="257.0" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v040_two_tone_bypass = 0.000</title></rect>
+<rect x="302.7" y="286.0" width="17.7" height="124.0" fill="#4da3ff"><title>THD v040_hot_1k = -109.760</title></rect>
+<rect x="348.4" y="276.6" width="17.7" height="133.4" fill="#4da3ff"><title>THD v040_low_1k = -105.190</title></rect>
+<rect x="394.1" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v040_hot_two_tone = 0.000</title></rect>
+<rect x="439.8" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v040_low_two_tone = 0.000</title></rect>
+<rect x="485.5" y="231.4" width="17.7" height="178.6" fill="#4da3ff"><title>THD v040_hot_1k = -83.260</title></rect>
+<rect x="531.3" y="228.2" width="17.7" height="181.8" fill="#4da3ff"><title>THD v040_low_1k = -81.700</title></rect>
+<rect x="577.0" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v040_hot_two_tone = 0.000</title></rect>
+<rect x="622.7" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v040_low_two_tone = 0.000</title></rect>
+<rect x="668.4" y="294.3" width="17.7" height="115.7" fill="#4da3ff"><title>THD v041_hot_1k = -113.810</title></rect>
+<rect x="714.1" y="288.9" width="17.7" height="121.1" fill="#4da3ff"><title>THD v041_low_1k = -111.200</title></rect>
+<rect x="759.8" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v041_hot_two_tone = 0.000</title></rect>
+<rect x="805.5" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v041_low_two_tone = 0.000</title></rect>
+<rect x="851.3" y="228.6" width="17.7" height="181.4" fill="#4da3ff"><title>THD v041_hot_1k = -81.870</title></rect>
+<rect x="897.0" y="225.7" width="17.7" height="184.3" fill="#4da3ff"><title>THD v041_low_1k = -80.460</title></rect>
+<rect x="942.7" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v041_hot_two_tone = 0.000</title></rect>
+<rect x="988.4" y="60.0" width="17.7" height="350.0" fill="#4da3ff"><title>THD v041_low_two_tone = 0.000</title></rect>
+<rect x="100" y="434" width="10" height="10" fill="#4da3ff"/>
+<text x="114" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">THD</text>
+<rect x="92.9" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v040_1k_over_ceiling = 0.000</title></rect>
+<rect x="138.6" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v038_1k_over_ceiling = 0.000</title></rect>
+<rect x="184.3" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v037_1k_over_ceiling = 0.000</title></rect>
+<rect x="230.0" y="392.7" width="17.7" height="17.3" fill="#ffb84d"><title>IMD v040_two_tone_over_ceiling = -161.610</title></rect>
+<rect x="275.7" y="402.5" width="17.7" height="7.5" fill="#ffb84d"><title>IMD v040_two_tone_bypass = -166.350</title></rect>
+<rect x="321.4" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v040_hot_1k = 0.000</title></rect>
+<rect x="367.1" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v040_low_1k = 0.000</title></rect>
+<rect x="412.9" y="258.8" width="17.7" height="151.2" fill="#ffb84d"><title>IMD v040_hot_two_tone = -96.550</title></rect>
+<rect x="458.6" y="252.7" width="17.7" height="157.3" fill="#ffb84d"><title>IMD v040_low_two_tone = -93.580</title></rect>
+<rect x="504.3" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v040_hot_1k = 0.000</title></rect>
+<rect x="550.0" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v040_low_1k = 0.000</title></rect>
+<rect x="595.7" y="207.1" width="17.7" height="202.9" fill="#ffb84d"><title>IMD v040_hot_two_tone = -71.460</title></rect>
+<rect x="641.4" y="232.8" width="17.7" height="177.2" fill="#ffb84d"><title>IMD v040_low_two_tone = -83.910</title></rect>
+<rect x="687.1" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v041_hot_1k = 0.000</title></rect>
+<rect x="732.9" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v041_low_1k = 0.000</title></rect>
+<rect x="778.6" y="264.9" width="17.7" height="145.1" fill="#ffb84d"><title>IMD v041_hot_two_tone = -99.540</title></rect>
+<rect x="824.3" y="264.1" width="17.7" height="145.9" fill="#ffb84d"><title>IMD v041_low_two_tone = -99.130</title></rect>
+<rect x="870.0" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v041_hot_1k = 0.000</title></rect>
+<rect x="915.7" y="60.0" width="17.7" height="350.0" fill="#ffb84d"><title>IMD v041_low_1k = 0.000</title></rect>
+<rect x="961.4" y="205.0" width="17.7" height="205.0" fill="#ffb84d"><title>IMD v041_hot_two_tone = -70.440</title></rect>
+<rect x="1007.1" y="228.6" width="17.7" height="181.4" fill="#ffb84d"><title>IMD v041_low_two_tone = -81.910</title></rect>
+<rect x="250" y="434" width="10" height="10" fill="#ffb84d"/>
+<text x="264" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">IMD</text>
+<text x="92.9" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_1k_over_ceiling</text>
+<text x="138.6" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v038_1k_over_ceiling</text>
+<text x="184.3" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v037_1k_over_ceiling</text>
+<text x="230.0" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_two_tone_over_ceiling</text>
+<text x="275.7" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_two_tone_bypass</text>
+<text x="321.4" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_hot_1k</text>
+<text x="367.1" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_low_1k</text>
+<text x="412.9" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_hot_two_tone</text>
+<text x="458.6" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_low_two_tone</text>
+<text x="504.3" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_hot_1k</text>
+<text x="550.0" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_low_1k</text>
+<text x="595.7" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_hot_two_tone</text>
+<text x="641.4" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v040_low_two_tone</text>
+<text x="687.1" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v041_hot_1k</text>
+<text x="732.9" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v041_low_1k</text>
+<text x="778.6" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v041_hot_two_tone</text>
+<text x="824.3" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v041_low_two_tone</text>
+<text x="870.0" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v041_hot_1k</text>
+<text x="915.7" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v041_low_1k</text>
+<text x="961.4" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v041_hot_two_tone</text>
+<text x="1007.1" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v041_low_two_tone</text>
+</svg>

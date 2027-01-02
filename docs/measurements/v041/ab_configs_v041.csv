@@ -1,0 +1,21 @@
+config,description,single_variable,true_peak_est,max_peak,hard_clip,voice_delta_db,bass_delta_db,voice_step_steady_db,voice_p05_db,voice_duck_bass_db,voice_gain_bass_corr,low_lim_active_pct,low_lim_max_red_db,tp_guard_active_pct,tp_guard_touched_pct,tp_guard_max_red_db,rider_min_db,rest_lim_mean_db,side_out_pct,pan_excursion_db,balance_err_abs_db,safety_applied
+A41_full_v041,V0.41 stage full (all protections/spatial/balance),ref,0.9798,0.9798,0,3.663,-0.281,0.858,3.015,-0.411,-0.280,26.0,-2.83,0.9,1.7,-0.25,-0.55,0.00,1.31,0.85,0.175,0
+A39_full_v040,V0.40 stage full (all protections/spatial/balance),ref,0.9752,0.9752,0,3.189,-0.295,0.875,2.529,-0.384,-0.258,25.3,-2.80,0.7,1.5,-0.16,-0.52,0.00,1.42,0.93,0.203,0
+A38_full_v038,V0.38 stage full (reference),ref,0.9752,0.9752,0,3.198,-0.282,0.889,2.536,-0.382,-0.253,24.7,-2.72,0.7,1.5,-0.16,-0.51,0.00,1.41,0.83,0.175,0
+B_no_low_limiter,V0.41 stage without bass-bus limiter,B,0.9777,0.9771,0,3.635,-0.107,0.854,2.881,-0.595,-0.387,0.0,0.00,7.4,11.0,-1.58,-0.55,0.00,1.27,0.83,0.169,0
+C_no_rider_agc,V0.41 stage without rider/AGC,C,0.9800,0.9788,0,5.594,-0.574,1.278,3.957,-0.669,-0.372,35.7,-5.12,4.2,7.6,-0.51,0.00,0.00,1.66,1.03,0.217,0
+D_no_spatialisation,V0.41 stage without spatialisation,D,0.9588,0.9588,0,-0.108,-0.116,0.157,-0.230,0.023,0.035,10.9,-0.81,0.0,0.0,0.00,-0.15,0.00,0.14,0.43,0.002,0
+E_no_balance,V0.41 stage without balance servo,E,0.9799,0.9799,0,3.676,-0.302,0.890,3.018,-0.392,-0.256,27.3,-2.70,0.4,1.0,-0.13,-0.55,0.00,1.65,0.84,0.164,0
+F_no_tpguard_no_safety,V0.41 stage with TP guard OFF and no independent safety,F,1.0037,1.0037,1,3.665,-0.275,0.858,3.015,-0.402,-0.275,26.0,-2.83,0.0,0.0,0.00,-0.55,0.00,1.30,0.85,0.175,0
+F_no_tpguard_safety,same as F + independent per-block sample-peak safety at 0.95,F,0.9516,0.9500,0,3.662,-0.305,0.860,3.006,-0.425,-0.293,26.0,-2.83,0.0,0.0,0.00,-0.55,0.00,1.31,0.85,0.175,1
+G_tp_guard_only,TruePeakGuardV040 alone,G,0.9770,0.9754,0,-0.010,-0.060,0.167,-0.129,-0.005,-0.001,0.0,0.00,2.2,4.1,-0.38,0.00,0.00,0.14,0.43,0.001,0
+H_low_limiter_only,bass limiter alone,H,0.9603,0.9603,0,-0.005,-0.122,0.166,-0.129,0.014,0.024,11.8,-0.87,0.0,0.0,0.00,0.00,0.00,0.14,0.43,0.004,0
+I_rider_only,rider/AGC alone,I,1.0135,1.0135,5,-0.107,-0.042,0.157,-0.230,0.029,0.041,0.0,0.00,0.0,0.0,0.00,-0.15,0.00,0.14,0.43,0.002,0
+J1_low_tp,combination: low limiter + TP guard,J (combinaison),0.9603,0.9603,0,-0.005,-0.122,0.166,-0.129,0.014,0.024,11.8,-0.87,0.0,0.0,0.00,0.00,0.00,0.14,0.43,0.004,0
+J2_rider_low,combination: rider + low limiter,J (combinaison),0.9590,0.9590,0,-0.107,-0.116,0.157,-0.230,0.023,0.035,10.9,-0.81,0.0,0.0,0.00,-0.15,0.00,0.14,0.43,0.003,0
+J3_spatial_balance,combination: spatial + balance; NO protection,J (combinaison),1.3116,1.3116,263,5.603,0.172,1.271,3.957,-0.597,-0.335,0.0,0.00,0.0,0.0,0.00,0.00,0.00,1.56,1.02,0.203,0
+J4_spatial_balance_tp,combination: spatial + balance + TP guard,J (combinaison),0.9773,0.9773,0,5.546,-0.210,1.401,3.957,-1.049,-0.530,0.0,0.00,10.9,15.5,-2.56,0.00,0.00,1.60,1.02,0.206,0
+J5_rest_tp,combination: rest limiter + TP guard,J (combinaison),0.9770,0.9754,0,-0.010,-0.060,0.167,-0.129,-0.005,-0.001,0.0,0.00,2.2,4.1,-0.38,0.00,0.00,0.14,0.43,0.001,0
+J6_protections_no_spatial_balance,combination: low+rest+rider+TP; no spatial/balance/tamer,J (combinaison),0.9590,0.9590,0,-0.107,-0.116,0.157,-0.230,0.023,0.035,10.9,-0.81,0.0,0.0,0.00,-0.15,0.00,0.14,0.43,0.003,0
+K_no_spatial_directive_v041,V0.41 stage directive spatial components OFF (dry path only),K,0.9588,0.9588,0,-0.108,-0.116,0.157,-0.230,0.023,0.035,10.9,-0.81,0.0,0.0,0.00,-0.15,0.00,0.14,0.43,0.002,0
+L_no_reverb_v041,V0.41 stage reverb OFF only (single variable),L,0.9752,0.9751,0,2.899,-0.280,0.377,2.170,-0.262,-0.288,26.5,-2.54,0.7,1.5,-0.15,-0.48,0.00,1.25,1.09,0.168,0
