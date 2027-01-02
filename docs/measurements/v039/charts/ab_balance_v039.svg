@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520">
+<rect width="1100" height="520" fill="#0e1116"/>
+<text x="16" y="26" fill="#e8eef7" font-family="sans-serif" font-size="17" font-weight="bold">V0.39 comparaison A/B — erreur absolue de balance (16 items)</text>
+<line x1="70" y1="60" x2="70" y2="390" stroke="#44506a"/>
+<line x1="70" y1="390" x2="1030" y2="390" stroke="#44506a"/>
+<line x1="70" y1="390.0" x2="1030" y2="390.0" stroke="#222b3a"/>
+<text x="64" y="394.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.00</text>
+<line x1="70" y1="307.5" x2="1030" y2="307.5" stroke="#222b3a"/>
+<text x="64" y="311.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.25</text>
+<line x1="70" y1="225.0" x2="1030" y2="225.0" stroke="#222b3a"/>
+<text x="64" y="229.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.50</text>
+<line x1="70" y1="142.5" x2="1030" y2="142.5" stroke="#222b3a"/>
+<text x="64" y="146.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.75</text>
+<line x1="70" y1="60.0" x2="1030" y2="60.0" stroke="#222b3a"/>
+<text x="64" y="64.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">1.00</text>
+<text x="76" y="72" fill="#93a4bf" font-family="sans-serif" font-size="11">dB</text>
+<rect x="84.4" y="244.0" width="42.7" height="146.0" fill="#4da3ff"><title>DIRECTOR v034 = 0.443</title></rect>
+<rect x="244.4" y="226.3" width="42.7" height="163.7" fill="#4da3ff"><title>DIRECTOR v035 = 0.496</title></rect>
+<rect x="404.4" y="258.0" width="42.7" height="132.0" fill="#4da3ff"><title>DIRECTOR v036 = 0.400</title></rect>
+<rect x="564.4" y="229.8" width="42.7" height="160.2" fill="#4da3ff"><title>DIRECTOR v037 = 0.486</title></rect>
+<rect x="724.4" y="210.0" width="42.7" height="180.0" fill="#4da3ff"><title>DIRECTOR v038 = 0.546</title></rect>
+<rect x="884.4" y="218.2" width="42.7" height="171.8" fill="#4da3ff"><title>DIRECTOR v039 = 0.521</title></rect>
+<rect x="100" y="414" width="10" height="10" fill="#4da3ff"/>
+<text x="114" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">DIRECTOR</text>
+<rect x="128.1" y="210.3" width="42.7" height="179.7" fill="#ffb84d"><title>CINEMATIC v034 = 0.544</title></rect>
+<rect x="288.1" y="208.1" width="42.7" height="181.9" fill="#ffb84d"><title>CINEMATIC v035 = 0.551</title></rect>
+<rect x="448.1" y="229.8" width="42.7" height="160.2" fill="#ffb84d"><title>CINEMATIC v036 = 0.486</title></rect>
+<rect x="608.1" y="218.2" width="42.7" height="171.8" fill="#ffb84d"><title>CINEMATIC v037 = 0.521</title></rect>
+<rect x="768.1" y="198.2" width="42.7" height="191.8" fill="#ffb84d"><title>CINEMATIC v038 = 0.581</title></rect>
+<rect x="928.1" y="203.1" width="42.7" height="186.9" fill="#ffb84d"><title>CINEMATIC v039 = 0.566</title></rect>
+<rect x="235" y="414" width="10" height="10" fill="#ffb84d"/>
+<text x="249" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">CINEMATIC</text>
+<rect x="171.9" y="168.3" width="42.7" height="221.7" fill="#5fd38d"><title>DREAMSCAPE v034 = 0.672</title></rect>
+<rect x="331.9" y="212.4" width="42.7" height="177.6" fill="#5fd38d"><title>DREAMSCAPE v035 = 0.538</title></rect>
+<rect x="491.9" y="232.6" width="42.7" height="157.4" fill="#5fd38d"><title>DREAMSCAPE v036 = 0.477</title></rect>
+<rect x="651.9" y="211.6" width="42.7" height="178.4" fill="#5fd38d"><title>DREAMSCAPE v037 = 0.541</title></rect>
+<rect x="811.9" y="168.9" width="42.7" height="221.1" fill="#5fd38d"><title>DREAMSCAPE v038 = 0.670</title></rect>
+<rect x="971.9" y="179.4" width="42.7" height="210.6" fill="#5fd38d"><title>DREAMSCAPE v039 = 0.638</title></rect>
+<rect x="370" y="414" width="10" height="10" fill="#5fd38d"/>
+<text x="384" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">DREAMSCAPE</text>
+<text x="150.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v034</text>
+<text x="310.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v035</text>
+<text x="470.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v036</text>
+<text x="630.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v037</text>
+<text x="790.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v038</text>
+<text x="950.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">v039</text>
+</svg>

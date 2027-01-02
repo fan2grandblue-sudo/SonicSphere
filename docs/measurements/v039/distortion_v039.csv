@@ -1,0 +1,14 @@
+test,condition,level,thd_db,imd_db,true_peak_est,note
+guard_thd,v039_1k_over_ceiling,0.96,-159.44,,0.9578,guard only
+guard_thd,v038_1k_over_ceiling,0.96,-159.44,,0.9578,guard only
+guard_thd,v037_1k_over_ceiling,0.96,-159.44,,0.9578,guard only
+guard_imd,v039_two_tone_over_ceiling,1.07,,-161.61,0.9554,1000+1500 Hz, products 500/2000/2500
+guard_imd,v039_two_tone_bypass,1.07,,-166.35,1.0573,same latency, unity gain
+stage_thd,v039_hot_1k,0.96,-109.76,,0.9297,full stage, fixed directive
+stage_thd,v039_low_1k,0.25,-105.19,,0.3508,full stage, linear region
+stage_imd,v039_hot_two_tone,1.07,,-96.55,0.9246,1000+1500 Hz
+stage_imd,v039_low_two_tone,0.27,,-93.58,0.3482,1000+1500 Hz linear region
+chain_thd,v039_hot_1k,0.96,-83.10,,1.0249,full V039 SMART chain
+chain_thd,v039_low_1k,0.25,-81.72,,0.5603,full V039 SMART chain, linear
+chain_imd,v039_hot_two_tone,1.07,,-71.60,0.9386,1000+1500 Hz, full chain
+chain_imd,v039_low_two_tone,0.27,,-83.93,0.6718,1000+1500 Hz, full chain

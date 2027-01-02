@@ -1,0 +1,5 @@
+component,work,ms_median,ms_min,ms_max,metric,value,note
+TruePeakGuardV039,8s stereo,14.714,14.576,15.427,realtime_x,543.7,guard only
+BinauralExpansionUnitV039,8s stereo,7.468,6.755,8.554,realtime_x,1071.2,HRTF mid layer only
+StereoBalanceV039,200k updateFinal,27.116,27.071,27.277,ns_per_call,135.6,final-bus servo update
+SmartEngine_control_V039,8s analyze+tick,92.537,80.572,115.317,realtime_x,86.5,analyzer+director, no audio stage

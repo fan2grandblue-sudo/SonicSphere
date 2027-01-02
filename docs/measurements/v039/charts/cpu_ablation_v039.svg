@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" viewBox="0 0 1100 560">
+<rect width="1100" height="560" fill="#0e1116"/>
+<text x="16" y="26" fill="#e8eef7" font-family="sans-serif" font-size="17" font-weight="bold">V0.39 ablation par composant — variation de temps vs scène complète (%)</text>
+<line x1="70" y1="60" x2="70" y2="410" stroke="#44506a"/>
+<line x1="70" y1="410" x2="1030" y2="410" stroke="#44506a"/>
+<line x1="70" y1="410.0" x2="1030" y2="410.0" stroke="#222b3a"/>
+<text x="64" y="414.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">-35.00</text>
+<line x1="70" y1="322.5" x2="1030" y2="322.5" stroke="#222b3a"/>
+<text x="64" y="326.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">-23.75</text>
+<line x1="70" y1="235.0" x2="1030" y2="235.0" stroke="#222b3a"/>
+<text x="64" y="239.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">-12.50</text>
+<line x1="70" y1="147.5" x2="1030" y2="147.5" stroke="#222b3a"/>
+<text x="64" y="151.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">-1.25</text>
+<line x1="70" y1="60.0" x2="1030" y2="60.0" stroke="#222b3a"/>
+<text x="64" y="64.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">10.00</text>
+<text x="76" y="72" fill="#93a4bf" font-family="sans-serif" font-size="11">% (négatif = plus rapide sans le composant)</text>
+<rect x="98.8" y="166.6" width="31.8" height="243.4" fill="#4da3ff"><title>no_low_limiter hot_bass_voice = -3.700</title></rect>
+<rect x="418.8" y="220.2" width="31.8" height="189.8" fill="#4da3ff"><title>no_low_limiter structured_track = -10.600</title></rect>
+<rect x="738.8" y="204.7" width="31.8" height="205.3" fill="#4da3ff"><title>no_low_limiter brickwall_pop = -8.600</title></rect>
+<rect x="100" y="434" width="10" height="10" fill="#4da3ff"/>
+<text x="114" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">no_low_limiter</text>
+<rect x="131.6" y="179.8" width="31.8" height="230.2" fill="#ffb84d"><title>no_rest_limiter hot_bass_voice = -5.400</title></rect>
+<rect x="451.6" y="210.1" width="31.8" height="199.9" fill="#ffb84d"><title>no_rest_limiter structured_track = -9.300</title></rect>
+<rect x="771.6" y="189.1" width="31.8" height="220.9" fill="#ffb84d"><title>no_rest_limiter brickwall_pop = -6.600</title></rect>
+<rect x="235" y="434" width="10" height="10" fill="#ffb84d"/>
+<text x="249" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">no_rest_limiter</text>
+<rect x="164.4" y="130.0" width="31.8" height="280.0" fill="#5fd38d"><title>no_rider_agc hot_bass_voice = 1.000</title></rect>
+<rect x="484.4" y="186.8" width="31.8" height="223.2" fill="#5fd38d"><title>no_rider_agc structured_track = -6.300</title></rect>
+<rect x="804.4" y="153.3" width="31.8" height="256.7" fill="#5fd38d"><title>no_rider_agc brickwall_pop = -2.000</title></rect>
+<rect x="370" y="434" width="10" height="10" fill="#5fd38d"/>
+<text x="384" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">no_rider_agc</text>
+<rect x="197.2" y="149.4" width="31.8" height="260.6" fill="#ef6f8a"><title>no_balance hot_bass_voice = -1.500</title></rect>
+<rect x="517.2" y="174.3" width="31.8" height="235.7" fill="#ef6f8a"><title>no_balance structured_track = -4.700</title></rect>
+<rect x="837.2" y="147.1" width="31.8" height="262.9" fill="#ef6f8a"><title>no_balance brickwall_pop = -1.200</title></rect>
+<rect x="505" y="434" width="10" height="10" fill="#ef6f8a"/>
+<text x="519" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">no_balance</text>
+<rect x="230.0" y="148.7" width="31.8" height="261.3" fill="#b48cff"><title>no_tp_guard hot_bass_voice = -1.400</title></rect>
+<rect x="550.0" y="164.2" width="31.8" height="245.8" fill="#b48cff"><title>no_tp_guard structured_track = -3.400</title></rect>
+<rect x="870.0" y="123.0" width="31.8" height="287.0" fill="#b48cff"><title>no_tp_guard brickwall_pop = 1.900</title></rect>
+<rect x="640" y="434" width="10" height="10" fill="#b48cff"/>
+<text x="654" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">no_tp_guard</text>
+<rect x="262.8" y="273.1" width="31.8" height="136.9" fill="#4fd6d6"><title>no_spatial hot_bass_voice = -17.400</title></rect>
+<rect x="582.8" y="311.2" width="31.8" height="98.8" fill="#4fd6d6"><title>no_spatial structured_track = -22.300</title></rect>
+<rect x="902.8" y="301.9" width="31.8" height="108.1" fill="#4fd6d6"><title>no_spatial brickwall_pop = -21.100</title></rect>
+<rect x="775" y="434" width="10" height="10" fill="#4fd6d6"/>
+<text x="789" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">no_spatial</text>
+<rect x="295.6" y="144.0" width="31.8" height="266.0" fill="#f2e06b"><title>no_bass_tamer hot_bass_voice = -0.800</title></rect>
+<rect x="615.6" y="184.4" width="31.8" height="225.6" fill="#f2e06b"><title>no_bass_tamer structured_track = -6.000</title></rect>
+<rect x="935.6" y="139.3" width="31.8" height="270.7" fill="#f2e06b"><title>no_bass_tamer brickwall_pop = -0.200</title></rect>
+<rect x="910" y="434" width="10" height="10" fill="#f2e06b"/>
+<text x="924" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">no_bass_tamer</text>
+<rect x="328.4" y="373.4" width="31.8" height="36.6" fill="#4da3ff"><title>dry_all_off hot_bass_voice = -30.300</title></rect>
+<rect x="648.4" y="369.6" width="31.8" height="40.4" fill="#4da3ff"><title>dry_all_off structured_track = -29.800</title></rect>
+<rect x="968.4" y="339.2" width="31.8" height="70.8" fill="#4da3ff"><title>dry_all_off brickwall_pop = -25.900</title></rect>
+<rect x="1045" y="434" width="10" height="10" fill="#4da3ff"/>
+<text x="1059" y="443" fill="#c9d6e8" font-family="sans-serif" font-size="11">dry_all_off</text>
+<text x="230.0" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">hot_bass_voice</text>
+<text x="550.0" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">structured_track</text>
+<text x="870.0" y="426" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">brickwall_pop</text>
+</svg>

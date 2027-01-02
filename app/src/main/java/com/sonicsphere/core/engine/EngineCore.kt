@@ -60,6 +60,7 @@ import com.sonicsphere.core.stage.MusicSpatialStageV035
 import com.sonicsphere.core.stage.MusicSpatialStageV036
 import com.sonicsphere.core.stage.MusicSpatialStageV037
 import com.sonicsphere.core.stage.MusicSpatialStageV038
+import com.sonicsphere.core.stage.MusicSpatialStageV039
 import com.sonicsphere.core.stage.StageTelemetryV035
 import com.sonicsphere.core.stage.LookaheadProfileV035
 import com.sonicsphere.core.stage.LookaheadCueV035
@@ -453,6 +454,26 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     fun musicSpatialV038LastItdUs(): Float = musicStageV038.lastItdUs()
     fun musicSpatialV038TpGuardTouchedPct(): Float = musicStageV038.truePeakGuardTouchedPct()
     fun musicSpatialV038LastBalanceGate(): Float = musicStageV038.lastBalanceGate()
+
+    // ---- v0.39: JIT-compiled stage (process split), local bass coordination, movement-aware bias.
+    @Volatile private var musicSpatialV039Pending: SpatialDirectiveV035? = null
+    private val musicStageV039 = MusicSpatialStageV039(sampleRate, maxFrames)
+    fun setMusicSpatialV039(d: SpatialDirectiveV035?) { musicSpatialV039Pending = d }
+    val musicSpatialV039Active: Boolean get() = musicStageV039.isActive
+    fun musicSpatialV039Blocks(): Long = musicStageV039.blocksProcessed()
+    fun musicSpatialV039PeakOverUnityBlocks(): Long = musicStageV039.peakOverUnityBlockCount()
+    fun musicSpatialV039NeutralBlocks(): Long = musicStageV039.neutralBlockCount()
+    fun musicSpatialTelemetryV039(): StageTelemetryV035 = musicStageV039.telemetry()
+    fun musicSpatialV039LastPreLimiterPeak(): Float = musicStageV039.lastPreLimiterPeak()
+    fun musicSpatialV039LastFinalBalanceDb(): Float = musicStageV039.lastFinalBalanceDb()
+    fun musicSpatialV039LastWetBalanceDb(): Float = musicStageV039.lastWetBalanceDb()
+    fun musicSpatialV039LowLimiterActivePct(): Float = musicStageV039.lowLimiterActivePct()
+    fun musicSpatialV039LowLimiterMaxRedDb(): Float = musicStageV039.lowLimiterMaxRedDb()
+    fun musicSpatialV039LowLimiterMeanDb(): Float = musicStageV039.lowLimiterMeanDb()
+    fun musicSpatialV039LastItdUs(): Float = musicStageV039.lastItdUs()
+    fun musicSpatialV039TpGuardTouchedPct(): Float = musicStageV039.truePeakGuardTouchedPct()
+    fun musicSpatialV039LastBalanceGate(): Float = musicStageV039.lastBalanceGate()
+    fun musicSpatialV039LastBalanceMove(): Float = musicStageV039.lastBalanceMove()
 
     /** v0.35: corrective spatial engine, unbiased balance, true-peak guard, streaming formats. */
     fun setMusicSpatialV035(d: SpatialDirectiveV035?) { musicSpatialV035Pending = d }
@@ -1014,6 +1035,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         musicStageV037.reset()
         musicSpatialV038Pending = null
         musicStageV038.reset()
+        musicSpatialV039Pending = null
+        musicStageV039.reset()
         musicStageV035.reset()
         lookaheadBufferV35.requestProfile(LookaheadProfileV035.OFF)
         lookaheadBufferV35.requestFlush()
@@ -1602,150 +1625,14 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         }
 
         // 2. Spatial stage (parallel blend) -----------------------------------
-        // v0.14: wet mixes are smoothed and the previous plan is kept while it fades out. A layer
-        // that SMART adds or removes therefore fades in/out continuously without touching the
-        // limiter or the rest of the graph.
-        for (s in 0 until MAX_SPATIAL) {
-            spatialMixStart[s] = spatialMixSmooth[s]
-            // v0.15: each slot belongs to one spatial type, so a plan change can never hand an
-            // old type's smoothed mix to a different type. Lookup is allocation-free.
-            var cur: SpatialPlan? = null
-            for (k in 0 until pl.spatial.size) {
-                val c = pl.spatial[k]
-                if (c.slot == s) { cur = c; break }
-            }
-            if (cur != null) spatialPrev[s] = cur
-            spatialMixSmooth[s] = approach(spatialMixSmooth[s], cur?.mix ?: 0f)
-            if (cur == null && spatialMixSmooth[s] <= 0.001f) spatialPrev[s] = null
-        }
-        val immersiveStart = immersiveMixSmooth
-        immersiveMixSmooth = approach(immersiveMixSmooth, pl.immersive?.mix ?: 0f)
-        val immersiveNew = pl.immersive
-        if (immersiveNew != null) {
-            if (immersivePrev == null && immersiveStart <= 0.001f) {
-                immersiveWidthSmooth = immersiveNew.width
-                immersiveAirSmooth = immersiveNew.air
-                immersiveReflSmooth = immersiveNew.reflections
-            } else {
-                immersiveWidthSmooth = approachInit(immersiveWidthSmooth, immersiveNew.width)
-                immersiveAirSmooth = approachInit(immersiveAirSmooth, immersiveNew.air)
-                immersiveReflSmooth = approachInit(immersiveReflSmooth, immersiveNew.reflections)
-            }
-            immersivePrev = immersiveNew
-        } else if (immersiveMixSmooth <= 0.001f) immersivePrev = null
-        val ambisonicsStart = ambisonicsMixSmooth
-        ambisonicsMixSmooth = approach(ambisonicsMixSmooth, pl.ambisonics?.mix ?: 0f)
-        if (pl.ambisonics != null) ambisonicsPrev = pl.ambisonics
-        else if (ambisonicsMixSmooth <= 0.001f) ambisonicsPrev = null
-
-        var anySpatial = false
-        for (s in 0 until MAX_SPATIAL) {
-            if (spatialPrev[s] != null && (spatialMixSmooth[s] > 0.001f || spatialMixStart[s] > 0.001f)) anySpatial = true
-        }
-        val hasImmersive = immersivePrev != null && (immersiveMixSmooth > 0.001f || immersiveStart > 0.001f)
-        val hasAmbisonics = ambisonicsPrev != null && (ambisonicsMixSmooth > 0.001f || ambisonicsStart > 0.001f)
-        if (anySpatial || hasImmersive || hasAmbisonics) {
-            System.arraycopy(workL, 0, spInL, 0, n)
-            System.arraycopy(workR, 0, spInR, 0, n)
-            Arrays.fill(accL, 0, n, 0f)
-            Arrays.fill(accR, 0, n, 0f)
-            var sumStart = 0f
-            var sumEnd = 0f
-            val invN = 1f / n
-            var visIdx = 0
-
-            for (s in 0 until MAX_SPATIAL) {
-                val sp = spatialPrev[s] ?: continue
-                val w0 = spatialMixStart[s]
-                val w1 = spatialMixSmooth[s]
-                if (w0 <= 0.001f && w1 <= 0.001f) continue
-                sumStart += w0; sumEnd += w1
-                val unit = spatialUnits[s]
-                var off = 0
-                while (off < n) {
-                    val bn = min(SUB_BLOCK, n - off)
-                    computePose(sp, timeSec + off.toFloat() / sampleRate, poseScratch)
-                    unit.process(spInL, spInR, unitL, unitR, off, bn, poseScratch[0], poseScratch[1], poseScratch[2], sp.stereoKeep, sp.hrtf)
-                    off += bn
-                }
-                for (i in 0 until n) {
-                    val w = (w0 + (w1 - w0) * (i * invN)) * sp.gain
-                    accL[i] += unitL[i] * w
-                    accR[i] += unitR[i] * w
-                }
-                if (visIdx < MAX_VIS) {
-                    val v = vis[visIdx++]
-                    computePose(sp, timeSec + n.toFloat() / sampleRate, poseScratch)
-                    v.type = sp.type; v.mix = w1; v.azimuthRad = poseScratch[0]; v.elevation = poseScratch[1]; v.distance = poseScratch[2]
-                }
-            }
-
-            if (hasImmersive) {
-                val im = immersivePrev!!
-                val w0 = immersiveStart
-                val w1 = immersiveMixSmooth
-                sumStart += w0; sumEnd += w1
-                System.arraycopy(spInL, 0, unitL, 0, n)
-                System.arraycopy(spInR, 0, unitR, 0, n)
-                immersive.width = if (immersiveWidthSmooth.isNaN()) im.width else immersiveWidthSmooth
-                immersive.air = if (immersiveAirSmooth.isNaN()) im.air else immersiveAirSmooth
-                immersive.reflections = if (immersiveReflSmooth.isNaN()) im.reflections else immersiveReflSmooth
-                immersive.process(unitL, unitR, n)
-                for (i in 0 until n) {
-                    val w = (w0 + (w1 - w0) * (i * invN)) * im.gain
-                    accL[i] += unitL[i] * w
-                    accR[i] += unitR[i] * w
-                }
-                if (visIdx < MAX_VIS) {
-                    val v = vis[visIdx++]
-                    v.type = EffectType.IMMERSIVE; v.mix = w1; v.azimuthRad = 0f; v.elevation = 0.2f; v.distance = 0.15f
-                }
-            }
-
-            if (hasAmbisonics) {
-                val am = ambisonicsPrev!!
-                val w0 = ambisonicsStart
-                val w1 = ambisonicsMixSmooth
-                sumStart += w0; sumEnd += w1
-                var off = 0
-                while (off < n) {
-                    val bn = min(SUB_BLOCK, n - off)
-                    val rot = DspMath.TWO_PI * am.rotationSpeed * (timeSec + off.toFloat() / sampleRate) + headYawRad
-                    ambisonics.process(spInL, spInR, unitL, unitR, off, bn, rot, am.speakerAngle, am.binaural)
-                    off += bn
-                }
-                for (i in 0 until n) {
-                    val w = (w0 + (w1 - w0) * (i * invN)) * am.gain
-                    accL[i] += unitL[i] * w
-                    accR[i] += unitR[i] * w
-                }
-                if (visIdx < MAX_VIS) {
-                    val v = vis[visIdx++]
-                    v.type = EffectType.AMBISONICS; v.mix = w1
-                    v.azimuthRad = DspMath.TWO_PI * am.rotationSpeed * (timeSec + n.toFloat() / sampleRate) + headYawRad
-                    v.elevation = 0f; v.distance = 0.25f
-                }
-            }
-            visCount = visIdx
-
-            for (i in 0 until n) {
-                val sm = sumStart + (sumEnd - sumStart) * (i * invN)
-                val dryRemain = max(0f, 1f - sm)
-                var l = spInL[i] * dryRemain + accL[i]
-                var r = spInR[i] * dryRemain + accR[i]
-                if (!DspMath.isFinite(l)) l = 0f
-                if (!DspMath.isFinite(r)) r = 0f
-                workL[i] = l; workR[i] = r
-            }
-        } else if (visCount != 0) {
-            visCount = 0
-        }
+        renderSpatialLayers(pl, n, workL, workR)
 
         // 2b. v0.25 music spatial stage ----------------------------------------
         // SMART identity processing applied to the music signal itself (no added sound). It runs
         // after the user's spatial layers and before the space/stereo/dynamics stages. Inactive
         // or neutral directive = bit-exact passthrough; bypass never touches it.
         if (!pl.bypass) {
+            val d39 = musicSpatialV039Pending
             val d38 = musicSpatialV038Pending
             val d37 = musicSpatialV037Pending
             val d36 = musicSpatialV036Pending
@@ -1759,7 +1646,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             val d28 = musicSpatialV028Pending
             val d27 = musicSpatialV027Pending
             val d26 = musicSpatialV026Pending
-            if (d38 != null) musicStageV038.process(workL, workR, n, d38)
+            if (d39 != null) musicStageV039.process(workL, workR, n, d39)
+            else if (d38 != null) musicStageV038.process(workL, workR, n, d38)
             else if (d37 != null) musicStageV037.process(workL, workR, n, d37)
             else if (d36 != null) musicStageV036.process(workL, workR, n, d36)
             else if (d35 != null) musicStageV035.process(workL, workR, n, d35)
@@ -1940,7 +1828,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 silenceAtmosphereForBypass()
                 silenceStageForBypass()
             }
-            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null || musicSpatialV035Pending != null || musicSpatialV036Pending != null || musicSpatialV037Pending != null || musicSpatialV038Pending != null
+            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null || musicSpatialV035Pending != null || musicSpatialV036Pending != null || musicSpatialV037Pending != null || musicSpatialV038Pending != null || musicSpatialV039Pending != null
             limiter.process(workL, workR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
@@ -2071,7 +1959,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 silenceStageForBypass()
             }
             // 9. Mandatory safety limiter on the final signal (normalisation + volume included).
-            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null || musicSpatialV035Pending != null || musicSpatialV036Pending != null || musicSpatialV037Pending != null || musicSpatialV038Pending != null
+            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null || musicSpatialV035Pending != null || musicSpatialV036Pending != null || musicSpatialV037Pending != null || musicSpatialV038Pending != null || musicSpatialV039Pending != null
             limiter.process(outL, outR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
@@ -2098,6 +1986,153 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
      * bounded by its style ceiling; no post-limiter addition and no hard sample clamp remain.
      * @return true when the bus was active and was mixed.
      */
+
+    /**
+     * v0.39 CPU: spatial-layer parallel blend extracted from [render] (identical arithmetic).
+     * Keeping it out of render() brings EngineCore.render below HotSpot's 8000-byte
+     * DontCompileHugeMethods limit (V0.38: 9133 bytes, so the hot render loop was not JIT-compiled).
+     */
+    private fun renderSpatialLayers(pl: CompiledPlan, n: Int, workL: FloatArray, workR: FloatArray) {
+        // v0.14: wet mixes are smoothed and the previous plan is kept while it fades out. A layer
+        // that SMART adds or removes therefore fades in/out continuously without touching the
+        // limiter or the rest of the graph.
+        for (s in 0 until MAX_SPATIAL) {
+            spatialMixStart[s] = spatialMixSmooth[s]
+            // v0.15: each slot belongs to one spatial type, so a plan change can never hand an
+            // old type's smoothed mix to a different type. Lookup is allocation-free.
+            var cur: SpatialPlan? = null
+            for (k in 0 until pl.spatial.size) {
+                val c = pl.spatial[k]
+                if (c.slot == s) { cur = c; break }
+            }
+            if (cur != null) spatialPrev[s] = cur
+            spatialMixSmooth[s] = approach(spatialMixSmooth[s], cur?.mix ?: 0f)
+            if (cur == null && spatialMixSmooth[s] <= 0.001f) spatialPrev[s] = null
+        }
+        val immersiveStart = immersiveMixSmooth
+        immersiveMixSmooth = approach(immersiveMixSmooth, pl.immersive?.mix ?: 0f)
+        val immersiveNew = pl.immersive
+        if (immersiveNew != null) {
+            if (immersivePrev == null && immersiveStart <= 0.001f) {
+                immersiveWidthSmooth = immersiveNew.width
+                immersiveAirSmooth = immersiveNew.air
+                immersiveReflSmooth = immersiveNew.reflections
+            } else {
+                immersiveWidthSmooth = approachInit(immersiveWidthSmooth, immersiveNew.width)
+                immersiveAirSmooth = approachInit(immersiveAirSmooth, immersiveNew.air)
+                immersiveReflSmooth = approachInit(immersiveReflSmooth, immersiveNew.reflections)
+            }
+            immersivePrev = immersiveNew
+        } else if (immersiveMixSmooth <= 0.001f) immersivePrev = null
+        val ambisonicsStart = ambisonicsMixSmooth
+        ambisonicsMixSmooth = approach(ambisonicsMixSmooth, pl.ambisonics?.mix ?: 0f)
+        if (pl.ambisonics != null) ambisonicsPrev = pl.ambisonics
+        else if (ambisonicsMixSmooth <= 0.001f) ambisonicsPrev = null
+
+        var anySpatial = false
+        for (s in 0 until MAX_SPATIAL) {
+            if (spatialPrev[s] != null && (spatialMixSmooth[s] > 0.001f || spatialMixStart[s] > 0.001f)) anySpatial = true
+        }
+        val hasImmersive = immersivePrev != null && (immersiveMixSmooth > 0.001f || immersiveStart > 0.001f)
+        val hasAmbisonics = ambisonicsPrev != null && (ambisonicsMixSmooth > 0.001f || ambisonicsStart > 0.001f)
+        if (anySpatial || hasImmersive || hasAmbisonics) {
+            System.arraycopy(workL, 0, spInL, 0, n)
+            System.arraycopy(workR, 0, spInR, 0, n)
+            Arrays.fill(accL, 0, n, 0f)
+            Arrays.fill(accR, 0, n, 0f)
+            var sumStart = 0f
+            var sumEnd = 0f
+            val invN = 1f / n
+            var visIdx = 0
+
+            for (s in 0 until MAX_SPATIAL) {
+                val sp = spatialPrev[s] ?: continue
+                val w0 = spatialMixStart[s]
+                val w1 = spatialMixSmooth[s]
+                if (w0 <= 0.001f && w1 <= 0.001f) continue
+                sumStart += w0; sumEnd += w1
+                val unit = spatialUnits[s]
+                var off = 0
+                while (off < n) {
+                    val bn = min(SUB_BLOCK, n - off)
+                    computePose(sp, timeSec + off.toFloat() / sampleRate, poseScratch)
+                    unit.process(spInL, spInR, unitL, unitR, off, bn, poseScratch[0], poseScratch[1], poseScratch[2], sp.stereoKeep, sp.hrtf)
+                    off += bn
+                }
+                for (i in 0 until n) {
+                    val w = (w0 + (w1 - w0) * (i * invN)) * sp.gain
+                    accL[i] += unitL[i] * w
+                    accR[i] += unitR[i] * w
+                }
+                if (visIdx < MAX_VIS) {
+                    val v = vis[visIdx++]
+                    computePose(sp, timeSec + n.toFloat() / sampleRate, poseScratch)
+                    v.type = sp.type; v.mix = w1; v.azimuthRad = poseScratch[0]; v.elevation = poseScratch[1]; v.distance = poseScratch[2]
+                }
+            }
+
+            if (hasImmersive) {
+                val im = immersivePrev!!
+                val w0 = immersiveStart
+                val w1 = immersiveMixSmooth
+                sumStart += w0; sumEnd += w1
+                System.arraycopy(spInL, 0, unitL, 0, n)
+                System.arraycopy(spInR, 0, unitR, 0, n)
+                immersive.width = if (immersiveWidthSmooth.isNaN()) im.width else immersiveWidthSmooth
+                immersive.air = if (immersiveAirSmooth.isNaN()) im.air else immersiveAirSmooth
+                immersive.reflections = if (immersiveReflSmooth.isNaN()) im.reflections else immersiveReflSmooth
+                immersive.process(unitL, unitR, n)
+                for (i in 0 until n) {
+                    val w = (w0 + (w1 - w0) * (i * invN)) * im.gain
+                    accL[i] += unitL[i] * w
+                    accR[i] += unitR[i] * w
+                }
+                if (visIdx < MAX_VIS) {
+                    val v = vis[visIdx++]
+                    v.type = EffectType.IMMERSIVE; v.mix = w1; v.azimuthRad = 0f; v.elevation = 0.2f; v.distance = 0.15f
+                }
+            }
+
+            if (hasAmbisonics) {
+                val am = ambisonicsPrev!!
+                val w0 = ambisonicsStart
+                val w1 = ambisonicsMixSmooth
+                sumStart += w0; sumEnd += w1
+                var off = 0
+                while (off < n) {
+                    val bn = min(SUB_BLOCK, n - off)
+                    val rot = DspMath.TWO_PI * am.rotationSpeed * (timeSec + off.toFloat() / sampleRate) + headYawRad
+                    ambisonics.process(spInL, spInR, unitL, unitR, off, bn, rot, am.speakerAngle, am.binaural)
+                    off += bn
+                }
+                for (i in 0 until n) {
+                    val w = (w0 + (w1 - w0) * (i * invN)) * am.gain
+                    accL[i] += unitL[i] * w
+                    accR[i] += unitR[i] * w
+                }
+                if (visIdx < MAX_VIS) {
+                    val v = vis[visIdx++]
+                    v.type = EffectType.AMBISONICS; v.mix = w1
+                    v.azimuthRad = DspMath.TWO_PI * am.rotationSpeed * (timeSec + n.toFloat() / sampleRate) + headYawRad
+                    v.elevation = 0f; v.distance = 0.25f
+                }
+            }
+            visCount = visIdx
+
+            for (i in 0 until n) {
+                val sm = sumStart + (sumEnd - sumStart) * (i * invN)
+                val dryRemain = max(0f, 1f - sm)
+                var l = spInL[i] * dryRemain + accL[i]
+                var r = spInR[i] * dryRemain + accR[i]
+                if (!DspMath.isFinite(l)) l = 0f
+                if (!DspMath.isFinite(r)) r = 0f
+                workL[i] = l; workR[i] = r
+            }
+        } else if (visCount != 0) {
+            visCount = 0
+        }
+    }
+
     private fun mixAtmosphereBeforeLimiter(musicL: FloatArray, musicR: FloatArray, n: Int): Boolean {
         atmosphereMixer.applySourceCharacter(musicL, musicR, n)
         if (!atmosphereMixer.isEnabled) {

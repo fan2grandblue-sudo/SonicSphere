@@ -1,0 +1,4 @@
+style,first_block_active,neutral_blocks_before_usable,neutral_ms_before_usable,first_block_delta_db,startup_fade_ms,startup_wet_ms,v037_startup_wet_ms,chain_latency_samples,chain_latency_ms,gap_ms,activation_rms_delta_db
+DIRECTOR,true,0,0,0.000,10.0,30.0,30.0,263,5.479,0.000,-1.481
+CINEMATIC,true,0,0,0.000,10.0,30.0,30.0,263,5.479,0.000,-1.776
+DREAMSCAPE,true,0,0,0.000,10.0,30.0,30.0,263,5.479,0.000,-1.756
