@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520">
+<rect width="1100" height="520" fill="#0e1116"/>
+<text x="16" y="26" fill="#e8eef7" font-family="sans-serif" font-size="17" font-weight="bold">V0.42 spatialisation — largeur side moyenne, vitesse et excursion de largeur</text>
+<line x1="70" y1="60" x2="70" y2="390" stroke="#44506a"/>
+<line x1="70" y1="390" x2="1030" y2="390" stroke="#44506a"/>
+<line x1="70" y1="390.0" x2="1030" y2="390.0" stroke="#222b3a"/>
+<text x="64" y="394.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">0.00</text>
+<line x1="70" y1="307.5" x2="1030" y2="307.5" stroke="#222b3a"/>
+<text x="64" y="311.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">15.00</text>
+<line x1="70" y1="225.0" x2="1030" y2="225.0" stroke="#222b3a"/>
+<text x="64" y="229.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">30.00</text>
+<line x1="70" y1="142.5" x2="1030" y2="142.5" stroke="#222b3a"/>
+<text x="64" y="146.5" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">45.00</text>
+<line x1="70" y1="60.0" x2="1030" y2="60.0" stroke="#222b3a"/>
+<text x="64" y="64.0" fill="#93a4bf" font-family="monospace" font-size="10" text-anchor="end">60.00</text>
+<text x="76" y="72" fill="#93a4bf" font-family="sans-serif" font-size="11">%</text>
+<rect x="98.8" y="281.2" width="64.6" height="108.8" fill="#4da3ff"><title>side % v0.40 DIRECTOR = 19.789</title></rect>
+<rect x="418.8" y="219.4" width="64.6" height="170.6" fill="#4da3ff"><title>side % v0.40 CINEMATIC = 31.019</title></rect>
+<rect x="738.8" y="206.3" width="64.6" height="183.7" fill="#4da3ff"><title>side % v0.40 DREAMSCAPE = 33.401</title></rect>
+<rect x="100" y="414" width="10" height="10" fill="#4da3ff"/>
+<text x="114" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">side % v0.40</text>
+<rect x="164.4" y="298.7" width="64.6" height="91.3" fill="#ffb84d"><title>side % v0.42 DIRECTOR = 16.594</title></rect>
+<rect x="484.4" y="245.9" width="64.6" height="144.1" fill="#ffb84d"><title>side % v0.42 CINEMATIC = 26.194</title></rect>
+<rect x="804.4" y="235.0" width="64.6" height="155.0" fill="#ffb84d"><title>side % v0.42 DREAMSCAPE = 28.177</title></rect>
+<rect x="250" y="414" width="10" height="10" fill="#ffb84d"/>
+<text x="264" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">side % v0.42</text>
+<rect x="230.0" y="203.0" width="64.6" height="187.0" fill="#5fd38d"><title>widthExc v0.40 DIRECTOR = 34.002</title></rect>
+<rect x="550.0" y="116.5" width="64.6" height="273.5" fill="#5fd38d"><title>widthExc v0.40 CINEMATIC = 49.725</title></rect>
+<rect x="870.0" y="102.5" width="64.6" height="287.5" fill="#5fd38d"><title>widthExc v0.40 DREAMSCAPE = 52.276</title></rect>
+<rect x="400" y="414" width="10" height="10" fill="#5fd38d"/>
+<text x="414" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">widthExc v0.40</text>
+<rect x="295.6" y="240.2" width="64.6" height="149.8" fill="#ef6f8a"><title>widthExc v0.42 DIRECTOR = 27.227</title></rect>
+<rect x="615.6" y="142.1" width="64.6" height="247.9" fill="#ef6f8a"><title>widthExc v0.42 CINEMATIC = 45.074</title></rect>
+<rect x="935.6" y="131.7" width="64.6" height="258.3" fill="#ef6f8a"><title>widthExc v0.42 DREAMSCAPE = 46.955</title></rect>
+<rect x="550" y="414" width="10" height="10" fill="#ef6f8a"/>
+<text x="564" y="423" fill="#c9d6e8" font-family="sans-serif" font-size="11">widthExc v0.42</text>
+<text x="230.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">DIRECTOR</text>
+<text x="550.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">CINEMATIC</text>
+<text x="870.0" y="406" fill="#c9d6e8" font-family="sans-serif" font-size="10" text-anchor="middle">DREAMSCAPE</text>
+</svg>

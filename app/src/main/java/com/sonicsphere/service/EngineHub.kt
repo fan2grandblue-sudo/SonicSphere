@@ -344,7 +344,7 @@ class EngineHub private constructor(private val appContext: Context) {
     // engines on the whole bass-free music (MusicSpatialStageV028: orbite binaurale, largeur
     // Immersive, profondeur/réverbération, basses indépendantes); no added sound is rendered.
     // v0.25 and v0.26 are kept in the code and their tests, but not used by the app path.
-    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = false, enableSpatialV029 = false, enableSpatialV030 = false, enableSpatialV031 = false, enableSpatialV033 = false, enableSpatialV034 = false, enableSpatialV036 = false, enableSpatialV038 = false, enableSpatialV040 = false, enableSpatialV041 = true).also {
+    val smart = SmartEngine(SAMPLE_RATE, enableSpatialV025 = false, enableSpatialV026 = false, enableSpatialV028 = false, enableSpatialV029 = false, enableSpatialV030 = false, enableSpatialV031 = false, enableSpatialV033 = false, enableSpatialV034 = false, enableSpatialV036 = false, enableSpatialV038 = false, enableSpatialV040 = false, enableSpatialV041 = false, enableSpatialV042 = true).also {
         it.aiHost.attach(YamnetMusicModel(appContext))
         // v0.16: real local music-emotion model (CLAP2-M int8 + emotion42), loaded lazily off the audio thread.
         it.musicAi.attach(Clap2EmotionEngine(appContext))
@@ -1574,8 +1574,8 @@ class EngineHub private constructor(private val appContext: Context) {
             smart.spatialTelemetryV031 = engine.musicSpatialTelemetryV031()
             engine.setMusicSpatialV033(smart.spatialDirectiveV033)
             smart.spatialTelemetryV033 = engine.musicSpatialTelemetryV033()
-            engine.setMusicSpatialV041(smart.spatialDirectiveV040)
-            smart.spatialTelemetryV040 = engine.musicSpatialTelemetryV041()
+            engine.setMusicSpatialV042(smart.spatialDirectiveV040)
+            smart.spatialTelemetryV040 = engine.musicSpatialTelemetryV042()
             smart.spatialTelemetryV034 = null
             engine.setMusicSpatialV029(null)
             updateV025Diagnostics(now, true)
@@ -1650,7 +1650,7 @@ class EngineHub private constructor(private val appContext: Context) {
             engine.setMusicSpatialV031(null)
             engine.setMusicSpatialV033(null)
             engine.setMusicSpatialV036(null)
-            engine.setMusicSpatialV041(null)
+            engine.setMusicSpatialV042(null)
             engine.setMusicSpatial(null)
             smart.lookaheadStreamV035 = null
             smart.lookaheadStreamV040 = null
@@ -2194,8 +2194,8 @@ class EngineHub private constructor(private val appContext: Context) {
             lastSmartSig = ""
             // v0.37: SMART is active from the first audio block: push a safe active scene now.
             val startup = smart.spatialSystem40.startupDirective(smartConfig.atmosphereStyle, nowMs())
-            engine.setMusicSpatialV041(startup)
-            smart.spatialTelemetryV040 = engine.musicSpatialTelemetryV041()
+            engine.setMusicSpatialV042(startup)
+            smart.spatialTelemetryV040 = engine.musicSpatialTelemetryV042()
             saveSettings()
             tick()
         }
@@ -2272,7 +2272,7 @@ class EngineHub private constructor(private val appContext: Context) {
                     engine.setMusicSpatialV031(null)
                     engine.setMusicSpatialV033(null)
                     engine.setMusicSpatialV036(null)
-                    engine.setMusicSpatialV041(null)
+                    engine.setMusicSpatialV042(null)
                     engine.setMusicSpatial(null)
                     smart.lookaheadStreamV035 = null
                     smart.lookaheadStreamV040 = null
@@ -2295,8 +2295,8 @@ class EngineHub private constructor(private val appContext: Context) {
                 lastSmartSig = ""
                 // v0.37: immediate active SAFE scene (first block uses SMART parameters).
                 val startup = smart.spatialSystem40.startupDirective(smartConfig.atmosphereStyle, nowMs())
-                engine.setMusicSpatialV041(startup)
-                smart.spatialTelemetryV040 = engine.musicSpatialTelemetryV041()
+                engine.setMusicSpatialV042(startup)
+                smart.spatialTelemetryV040 = engine.musicSpatialTelemetryV042()
                 message = "SMART Immersive activé : première scène active (analyse du flux en cours)"
             }
             saveSettings()
