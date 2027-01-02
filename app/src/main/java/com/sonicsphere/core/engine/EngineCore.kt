@@ -63,6 +63,7 @@ import com.sonicsphere.core.stage.MusicSpatialStageV038
 import com.sonicsphere.core.stage.MusicSpatialStageV039
 import com.sonicsphere.core.stage.MusicSpatialStageV040
 import com.sonicsphere.core.stage.MusicSpatialStageV041
+import com.sonicsphere.core.stage.MusicSpatialStageV042
 import com.sonicsphere.core.stage.StageTelemetryV035
 import com.sonicsphere.core.stage.LookaheadProfileV035
 import com.sonicsphere.core.stage.LookaheadCueV035
@@ -536,6 +537,44 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
     fun musicSpatialV041FinalOutL2(): Double = musicStageV041.lastFinalOutL2(); fun musicSpatialV041FinalOutR2(): Double = musicStageV041.lastFinalOutR2()
     fun startMusicSpatialV041Capture(blocks: Int) = musicStageV041.startCaptureV041(blocks)
     fun stopMusicSpatialV041Capture() = musicStageV041.stopCaptureV041()
+
+    // ---- v0.42: azBias removed (focus at source), whole-mix M/S morph removed, no gesture side lift, bus instrumentation.
+    @Volatile private var musicSpatialV042Pending: SpatialDirectiveV035? = null
+    private val musicStageV042 = MusicSpatialStageV042(sampleRate, maxFrames)
+    fun setMusicSpatialV042(d: SpatialDirectiveV035?) { musicSpatialV042Pending = d }
+    val musicSpatialV042Active: Boolean get() = musicStageV042.isActive
+    fun musicSpatialV042Blocks(): Long = musicStageV042.blocksProcessed()
+    fun musicSpatialV042PeakOverUnityBlocks(): Long = musicStageV042.peakOverUnityBlockCount()
+    fun musicSpatialV042NeutralBlocks(): Long = musicStageV042.neutralBlockCount()
+    fun musicSpatialTelemetryV042(): StageTelemetryV035 = musicStageV042.telemetry()
+    fun musicSpatialV042LastPreLimiterPeak(): Float = musicStageV042.lastPreLimiterPeak()
+    fun musicSpatialV042LastFinalBalanceDb(): Float = musicStageV042.lastFinalBalanceDb()
+    fun musicSpatialV042LastWetBalanceDb(): Float = musicStageV042.lastWetBalanceDb()
+    fun musicSpatialV042LowLimiterActivePct(): Float = musicStageV042.lowLimiterActivePct()
+    fun musicSpatialV042LowLimiterMaxRedDb(): Float = musicStageV042.lowLimiterMaxRedDb()
+    fun musicSpatialV042LowLimiterMeanDb(): Float = musicStageV042.lowLimiterMeanDb()
+    fun musicSpatialV042LastItdUs(): Float = musicStageV042.lastItdUs()
+    fun musicSpatialV042TpGuardTouchedPct(): Float = musicStageV042.truePeakGuardTouchedPct()
+    fun musicSpatialV042TpGuardActivePct(): Float = musicStageV042.telemetry().truePeakGuardActivePct
+    fun musicSpatialV042LastBalanceGate(): Float = musicStageV042.lastBalanceGate()
+    fun musicSpatialV042LastBalanceMove(): Float = musicStageV042.lastBalanceMove()
+    fun musicSpatialV042LastSidePanScale(): Float = musicStageV042.lastSidePanScale()
+    fun musicSpatialV042LastSourcePanDb(): Float = musicStageV042.lastSourcePanDb()
+    fun musicSpatialV042LastLearnWeight(): Float = musicStageV042.lastLearnWeightBus()
+    fun musicSpatialV042FrozenBlocks(): Long = musicStageV042.lastBalanceFrozenBlocks()
+    fun musicSpatialV042InL2(): Double = musicStageV042.lastInBusL2(); fun musicSpatialV042InR2(): Double = musicStageV042.lastInBusR2()
+    fun musicSpatialV042LowSplitL2(): Double = musicStageV042.lastLowSplitL2(); fun musicSpatialV042LowSplitR2(): Double = musicStageV042.lastLowSplitR2()
+    fun musicSpatialV042DryL2(): Double = musicStageV042.lastDryL2(); fun musicSpatialV042DryR2(): Double = musicStageV042.lastDryR2()
+    fun musicSpatialV042WetSumL2(): Double = musicStageV042.lastWetSumL2(); fun musicSpatialV042WetSumR2(): Double = musicStageV042.lastWetSumR2()
+    fun musicSpatialV042SpatialL2(): Double = musicStageV042.lastSpatialMixL2(); fun musicSpatialV042SpatialR2(): Double = musicStageV042.lastSpatialMixR2()
+    fun musicSpatialV042RestPreLimL2(): Double = musicStageV042.lastRestPreLimL2(); fun musicSpatialV042RestPreLimR2(): Double = musicStageV042.lastRestPreLimR2()
+    fun musicSpatialV042LowPreLimL2(): Double = musicStageV042.lastLowPreLimL2(); fun musicSpatialV042LowPreLimR2(): Double = musicStageV042.lastLowPreLimR2()
+    fun musicSpatialV042LowPostLimL2(): Double = musicStageV042.lastLowPostLimL2(); fun musicSpatialV042LowPostLimR2(): Double = musicStageV042.lastLowPostLimR2()
+    fun musicSpatialV042RestPostLimL2(): Double = musicStageV042.lastRestPostLimL2(); fun musicSpatialV042RestPostLimR2(): Double = musicStageV042.lastRestPostLimR2()
+    fun musicSpatialV042PreGuardL2(): Double = musicStageV042.lastPreGuardL2(); fun musicSpatialV042PreGuardR2(): Double = musicStageV042.lastPreGuardR2()
+    fun musicSpatialV042FinalOutL2(): Double = musicStageV042.lastFinalOutL2(); fun musicSpatialV042FinalOutR2(): Double = musicStageV042.lastFinalOutR2()
+    fun startMusicSpatialV042Capture(blocks: Int) = musicStageV042.startCaptureV042(blocks)
+    fun stopMusicSpatialV042Capture() = musicStageV042.stopCaptureV042()
 
     /** v0.35: corrective spatial engine, unbiased balance, true-peak guard, streaming formats. */
     fun setMusicSpatialV035(d: SpatialDirectiveV035?) { musicSpatialV035Pending = d }
@@ -1103,6 +1142,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         musicStageV040.reset()
         musicSpatialV041Pending = null
         musicStageV041.reset()
+        musicSpatialV042Pending = null
+        musicStageV042.reset()
         musicStageV035.reset()
         lookaheadBufferV35.requestProfile(LookaheadProfileV035.OFF)
         lookaheadBufferV35.requestFlush()
@@ -1698,6 +1739,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
         // after the user's spatial layers and before the space/stereo/dynamics stages. Inactive
         // or neutral directive = bit-exact passthrough; bypass never touches it.
         if (!pl.bypass) {
+            val d42 = musicSpatialV042Pending
             val d41 = musicSpatialV041Pending
             val d40 = musicSpatialV040Pending
             val d39 = musicSpatialV039Pending
@@ -1714,7 +1756,8 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
             val d28 = musicSpatialV028Pending
             val d27 = musicSpatialV027Pending
             val d26 = musicSpatialV026Pending
-            if (d41 != null) musicStageV041.process(workL, workR, n, d41)
+            if (d42 != null) musicStageV042.process(workL, workR, n, d42)
+            else if (d41 != null) musicStageV041.process(workL, workR, n, d41)
             else if (d40 != null) musicStageV040.process(workL, workR, n, d40)
             else if (d39 != null) musicStageV039.process(workL, workR, n, d39)
             else if (d38 != null) musicStageV038.process(workL, workR, n, d38)
@@ -1898,7 +1941,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 silenceAtmosphereForBypass()
                 silenceStageForBypass()
             }
-            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null || musicSpatialV035Pending != null || musicSpatialV036Pending != null || musicSpatialV037Pending != null || musicSpatialV038Pending != null || musicSpatialV039Pending != null || musicSpatialV040Pending != null || musicSpatialV041Pending != null
+            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null || musicSpatialV035Pending != null || musicSpatialV036Pending != null || musicSpatialV037Pending != null || musicSpatialV038Pending != null || musicSpatialV039Pending != null || musicSpatialV040Pending != null || musicSpatialV041Pending != null || musicSpatialV042Pending != null
             limiter.process(workL, workR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()
@@ -2029,7 +2072,7 @@ class EngineCore(val sampleRate: Int, val maxFrames: Int = 2048) {
                 silenceStageForBypass()
             }
             // 9. Mandatory safety limiter on the final signal (normalisation + volume included).
-            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null || musicSpatialV035Pending != null || musicSpatialV036Pending != null || musicSpatialV037Pending != null || musicSpatialV038Pending != null || musicSpatialV039Pending != null || musicSpatialV040Pending != null || musicSpatialV041Pending != null
+            limiter.predictiveAttack = musicSpatialV030Pending != null || musicSpatialV031Pending != null || musicSpatialV032Pending != null || musicSpatialV033Pending != null || musicSpatialV034Pending != null || musicSpatialV035Pending != null || musicSpatialV036Pending != null || musicSpatialV037Pending != null || musicSpatialV038Pending != null || musicSpatialV039Pending != null || musicSpatialV040Pending != null || musicSpatialV041Pending != null || musicSpatialV042Pending != null
             limiter.process(outL, outR, n, sampleRate)
             limGr = limiter.meterMaxGrDb
             limiter.resetMeter()

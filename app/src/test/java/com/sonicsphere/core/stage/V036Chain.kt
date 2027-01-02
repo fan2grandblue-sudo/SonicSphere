@@ -55,7 +55,7 @@ class V036ChainOut(
 )
 
 object V036Chain {
-    enum class Version { V30, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41 }
+    enum class Version { V30, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42 }
     const val TICK_MS = 64L
     const val BLOCK = 256
 
@@ -71,6 +71,7 @@ object V036Chain {
         Version.V39 -> engine.musicSpatialV039LastPreLimiterPeak().toDouble()
         Version.V40 -> engine.musicSpatialV040LastPreLimiterPeak().toDouble()
         Version.V41 -> engine.musicSpatialV041LastPreLimiterPeak().toDouble()
+        Version.V42 -> engine.musicSpatialV042LastPreLimiterPeak().toDouble()
     }
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -93,6 +94,7 @@ object V036Chain {
             enableSpatialV039 = version == Version.V39,
             enableSpatialV040 = version == Version.V40,
             enableSpatialV041 = version == Version.V41,
+            enableSpatialV042 = version == Version.V42,
         )
         smart.updateConfig(smart.config.copy(aiEnabled = false, atmosphereEnabled = true, atmosphereStyle = style))
         if (score != null) {
@@ -108,9 +110,10 @@ object V036Chain {
                 Version.V39 -> smart.loadSpatialScoreV035(score, score.trackKey)
                 Version.V40 -> smart.loadSpatialScoreV035(score, score.trackKey)
                 Version.V41 -> smart.loadSpatialScoreV035(score, score.trackKey)
+                Version.V42 -> smart.loadSpatialScoreV035(score, score.trackKey)
             }
         }
-        if ((version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38 || version == Version.V39 || version == Version.V40 || version == Version.V41) && timeline != null) {
+        if ((version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38 || version == Version.V39 || version == Version.V40 || version == Version.V41 || version == Version.V42) && timeline != null) {
             smart.loadTimelineV035(timeline, score?.trackKey)
         }
         val engine = EngineCore(sr)
@@ -385,13 +388,14 @@ object V036Chain {
                         v35Usable++
                         usable++
                     }
-                    Version.V40, Version.V41 -> {
+                    Version.V40, Version.V41, Version.V42 -> {
+                        val is42 = version == Version.V42
                         val is41 = version == Version.V41
                         val d = smart.spatialDirectiveV040
                         if (d.scoreLoaded) scoreLoadedSeen++
                         if (d.scoreInSync) scoreInSyncSeen++
-                        if (is41) engine.setMusicSpatialV041(d) else engine.setMusicSpatialV040(d)
-                        val tel = if (is41) engine.musicSpatialTelemetryV041() else engine.musicSpatialTelemetryV040()
+                        if (is42) engine.setMusicSpatialV042(d) else if (is41) engine.setMusicSpatialV041(d) else engine.setMusicSpatialV040(d)
+                        val tel = if (is42) engine.musicSpatialTelemetryV042() else if (is41) engine.musicSpatialTelemetryV041() else engine.musicSpatialTelemetryV040()
                         smart.spatialTelemetryV040 = tel
                         consumeBase(tel.base, d.gesture)
                         finBiasSum += tel.finalBalanceDb - tel.inputBalanceDb
@@ -411,16 +415,16 @@ object V036Chain {
                         tpGuardMaxRed = minOf(tpGuardMaxRed, tel.truePeakGuardMaxRedDb.toDouble())
                         agcMin = minOf(agcMin, tel.voiceLevelAgcDb.toDouble()); agcMax = max(agcMax, tel.voiceLevelAgcDb.toDouble())
                         balResLowSum += tel.balanceResidualLowDb; balResHighSum += tel.balanceResidualHighDb
-                        lowLimActivePct = max(lowLimActivePct, (if (is41) engine.musicSpatialV041LowLimiterActivePct() else engine.musicSpatialV040LowLimiterActivePct()).toDouble())
-                        lowLimMaxRed = minOf(lowLimMaxRed, (if (is41) engine.musicSpatialV041LowLimiterMaxRedDb() else engine.musicSpatialV040LowLimiterMaxRedDb()).toDouble())
-                        lowLimMean = (if (is41) engine.musicSpatialV041LowLimiterMeanDb() else engine.musicSpatialV040LowLimiterMeanDb()).toDouble()
-                        tpTouchedPct = max(tpTouchedPct, (if (is41) engine.musicSpatialV041TpGuardTouchedPct() else engine.musicSpatialV040TpGuardTouchedPct()).toDouble())
-                        val gate = (if (is41) engine.musicSpatialV041LastBalanceGate() else engine.musicSpatialV040LastBalanceGate()).toDouble()
+                        lowLimActivePct = max(lowLimActivePct, (if (is42) engine.musicSpatialV042LowLimiterActivePct() else if (is41) engine.musicSpatialV041LowLimiterActivePct() else engine.musicSpatialV040LowLimiterActivePct()).toDouble())
+                        lowLimMaxRed = minOf(lowLimMaxRed, (if (is42) engine.musicSpatialV042LowLimiterMaxRedDb() else if (is41) engine.musicSpatialV041LowLimiterMaxRedDb() else engine.musicSpatialV040LowLimiterMaxRedDb()).toDouble())
+                        lowLimMean = (if (is42) engine.musicSpatialV042LowLimiterMeanDb() else if (is41) engine.musicSpatialV041LowLimiterMeanDb() else engine.musicSpatialV040LowLimiterMeanDb()).toDouble()
+                        tpTouchedPct = max(tpTouchedPct, (if (is42) engine.musicSpatialV042TpGuardTouchedPct() else if (is41) engine.musicSpatialV041TpGuardTouchedPct() else engine.musicSpatialV040TpGuardTouchedPct()).toDouble())
+                        val gate = (if (is42) engine.musicSpatialV042LastBalanceGate() else if (is41) engine.musicSpatialV041LastBalanceGate() else engine.musicSpatialV040LastBalanceGate()).toDouble()
                         gateMin = minOf(gateMin, gate); gateSum += gate
                         val itd = tel.base.itdUs.toDouble()
                         itdSum += itd; itdMax = max(itdMax, itd)
-                        moveSum += (if (is41) engine.musicSpatialV041LastBalanceMove() else engine.musicSpatialV040LastBalanceMove()).toDouble()
-                        sidePanSum += (if (is41) engine.musicSpatialV041LastSidePanScale() else engine.musicSpatialV040LastSidePanScale()).toDouble()
+                        moveSum += (if (is42) engine.musicSpatialV042LastBalanceMove() else if (is41) engine.musicSpatialV041LastBalanceMove() else engine.musicSpatialV040LastBalanceMove()).toDouble()
+                        sidePanSum += (if (is42) engine.musicSpatialV042LastSidePanScale() else if (is41) engine.musicSpatialV041LastSidePanScale() else engine.musicSpatialV040LastSidePanScale()).toDouble()
                         srcPanSum += engine.musicSpatialV040LastSourcePanDb().toDouble()
                         sidePanN++
                         v35Usable++
@@ -500,11 +504,11 @@ object V036Chain {
         // of the common engine limiter look-ahead. Align the recorded output to the input time
         // axis for content-comparison metrics (true peak, levels, voice gain per frame); the
         // latency itself is reported separately (2.81 ms at 48 kHz).
-        if (version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38 || version == Version.V39 || version == Version.V40 || version == Version.V41) {
+        if (version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38 || version == Version.V39 || version == Version.V40 || version == Version.V41 || version == Version.V42) {
             // V0.36/V0.37 align the full chain latency: stage look-ahead (64) + true-peak guard (135)
             // + engine safety limiter look-ahead (64) = 263 samples. V0.35 keeps its historical
             // 135-sample alignment for comparability with the published V0.35 tables.
-            val d = if (version == Version.V36 || version == Version.V37 || version == Version.V38 || version == Version.V39 || version == Version.V40 || version == Version.V41) alignV36 else TruePeakGuardV035.OUT_DELAY
+            val d = if (version == Version.V36 || version == Version.V37 || version == Version.V38 || version == Version.V39 || version == Version.V40 || version == Version.V41 || version == Version.V42) alignV36 else TruePeakGuardV035.OUT_DELAY
             if (total > d) {
                 System.arraycopy(outL, d, outL, 0, total - d)
                 System.arraycopy(outR, d, outR, 0, total - d)
@@ -516,7 +520,7 @@ object V036Chain {
         val db = blocks.coerceAtLeast(1)
         val d34 = v34Usable.coerceAtLeast(1)
         val d35 = v35Usable.coerceAtLeast(1)
-        val vFin = if (version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38 || version == Version.V39 || version == Version.V40 || version == Version.V41) v35Usable else v34Usable
+        val vFin = if (version == Version.V35 || version == Version.V36 || version == Version.V37 || version == Version.V38 || version == Version.V39 || version == Version.V40 || version == Version.V41 || version == Version.V42) v35Usable else v34Usable
         val dFin = vFin.coerceAtLeast(1)
         return V036ChainOut(
             outL, outR, rev.toDoubleArray(), az.toDoubleArray(), azH.toDoubleArray(), azA.toDoubleArray(),

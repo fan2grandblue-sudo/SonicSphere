@@ -1,0 +1,2 @@
+output,full_array_4x,interior_4x,sample_peak,pre_limiter_peak,limiter_gr_max_db,tp_guard_max_red_db,latency_alignment_zero_fill_samples
+V42_CINEMATIC_hot_1k,1.01414,0.97139,0.96981,0.97890,0.081,0.000,263
